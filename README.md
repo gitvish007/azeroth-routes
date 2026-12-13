@@ -1,6 +1,6 @@
 # Azeroth Routes
 
-A World of Warcraft 3.3.5a add-on for following the Kalimdor and Eastern Kingdoms dungeon and exploration routes. It detects your character’s continent, reads Wrath achievement credit, and points to the nearest unfinished dungeon or exploration stop on your continent. Kalimdor starts at Orgrimmar. Eastern Kingdoms starts at Silvermoon.
+A World of Warcraft 3.3.5a add-on for following the Kalimdor and Eastern Kingdoms dungeon, Classic raid and exploration routes. It detects your character’s continent, reads Wrath achievement credit, and points to the nearest unfinished objective on your continent. Kalimdor starts at Orgrimmar. Eastern Kingdoms starts at Silvermoon.
 
 ## Install
 
@@ -14,23 +14,35 @@ Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check 
 2. To keep manual route overrides and tracker settings, open `WTF/Account/<account>/<realm>/<character>/SavedVariables/` for each character before the first v3.2 login.
 3. Copy `KalimdorRoute.lua` to `AzerothRoutes.lua` in that same directory. Keep the original as a backup. If `AzerothRoutes.lua` already exists, keep that file to retain the character’s current settings.
 
-The add-on reads earned dungeon and exploration achievements from WoW on login, even when you start with fresh settings.
+The add-on reads earned dungeon, raid and exploration achievements from WoW when navigation starts, even when you start with fresh settings.
 
 ## Pick what to track
 
-Open **Interface → AddOns → Azeroth Routes**, or type `/aroute options`. Choose **Dungeons**, **Exploration**, or **Both**. The choice applies to the map pins, progress count, and navigation arrow for this character. Search for a dungeon, exploration stop, or whole exploration zone. Select it and use **Reset / redo**, **Mark done**, or **Use achievement**.
+Open **Interface → AddOns → Azeroth Routes**, or type `/aroute options`. Check any combination of **Dungeons**, **Raids**, and **Exploration**. Clear all three to hide objectives. Your selection applies to the map pins, progress count, and navigation arrow for this character. Search for a raid, dungeon, exploration stop, or whole exploration zone. Select it and use **Reset / redo**, **Mark done**, or **Use achievement**.
 
-The tracker updates as you move. It compares entrance and exploration coordinates in yards and prefers objectives on your current landmass. For example, in Thunder Bluff with both dungeons unfinished, **Dungeons** points to Wailing Caverns before Ragefire Chasm. The numbers on the map still identify the original route order. Inside a recognized dungeon, the tracker uses its entrance to select the next outdoor destination. The directional arrow resumes outdoors.
+The tracker updates as you move. It compares entrance and exploration coordinates in yards and prefers objectives on your current landmass. For example, in Thunder Bluff with both dungeons unfinished, **Dungeons** points to Wailing Caverns before Ragefire Chasm. The numbers on the map still identify the original route order. Entering a dungeon or raid puts navigation in standby. The map overlay and arrow disappear, position polling and full achievement scans stop, and the add-on releases its active route texture. A lightweight combat listener can record queued repeats of the current instance type. On exit the add-on refreshes credit and resumes your saved visibility and categories.
 
-## Repeat a dungeon
+## Classic raids
 
-Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options. Killing Taragaman the Hungerer on the repeat completes the objective and advances the tracker. First clears use the character’s earned achievement or wing criteria. Repeats use fresh encounter credit seen by the add-on. Use `"Scarlet Monastery"` for all four wings or `"Scarlet Monastery Library"` for just the Library.
+| Continent | Raid entrances |
+| --- | --- |
+| Kalimdor | Onyxia’s Lair, Ruins of Ahn’Qiraj (AQ20), Temple of Ahn’Qiraj (AQ40) |
+| Eastern Kingdoms | Molten Core, Blackwing Lair, Zul’Gurub |
+
+Onyxia’s original raid location hosts the level 80 encounter in Wrath. The tracker accepts an earned level 60 clear or the 10- or 25-player achievement. Naxxramas is in Northrend in this client. [Blizzard’s Onyxia update](https://worldofwarcraft.blizzard.com/en-us/news/23969410/heed-the-call-of-the-crusade-update-raid-dungeons-now-live) · [Naxxramas in Wrath](https://worldofwarcraft.blizzard.com/en-us/news/23837381/wrath-classic-naxxramas-eye-of-eternity-and-obsidian-sanctum-now-live)
+
+Magisters’ Terrace, Old Hillsbrad Foothills and The Black Morass are deferred in v3.4. Their pin numbers are reserved so older saved overrides and numbered macros continue to identify the correct objectives.
+
+## Repeat a dungeon or raid
+
+Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options. Killing Taragaman the Hungerer on the repeat completes the objective. The tracker shows the next stop when you leave the instance. First clears use the character’s earned achievement or wing criteria. Repeats use fresh encounter credit seen by the add-on. Use `"Scarlet Monastery"` for all four wings or `"Scarlet Monastery Library"` for just the Library.
 
 | Command | What it does |
 | --- | --- |
 | `/aroute help` | List commands in chat. |
 | `/aroute next` | Open the map at the current target. |
-| `/aroute filter dungeons` | Track only dungeons. Use `exploration` or `all` for the other modes. |
+| `/aroute filter raids` | Track only raids. Other presets are `dungeons`, `exploration`, `all`, and `none`. Use the checkboxes for a mix. |
+| `/aroute redo "Molten Core"` | Queue a repeat. Your group’s Ragnaros kill completes it. |
 | `/aroute redo "Ragefire Chasm"` | Reopen a dungeon, even with an earned achievement. |
 | `/aroute done "Ragefire Chasm"` | Mark it complete manually. |
 | `/aroute auto "Ragefire Chasm"` | Remove the override and use earned achievement credit. |
@@ -46,4 +58,4 @@ Run `python3 tools/package.py` from the repository to create an installable ZIP 
 for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 ```
 
-The 643 map stops include two starting landmarks, 611 exploration objectives and 30 dungeon entrance stops. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. Expanded map controls, dungeon wing rules, and travel instructions are in [the in-game add-on guide](AzerothRoutes/README.txt).
+The routes track 644 objectives across 611 exploration stops, 27 dungeon entrances and six raid entrances. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. Expanded map controls, dungeon wing rules, and travel instructions are in [the in-game add-on guide](AzerothRoutes/README.txt).

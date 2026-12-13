@@ -1,7 +1,7 @@
 -- Coordinates are percentages of the named map in the 3.3.5a client.
 AzerothRouteData = {
   Kalimdor = {
-    numbered = 285,
+    numbered = 288,
     zones = {
       ["Ogrimmar"] = {"Orgrimmar", 321},
       ["Durotar"] = {"Durotar", 4},
@@ -294,8 +294,8 @@ AzerothRouteData = {
       {266, "Tanaris", "Sandsorrow Watch", "explore", 38.0, 27.0, 54.096, 81.183, 49.912, 81.556, 38.0, 27.0, ""},
       {267, "Tanaris", "Zul’Farrak", "portal", 38.7, 19.5, 54.228, 79.777, 50.343, 79.403, 38.7, 19.5, "Ride northwest from Gadgetzan to the troll city gate."},
       {268, "Tanaris", "Zul'Farrak", "explore", 38.0, 16.0, 54.096, 79.121, 49.796, 83.993, 38.0, 16.0, ""},
-      {269, "Tanaris", "Old Hillsbrad Foothills", "portal", 55.5, 53.3, 57.378, 86.115, 56.382, 93.143, 55.5, 53.3, "Descend into the Caverns of Time and take the Durnholde passage. Complete the Old Hillsbrad quest chain."},
-      {270, "Tanaris", "The Black Morass", "portal", 57.1, 63.1, 57.678, 87.952, 62.743, 88.701, 57.1, 63.1, "From the cavern hub, take the swamp passage to the Dark Portal event."},
+      {269, "Tanaris", "Old Hillsbrad Foothills", "deferred", 55.5, 53.3, 57.378, 86.115, 56.382, 93.143, 55.5, 53.3, "Descend into the Caverns of Time and take the Durnholde passage. Complete the Old Hillsbrad quest chain."},
+      {270, "Tanaris", "The Black Morass", "deferred", 57.1, 63.1, 57.678, 87.952, 62.743, 88.701, 57.1, 63.1, "From the cavern hub, take the swamp passage to the Dark Portal event."},
       {271, "Tanaris", "The Culling of Stratholme", "portal", 61.6, 62.7, 58.521, 87.877, 62.347, 91.405, 61.6, 62.7, "From the cavern hub, take the stone-lined passage marked for Stratholme."},
       {272, "UngoroCrater", "The Marshlands", "explore", 68.0, 64.0, 51.765, 82.929, 49.573, 86.617, 68.0, 64.0, ""},
       {273, "UngoroCrater", "Fire Plume Ridge", "explore", 51.0, 47.0, 50.055, 81.22, 47.102, 81.959, 51.0, 47.0, ""},
@@ -311,13 +311,16 @@ AzerothRouteData = {
       {283, "Silithus", "The Scarab Wall", "explore", 29.0, 90.0, 42.226, 84.982, 41.803, 85.617, 29.0, 90.0, ""},
       {284, "Silithus", "Hive'Regal", "explore", 59.0, 70.0, 45.066, 83.089, 44.193, 87.852, 59.0, 70.0, ""},
       {285, "Silithus", "The Crystal Vale", "explore", 28.0, 14.0, 42.132, 77.786, 38.438, 79.626, 28.0, 14.0, "To continue in Eastern Kingdoms, return to Orgrimmar. Take the Undercity zeppelin outside the south gate to Tirisfal Glades. In the Ruins of Lordaeron courtyard, take the stairs on the right and use the Orb of Translocation to Silvermoon. Head south to the city gate for Eastern Kingdoms #1."},
+      {286, "Dustwallow", "Onyxia's Lair", "raid", 52.9, 78.2, 56.573, 71.611, 63.573, 71.611, 52.9, 78.2, "Ride south to the Wyrmbog and follow the cave to the portal. Onyxia is a level 80 raid in this client."},
+      {287, "Silithus", "Ruins of Ahn'Qiraj", "raid", 29.0, 90.0, 42.277, 86.515, 41.216, 88.106, 29.574, 92.079, "The zone pin marks the Scarab Wall approach. Beyond the gate take the eastern entrance (AQ20). The portal is south of the Silithus map; the continent pin and bearing point to the portal."},
+      {288, "Silithus", "Temple of Ahn'Qiraj", "raid", 15.3, 97.8, 40.928, 85.722, 38.428, 85.722, 15.3, 97.8, "Pass the Scarab Wall and take the western entrance to the Temple (AQ40)."},
       {0, "Feralas", "Dire Maul East · southern door", "alternate", 67.2, 34.9, 44.281, 68.412, 47.825, 64.274, 67.2, 34.9, "Alternate entrance into Dire Maul East."},
       {0, "Feralas", "Dire Maul East · eastern door", "alternate", 76.5, 35.9, 46.037, 68.601, 48.874, 61.728, 76.5, 35.9, "Alternate entrance into Dire Maul East at Lariss Pavilion."},
       {0, "Feralas", "Dire Maul West · northern door", "alternate", 60.3, 29.7, 42.978, 67.43, 39.98, 75.719, 60.3, 29.7, "An alternate door into Dire Maul West."},
     },
   },
   Azeroth = {
-    numbered = 358,
+    numbered = 361,
     zones = {
       ["SilvermoonCity"] = {"Silvermoon City", 480},
       ["Sunwell"] = {"Isle of Quel'Danas", 499},
@@ -349,8 +352,8 @@ AzerothRouteData = {
     },
     stops = {
       {1, "SilvermoonCity", "City gate", "start", 73.6, 91.8, 56.612, 15.334, 56.612, 15.334, 73.6, 91.8, "Leave through the Shepherd’s Gate. Turn west to Skymistress Gloaming in Eversong Woods (54.4, 50.7) and fly to Shattered Sun Staging Area on the Isle of Quel’Danas."},
-      {2, "Sunwell", "Sun's Reach Harbor", "explore", 54, 33, 56.137, 2.725, 56.137, 2.725, 54.0, 33.0, "In 3.3.5a, discovering any one of the six island areas completes Explore Isle of Quel’Danas. Sun’s Reach Harbor lies on the way to Magisters’ Terrace."},
-      {3, "Sunwell", "Magisters’ Terrace", "portal", 61.5, 31.1, 56.749, 2.57, 57.647, 2.57, 61.5, 31.1, "Take the road northeast from Sun’s Reach Harbor to the terrace. After the dungeon, return to Ohura (48.4, 25.2) and fly back to Silvermoon."},
+      {2, "Sunwell", "Sun's Reach Harbor", "explore", 54, 33, 56.137, 2.725, 56.137, 2.725, 54.0, 33.0, "In 3.3.5a, discovering any one of the six island areas completes Explore Isle of Quel’Danas. Return to Ohura at 48.4, 25.2 for the flight back to Silvermoon."},
+      {3, "Sunwell", "Magisters’ Terrace", "deferred", 61.5, 31.1, 56.749, 2.57, 57.647, 2.57, 61.5, 31.1, "Take the road northeast from Sun’s Reach Harbor to the terrace. After the dungeon, return to Ohura (48.4, 25.2) and fly back to Silvermoon."},
       {4, "EversongWoods", "Stillwhisper Pond", "explore", 55.0, 54.0, 56.376, 15.866, 56.746, 17.575, 55.0, 54.0, ""},
       {5, "EversongWoods", "Silvermoon City", "explore", 56.0, 48.0, 56.497, 15.141, 55.325, 15.514, 56.0, 48.0, ""},
       {6, "EversongWoods", "Thuron's Livery", "explore", 62.0, 53.0, 57.222, 15.745, 58.12, 15.745, 62.0, 53.0, ""},
@@ -705,7 +708,10 @@ AzerothRouteData = {
       {355, "Stranglethorn", "Nek'mani Wellspring", "explore", 28.15, 62.73, 43.561, 92.133, 29.454, 83.368, 28.15, 62.73, ""},
       {356, "Stranglethorn", "Jaguero Isle", "explore", 38.0, 81.0, 45.104, 94.995, 61.503, 97.242, 38.0, 81.0, "Swim from the southeastern shore to the island, then return to the mainland."},
       {357, "Stranglethorn", "Wild Shore", "explore", 32.0, 77.0, 44.164, 94.369, 27.699, 94.744, 32.0, 77.0, ""},
-      {358, "Stranglethorn", "Booty Bay", "explore", 27.0, 73.0, 43.381, 93.742, 28.77, 85.676, 27.0, 73.0, "The Eastern Kingdoms route ends in Booty Bay. The ship at the docks goes to Ratchet in Kalimdor."},
+      {358, "Stranglethorn", "Booty Bay", "explore", 27.0, 73.0, 43.381, 93.742, 28.77, 85.676, 27.0, 73.0, "The ship at the docks goes to Ratchet in Kalimdor."},
+      {359, "SearingGorge", "Molten Core", "raid", 32.0, 94.8, 47.146, 68.83, 32.146, 68.83, 32.0, 94.8, "Descend the central chain and tomb in Blackrock Mountain to Lothos Riftwaker. Use the attuned entrance beside him, or take the Molten Core portal within Blackrock Depths."},
+      {360, "BurningSteppes", "Blackwing Lair", "raid", 32.5, 32.4, 47.595, 69.39, 33.737, 60.78, 32.5, 32.4, "In Blackrock Mountain follow the upper corridor outside Blackrock Spire to the Orb of Command. The orb requires Blackhand’s Command. An alternate portal is inside Upper Blackrock Spire."},
+      {361, "Stranglethorn", "Zul'Gurub", "raid", 54.2, 17.6, 47.638, 85.055, 47.638, 85.055, 55.7, 17.6, "Ride northeast from the road in northern Stranglethorn Vale and enter through the main gate."},
       {0, "EasternPlaguelands", "Stratholme · main gate (east arch)", "alternate", 27.5, 11.6, 52.939, 28.67, 47.984, 22.162, 28.698, 11.6, "Adjacent arch leading into the same main gate entrance."},
       {0, "DunMorogh", "Gnomeregan · Workshop back door", "alternate", 20.7, 29.9, 42.683, 59.062, 37.838, 53.782, 20.7, 29.9, "Optional rear door. The Workshop Key grants access."},
       {0, "Badlands", "Uldaman · back door", "alternate", 67.7, 43.2, 53.84, 65.497, 62.224, 65.497, 67.7, 43.2, "Optional second entrance from the eastern Badlands."},

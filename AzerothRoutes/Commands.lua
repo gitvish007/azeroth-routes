@@ -13,7 +13,7 @@ local function help()
     say("next: open your next stop. [ek|kalimdor] [next|#]: browse a continent or numbered pin.")
     say('redo "name": reopen. done "name": mark complete. auto "name": use achievement credit.')
     say('Example: /aroute redo "Ragefire Chasm". Use a wing name for one wing, or zone "Durotar" for exploration.')
-    say("filter all|dungeons|exploration: choose objectives. options: open settings.")
+    say("filter all|none|dungeons|raids|exploration: choose a preset. options: combine categories.")
     say("show / hide / toggle: show or hide tracking. help: show these commands.")
 end
 
@@ -29,9 +29,9 @@ local function namedStop(key, query, action)
                 local point = route.stops[n]
                 local label = normalize(point[3])
                 local bucket
-                if point[4] == "portal" then
+                if point[4] == "portal" or point[4] == "raid" then
                     local dungeon = normalize(point[3]:match("^(.-) · ") or point[3])
-                    if query == label or (dungeon == "magisters' terrace" and query == "magister's terrace") then bucket = full
+                    if query == label then bucket = full
                     elseif query == dungeon or query == dungeon:gsub("^the ", "")
                         or (query == "dire maul" and dungeon:match("^dire maul ")) then bucket = base end
                 elseif point[4] == "explore" and query == label then
@@ -93,7 +93,7 @@ SlashCmdList.AZEROTHROUTES = function(input)
     if arg == "options" then AzerothRouteOptions.Open(); return end
     if arg == "show" or arg == "hide" or arg == "toggle" then bindings.visibility(arg); return end
     local filter = arg:match("^filter%s+(%a+)$")
-    if filter == "all" or filter == "dungeons" or filter == "exploration" then bindings.setFilter(filter); return end
+    if filter == "all" or filter == "none" or filter == "dungeons" or filter == "raids" or filter == "exploration" then bindings.setFilter(filter); return end
 
     local word, rest = arg:match("^(%S*)%s*(.-)$")
     local key = continents[word]
@@ -108,8 +108,10 @@ SlashCmdList.AZEROTHROUTES = function(input)
         -- Older macros may still address a pin by continent and number.
         local n = tonumber(argument)
         key = key or bindings.getContinent()
-        if key and n >= 1 and n <= AzerothRouteData[key].numbered then bindings.setStop(key, n, action)
-        else say("Choose a dungeon by name or a valid pin on a route continent.") end
+        if key and n >= 1 and n <= AzerothRouteData[key].numbered then
+            if AzerothRouteData[key].stops[n][4] == "deferred" then say("This dungeon is skipped in this version."); return end
+            bindings.setStop(key, n, action)
+        else say("Choose an objective by name or a valid pin on a route continent.") end
         return
     end
     local n = value:match("^%d+$") and tonumber(value)
@@ -117,5 +119,6 @@ SlashCmdList.AZEROTHROUTES = function(input)
     key = key or bindings.getContinent()
     if not key then say("Use /aroute ek or /aroute kalimdor to browse from here."); return end
     if n and (n < 1 or n > AzerothRouteData[key].numbered) then help(); return end
+    if n and AzerothRouteData[key].stops[n][4] == "deferred" then say("This dungeon is skipped in this version."); return end
     bindings.browse(key, n, value == "next")
 end

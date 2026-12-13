@@ -14,6 +14,7 @@ end
 function methods:SetScript(event, fn) self.scripts[event] = fn end
 function methods:HookScript(event, fn) self.scripts[event] = fn end
 function methods:RegisterEvent(event) events[event] = self end
+function methods:UnregisterEvent(event) if events[event] == self then events[event] = nil end end
 function methods:RegisterForClicks(...) self.clickBindings = {...} end
 function methods:CreateTexture() return widget(self) end
 function methods:CreateFontString() return widget(self) end
@@ -125,9 +126,10 @@ clickPin(kal, 2, 'RightButton'); override(kal, 2, 'redo')
 clickPin(kal, 2, 'RightButton', true); override(kal, 2, nil); equal(P.Status(kal, 2), 'done', 'restore real credit')
 clickPin(kal, 2, 'LeftButton'); equal(viewedMap, 'Ogrimmar', 'standard pin click opens the zone')
 
-command('ek redo 3'); override(east, 3, 'redo'); nextNumber(east, 3); nextNumber(kal, nil)
-command('ek done 3'); override(east, 3, 'done'); nextNumber(east, nil)
-command('ek auto 3'); override(east, 3, nil)
+command('ek redo 3'); override(east, 3, nil); nextNumber(east, nil)
+command('ek redo 63'); override(east, 63, 'redo'); nextNumber(east, 63); nextNumber(kal, nil)
+command('ek done 63'); override(east, 63, 'done'); nextNumber(east, nil)
+command('ek auto 63'); override(east, 63, nil)
 command('redo 2'); override(kal, 2, 'redo'); nextNumber(kal, 2)
 command('auto 2'); nextNumber(kal, nil)
 
@@ -151,7 +153,7 @@ command('auto "Dire Maul"'); override(kal, 201, nil)
 command('redo "Maraudon"'); override(kal, 178, 'redo'); override(kal, 180, 'redo')
 command('auto "Maraudon"')
 command('auto "Scarlet Monastery Library"')
-command([[redo "Magister's Terrace"]]); override(east, 3, 'redo')
+command([[redo "Magister's Terrace"]]); override(east, 3, nil)
 command([[auto "Magisters' Terrace"]]); override(east, 3, nil)
 command('redo "Missing dungeon"'); assert(messages[#messages]:find('No objective named', 1, true))
 command('redo zone "Durotar"'); checkExplorationIn('Durotar', 'redo')
@@ -191,6 +193,14 @@ command('filter all'); trackerSays('Thunder Bluff')
 command('filter dungeons'); trackerSays('Wailing Caverns')
 command('kalimdor'); visibleKinds({portal=true, alternate=true})
 command('filter exploration'); trackerSays('Thunder Bluff'); visibleKinds({explore=true})
+command('redo "Molten Core"'); override(east, 359, 'redo')
+command([[redo "Zul'Gurub"]]); override(east, 361, 'redo'); override(east, 334, nil)
+command('filter raids'); command('ek'); visibleKinds({raid=true})
+command('filter none')
+for _, pin in ipairs(widgets) do
+    -- Parent visibility is handled by WoW, but here we inspect only top-level pin canvases.
+    if pin.point and pin.visible then assert(not pin.parent.visible, 'active pin with no categories') end
+end
 command('filter dungeons'); trackerSays('Wailing Caverns')
 -- Crossing continents or browsing a different map never measures from the viewed pin.
 command('ek'); trackerSays('Wailing Caverns')
@@ -202,10 +212,16 @@ trackerSays('Ragefire Chasm')
 function IsInInstance() return true, 'party' end
 function GetInstanceInfo() return 'Ragefire Chasm', 'party' end
 events.PLAYER_ENTERING_WORLD.scripts.OnEvent(events.PLAYER_ENTERING_WORLD, 'PLAYER_ENTERING_WORLD')
-trackerSays('Ragefire Chasm')
+for _, frame in ipairs(widgets) do
+    if frame.scripts.OnDragStart then assert(not frame:IsShown(), 'tracker must sleep inside RFC') end
+end
 local logFrame = events.COMBAT_LOG_EVENT_UNFILTERED
 logFrame.scripts.OnEvent(logFrame, 'COMBAT_LOG_EVENT_UNFILTERED', 100, 'PARTY_KILL',
     '0x0000000000000001', 'Party member', 2, '0xF130002D00000001', 'Taragaman the Hungerer', 0)
-override(kal, 2, 'done'); trackerSays('Wailing Caverns')
-equal(AzerothRoutesSettings.filter, 'dungeons', 'persist the character filter')
+override(kal, 2, 'done')
+function IsInInstance() return false, 'none' end
+events.PLAYER_ENTERING_WORLD.scripts.OnEvent(events.PLAYER_ENTERING_WORLD, 'PLAYER_ENTERING_WORLD')
+trackerSays('Wailing Caverns')
+local selection = AzerothRoutesSettings.filter
+assert(selection.dungeons and not selection.raids and not selection.exploration, 'persist character checkboxes')
 print('Passed quoted names, help, map filters, nearest targeting, right-click controls, legacy macros and zone overrides.')

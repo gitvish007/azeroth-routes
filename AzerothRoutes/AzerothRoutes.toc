@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: Azeroth Routes
-## Notes: Character achievement progress and next-stop guidance for Kalimdor and Eastern Kingdoms.
-## Version: 3.3
+## Notes: Nearby dungeon, Classic raid and exploration objectives on Kalimdor and Eastern Kingdoms.
+## Version: 3.4
 ## SavedVariablesPerCharacter: AzerothRoutesSettings
 Data.lua
 CreditData.lua

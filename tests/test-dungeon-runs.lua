@@ -78,4 +78,29 @@ AzerothRouteProgress.Refresh()
 assert(not active(kal, 2) and AzerothRouteProgress.Status(kal, 2) == 'done', 'new achievement finishes armed dungeon')
 mode(kal, 2, 'redo'); login()
 assert(active(kal, 2), 'already completed achievement stays open across reload')
-print('Passed fresh achievement and repeat boss credit, group attribution, instance boundaries, shared and multi-boss stops, saved partial criteria and scripted completion.')
+mode(kal, 2, 'auto')
+assert(not AzerothRouteProgress.HasInstanceRepeats(), 'no repeat listener needed')
+for _, stop in ipairs({{ek,359,11502}, {ek,360,11583}, {ek,361,14834},
+                       {kal,286,10184}, {kal,286,36538}, {kal,287,15339}, {kal,288,15727}}) do
+    local key, n, npc = unpack(stop)
+    mode(key, n, 'redo')
+    assert(AzerothRouteProgress.HasInstanceRepeats('raid') and not AzerothRouteProgress.HasInstanceRepeats('party'))
+    kind = 'party'
+    assert(not kill(npc), 'raid boss requires a raid instance')
+    kind = 'raid'
+    assert(not combat('UNIT_DIED', npc), 'another group has no credit')
+    assert(kill(npc), 'group raid kill completes '..npc)
+    assert(not AzerothRouteProgress.HasInstanceRepeats('raid'))
+    assert(not kill(npc), 'duplicate raid clear')
+end
+mode(kal, 2, 'redo')
+assert(not AzerothRouteProgress.HasInstanceRepeats('raid'))
+assert(AzerothRouteProgress.HasInstanceRepeats('party'))
+assert(not kill(11520), 'dungeon requires a party instance even when a redo exists')
+-- An override set in standby must capture the state at selection time.
+earned = false
+assert(AzerothRouteProgress.SetOverride(ek, 359, 'redo'))
+earned = true
+AzerothRouteProgress.Refresh()
+assert(AzerothRouteProgress.Override(ek,359) == nil, 'newly earned raid clear recognized at standby exit')
+print('Passed automatic boss credit, all six raid repeats, correct instance types, fresh achievements, and scripted completion.')

@@ -53,7 +53,7 @@ AzerothRouteProgress = {
 local function nearest(key, filter, expected, source)
     local n, result = pointer:Nearest(key, filter)
     assert(n == expected and result == source,
-        ("Expected %s %s #%s (%s), got #%s (%s)"):format(key, filter, tostring(expected), source, tostring(n), tostring(result)))
+        ("Expected %s %s #%s (%s), got #%s (%s)"):format(key, tostring(filter), tostring(expected), source, tostring(n), tostring(result)))
 end
 mapFile, px, py = "ThunderBluff", .5, .5
 pointer:SamplePosition("Kalimdor", true)
@@ -61,7 +61,7 @@ nearest("Kalimdor", "all", 237, "live") -- Thunder Bluff exploration
 nearest("Kalimdor", "dungeons", 18, "live") -- Wailing Caverns, across the zone border
 finished.Kalimdor[237] = true
 nearest("Kalimdor", "exploration", 236, "live") -- Wildmane Water Well
-nearest("Azeroth", "dungeons", 3, "order") -- inspecting another continent
+nearest("Azeroth", "dungeons", 63, "order") -- inspecting another continent
 
 -- Browsing another zone does not move the target, even if a server returns stale nonzero coords.
 mapFile = "Ogrimmar"
@@ -81,14 +81,26 @@ actualZone, mapFile = "Thunder Bluff", "SilvermoonCity"
 pointer:SamplePosition("Kalimdor", false)
 nearest("Kalimdor", "dungeons", 18, "zone")
 assert(mapFile == "SilvermoonCity")
-finished.Kalimdor[18] = true
-inside, instanceName = true, "Ragefire Chasm"
-pointer:SamplePosition(nil, false) -- log in inside without a previous outdoor position
-pointer:SamplePosition("Kalimdor", false)
-nearest("Kalimdor", "dungeons", 2, "instance")
-finished.Kalimdor[2], finished.Kalimdor[18] = true, nil
-nearest("Kalimdor", "dungeons", 18, "instance")
+inside = true
+pointer:SamplePosition("Kalimdor", true)
+nearest("Kalimdor", "dungeons", 2, "order") -- no position samples in instances
 inside = false
+
+-- Independent checkboxes migrate prior single-category and all selections.
+local solo = pointer:NormalizeFilter("dungeons")
+assert(solo.dungeons and not solo.raids and not solo.exploration)
+local both = pointer:NormalizeFilter({dungeons = true, raids = true})
+local all = pointer:NormalizeFilter("all")
+assert(all.raids and all.dungeons and all.exploration)
+assert(pointer:Includes("portal", both) and pointer:Includes("raid", both))
+assert(not pointer:Includes("explore", both) and not pointer:Includes("deferred", all))
+assert(not pointer:Includes("start", both) and pointer:Includes("start", all))
+local raid = AzerothRouteData.Kalimdor.stops[286]
+actualZone, mapFile, px, py = "Dustwallow Marsh", raid[2], raid[5]/100, raid[6]/100
+pointer:SamplePosition("Kalimdor", false)
+nearest("Kalimdor", "raids", 286, "live")
+nearest("Kalimdor", both, 286, "live")
+nearest("Kalimdor", "none", nil, "live")
 
 -- A point projected into the wrong terrain rectangle must not change the player's landmass.
 actualZone, mapFile, px, py = "Ghostlands", "EasternPlaguelands", .28, .01
@@ -106,4 +118,4 @@ assert(pointer:Nearest("Azeroth", "exploration"))
 pointer:Update("Azeroth", nil, "complete", true, "dungeons")
 assert(title.text == "Eastern Kingdoms dungeons complete")
 assert(pointer:Includes("alternate", "dungeons") and not pointer:Includes("portal", "exploration"))
-print("Nearest selection passed for Thunder Bluff, movement, cross-zone dungeons, filters, browsing, instance exits, and separated terrain.")
+print("Nearest selection passed for Thunder Bluff, movement, cross-zone dungeons, filters, browsing, Classic raids, mixed selections, and separated terrain.")

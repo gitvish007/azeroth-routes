@@ -62,10 +62,39 @@ local function mapPosition(key)
     return x, y, (physical and physical[5]) or (bounds and bounds[5]) or regionAt(map, x, y)
 end
 
+-- Keep the older per-character exclusive filter when upgrading to checkboxes.
+local presets = {
+    all = {dungeons = true, raids = true, exploration = true},
+    dungeons = {dungeons = true}, raids = {raids = true}, exploration = {exploration = true}, none = {},
+}
+
+local function selection(value)
+    if type(value) == "table" then return value end
+    return presets[value] or presets.all
+end
+
+function pointer:NormalizeFilter(value)
+    local choices = selection(value)
+    return {dungeons = choices.dungeons == true, raids = choices.raids == true,
+            exploration = choices.exploration == true}
+end
+
 function pointer:Includes(kind, filter)
-    if filter == "dungeons" then return kind == "portal" or kind == "alternate" end
-    if filter == "exploration" then return kind == "explore" end
-    return true
+    local choices = selection(filter)
+    if kind == "portal" or kind == "alternate" then return choices.dungeons end
+    if kind == "raid" then return choices.raids end
+    if kind == "explore" then return choices.exploration end
+    return kind == "start" and choices.dungeons and choices.raids and choices.exploration
+end
+
+local function completionLabel(filter)
+    local choices = selection(filter)
+    if choices.dungeons and choices.raids and choices.exploration then return "route" end
+    local labels = {}
+    for _, name in ipairs({"dungeons", "raids", "exploration"}) do
+        if choices[name] then labels[#labels + 1] = name end
+    end
+    return table.concat(labels, " + ")
 end
 
 -- SetMapToCurrentZone changes the global map, so only repair the selection when
@@ -73,82 +102,34 @@ end
 local positionKey, positionZone, positionSource, positionX, positionY, positionRegion
 local probeKey, probeZone, probeFile
 
-local instanceNames = {
-    ["temple of atal'hakkar"] = "sunken temple",
-    ["stormwind stockade"] = "stockade",
-    ["escape from durnholde keep"] = "old hillsbrad foothills",
-    ["escape from durnholde"] = "old hillsbrad foothills",
-    ["opening of the dark portal"] = "black morass",
-}
-
-local function normalizeInstance(name)
-    return (name:gsub("’", "'"):lower():gsub("^the ", ""))
-end
-
--- Most dungeon maps do not share outdoor coordinates. Rank the next objective
--- from the entrance, including when a character logs in inside an instance.
-local function instanceEntrance(key, name)
-    if not name or name == "" then return end
-    local route, map = AzerothRouteData[key], AzerothRoutePointerMaps[key]
-    name = normalizeInstance(name)
-    name = instanceNames[name] or name
-    local best, bestDistance
-    for _, stop in ipairs(route.stops) do
-        if stop[4] == "portal" then
-            local base = normalizeInstance(stop[3]:match("^(.-) · ") or stop[3])
-            if name == base or (name == "dire maul" and base:match("^dire maul ")) then
-                local distance = 0
-                if positionKey == key and positionX then
-                    local east = (stop[7] - positionX) * map.width
-                    local south = (stop[8] - positionY) * map.height
-                    distance = east * east + south * south
-                end
-                if not best or distance < bestDistance then best, bestDistance = stop, distance end
-            end
-        end
-    end
-    return best
-end
-
 function pointer:SamplePosition(key, mayChangeMap)
-    if not key or not AzerothRoutePointerMaps[key] then
+    if not key or not AzerothRoutePointerMaps[key] or IsInInstance() then
         positionKey, positionZone, positionSource, positionX = nil, nil, nil, nil
         probeKey = nil
         return
     end
     local zone = GetRealZoneText and GetRealZoneText() or ""
     local x, y, region, source
-    if IsInInstance() then
-        local name = GetInstanceInfo and GetInstanceInfo() or zone
-        if key == positionKey and name == positionZone and positionSource == "instance" then return end
-        local stop = instanceEntrance(key, name)
-        if stop then
-            x, y, region = stop[7], stop[8], AzerothRoutePointerMaps[key].zones[stop[2]][5]
-            source = "instance"
+    x, y, region = mapPosition(key)
+    if not x and mayChangeMap and GetPlayerMapPosition and SetMapToCurrentZone then
+        local file = GetMapInfo()
+        if probeKey ~= key or probeFile ~= file or probeZone ~= zone then
+            SetMapToCurrentZone()
+            probeKey, probeFile, probeZone = key, GetMapInfo(), zone
+            x, y, region = mapPosition(key)
         end
-        zone = name
-    else
-        x, y, region = mapPosition(key)
-        if not x and mayChangeMap and GetPlayerMapPosition and SetMapToCurrentZone then
-            local file = GetMapInfo()
-            if probeKey ~= key or probeFile ~= file or probeZone ~= zone then
-                SetMapToCurrentZone()
-                probeKey, probeFile, probeZone = key, GetMapInfo(), zone
-                x, y, region = mapPosition(key)
-            end
-        end
-        if x then
-            source = "live"
-            probeKey = nil
-        elseif positionKey == key and positionZone == zone and (positionSource == "live" or positionSource == "last") then
-            positionSource = "last"
-            return
-        elseif GetPlayerMapPosition then
-            local bounds = physicalZoneBounds(key, zone)
-            if bounds then
-                x, y, region = bounds[1] + bounds[3] / 2, bounds[2] + bounds[4] / 2, bounds[5]
-                source = "zone"
-            end
+    end
+    if x then
+        source = "live"
+        probeKey = nil
+    elseif positionKey == key and positionZone == zone and (positionSource == "live" or positionSource == "last") then
+        positionSource = "last"
+        return
+    elseif GetPlayerMapPosition then
+        local bounds = physicalZoneBounds(key, zone)
+        if bounds then
+            x, y, region = bounds[1] + bounds[3] / 2, bounds[2] + bounds[4] / 2, bounds[5]
+            source = "zone"
         end
     end
     positionKey, positionZone, positionSource = key, zone, source
@@ -265,7 +246,7 @@ function pointer:Initialize(savedSettings, onClick)
             GameTooltip:AddLine(("#%d  %s"):format(target[1], target[3]), 1, 0.84, 0.44, true)
             if target[13] ~= "" then GameTooltip:AddLine(target[13], 1, 1, 1, true) end
             if status == "redo" then
-                local hint = target[4] == "portal" and "Defeat the required dungeon boss or bosses to finish this repeat."
+                local hint = (target[4] == "portal" or target[4] == "raid") and "Defeat the required boss or bosses to finish this repeat."
                     or "Mark this exploration repeat done in Interface Options or on the map pin."
                 GameTooltip:AddLine(hint, 1, 0.87, 0.58, true)
             end
@@ -297,7 +278,7 @@ function pointer:Update(key, number, newStatus, enabled, filter)
             heading:SetText(("%s #%d  %s"):format(verb, target[1], target[3]))
             renderDirection()
         elseif status == "complete" then
-            local label = filter == "dungeons" and "dungeons" or filter == "exploration" and "exploration" or "route"
+            local label = completionLabel(filter)
             heading:SetText(continentNames[key] .. " " .. label .. " complete")
             detail:SetText("All objectives in this selection are complete.")
             arrow:Hide()

@@ -73,18 +73,18 @@ local function savedCopy(value)
 end
 
 relog(characterA)
-totals(kal, 284, 284, 0)
-totals(east, 357, 357, 0)
+totals(kal, 285, 285, 0)
+totals(east, 359, 359, 0)
 check(session.Next(kal), nil, 'automatic complete')
 
 -- A dungeon and a region can be queued together. Order comes from the route.
 set(kal, 3, 'redo')
 set(kal, 2, 'redo')
-set(east, 3, 'redo')
-totals(kal, 282, 284, 0)
-totals(east, 356, 357, 0)
+set(east, 63, 'redo')
+totals(kal, 283, 285, 0)
+totals(east, 358, 359, 0)
 check(session.Next(kal), 2, 'earliest repeat')
-check(session.Next(east), 3, 'other continent repeat')
+check(session.Next(east), 63, 'other continent repeat')
 session.Refresh()
 check(session.Status(kal, 2), 'open', 'an achievement refresh preserves redo')
 set(kal, 2, 'done')
@@ -102,7 +102,7 @@ characterA = savedCopy(characterA)
 relog(characterA)
 check(session.Next(kal), 178, 'repeat restored after reload')
 check(session.Override(kal, 2), 'done', 'manual done persists after reload')
-check(session.Next(east), 3, 'other continent persists after reload')
+check(session.Next(east), 63, 'other continent persists after reload')
 relog(characterB)
 check(session.Override(kal, 178), nil, 'no other character override')
 check(session.Next(kal), nil, 'no other character repeat')
@@ -112,7 +112,7 @@ relog(characterA)
 check(session.Override(kal, 180), nil, 'second character changes stay independent')
 set(kal, 178, 'auto')
 set(kal, 2, 'auto')
-set(east, 3, 'auto')
+set(east, 63, 'auto')
 
 -- Clearing a manual completion restores the live exploration criterion.
 local region = AzerothRouteCredit[kal][3]
@@ -121,10 +121,10 @@ unearned[region[2]] = true
 session.Refresh()
 check(session.Status(kal, 3), 'open', 'one incomplete exploration criterion')
 set(kal, 3, 'done')
-totals(kal, 284, 284, 0)
+totals(kal, 285, 285, 0)
 set(kal, 3, 'auto')
 check(session.Status(kal, 3), 'open', 'automatic mode restores incomplete region')
-totals(kal, 283, 284, 0)
+totals(kal, 284, 285, 0)
 record[region[1]] = nil
 unearned[region[2]] = nil
 
@@ -145,10 +145,11 @@ record[629] = 'missing'
 session.Refresh()
 set(kal, 2, 'auto')
 check(session.Status(kal, 2), 'unknown', 'manual clear does not manufacture achievement history')
-totals(kal, 283, 284, 1)
+totals(kal, 284, 285, 1)
 check(session.Next(kal), 2, 'unverified stop goes back into the route')
 
 local invalid = {
+    {east, 3, 'redo'}, {kal, 269, 'done'}, {kal, 270, 'redo'},
     {kal, 0, 'redo'}, {kal, 1, 'done'}, {kal, 3.5, 'redo'}, {kal, -1, 'auto'},
     {kal, AzerothRouteData[kal].numbered + 1, 'redo'}, {'BadContinent', 2, 'redo'},
     {kal, 2, 'invalid'}, {kal, '2', 'redo'}, {east, 1, 'redo'},
@@ -159,4 +160,28 @@ end
 session.Refresh()
 check(session.Override(kal, 2), nil, 'rejected command preserves settings')
 check(session.Next(kal), 2, 'rejected command preserves target')
-print('Passed manual redo, done, and achievement tracking for dungeons and exploration, both continents, saved character state, shared entrances, and missing or restored achievement data.')
+-- Historical clears use the finishing encounter's own achievement, with
+-- either raid size or the old level-60 clear qualifying for Onyxia.
+relog({overrides = {["Azeroth|Sunwell|portal|Magisters’ Terrace"] = 'redo'}})
+check(session.HasInstanceRepeats(), false, 'deferred instance in older save cannot arm the listener')
+for _, pair in ipairs({{kal,269},{kal,270},{east,3}}) do
+    check(session.Status(pair[1], pair[2]), 'deferred', 'inactive expansion slot')
+end
+for _, entry in ipairs({{kal,287,689}, {kal,288,687}, {east,359,686}, {east,360,685}, {east,361,688}}) do
+    local key, n, achievement = unpack(entry)
+    record[achievement] = 'open'
+    session.Refresh()
+    check(session.Status(key, n), 'open', 'unfinished raid achievement '..achievement)
+    record[achievement] = nil
+    session.Refresh()
+    check(session.Status(key, n), 'done', 'earned raid achievement '..achievement)
+end
+for _, id in ipairs({4396,4397,684}) do
+    record[4396], record[4397], record[684] = 'open', 'open', 'open'
+    session.Refresh()
+    check(session.Status(kal, 286), 'open', 'no Onyxia clear')
+    record[id] = nil
+    session.Refresh()
+    check(session.Status(kal, 286), 'done', 'Onyxia clear '..id)
+end
+print('Passed manual repeats, saved overrides, individual raid and wing credit, and inactive expansion slots.')

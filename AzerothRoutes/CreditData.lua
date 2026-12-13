@@ -268,8 +268,6 @@ AzerothRouteCredit = {
     [266] = {851, 1406}, -- Sandsorrow Watch
     [267] = {groups = {{{639}}}}, -- Zul’Farrak
     [268] = {851, 1427}, -- Zul'Farrak
-    [269] = {groups = {{{652}, {673}}}}, -- Old Hillsbrad Foothills
-    [270] = {groups = {{{655}, {676}}}}, -- The Black Morass
     [271] = {groups = {{{479}, {500}}}}, -- The Culling of Stratholme
     [272] = {854, 1457}, -- The Marshlands
     [273] = {854, 1453}, -- Fire Plume Ridge
@@ -285,10 +283,12 @@ AzerothRouteCredit = {
     [283] = {856, 1470}, -- The Scarab Wall
     [284] = {856, 1469}, -- Hive'Regal
     [285] = {856, 1460}, -- The Crystal Vale
+    [286] = {groups = {{{4396}, {4397}, {684}}}, note = "Onyxia: either Wrath raid size or an earned level 60 legacy clear."},
+    [287] = {689}, -- Ruins of Ahn'Qiraj: Ossirian the Unscarred
+    [288] = {687}, -- Temple of Ahn'Qiraj: C'Thun
   },
   Azeroth = {
     [2] = {868, 1789}, -- Sun's Reach Harbor
-    [3] = {groups = {{{661}, {682}}}}, -- Magisters’ Terrace
     [4] = {859, 1515}, -- Stillwhisper Pond
     [5] = {859, 1521}, -- Silvermoon City
     [6] = {859, 1530}, -- Thuron's Livery
@@ -644,5 +644,8 @@ AzerothRouteCredit = {
     [356] = {781, 1221}, -- Jaguero Isle
     [357] = {781, 1201}, -- Wild Shore
     [358] = {781, 1196}, -- Booty Bay
+    [359] = {686}, -- Molten Core: Ragnaros
+    [360] = {685}, -- Blackwing Lair: Nefarian
+    [361] = {688}, -- Zul'Gurub: Hakkar
   },
 }

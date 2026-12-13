@@ -9,26 +9,42 @@ local nextButton
 
 local continents = { Kalimdor = 1, Azeroth = 2 }
 local displayNames = { Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms" }
-local fileRoute, zoneRoute, dungeonRoute = {}, {}, {}
+local fileRoute, zoneRoute = {}, {}
 local playerRoute, lastKnownRoute, viewedRoute, settings
 local canvas, toolbar, visibility, previous, upcoming, overview, title, routeTexture
 local drawn = {}
+local events = CreateFrame("Frame")
+local suspended, combatListening, textureKey
+
+local function updateCombatListener()
+    local need = suspended and progress.HasInstanceRepeats(suspended) or false
+    if need == combatListening then return end
+    combatListening = need
+    if need then events:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+    else events:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
+end
+
+local function trackingSelected()
+    local filter = settings.filter
+    return filter.dungeons or filter.raids or filter.exploration
+end
 local render
 local function updatePointer()
     if not settings then return end
     local n = playerRoute and targets[playerRoute]
     local state = n and progress.Status(playerRoute, n) or 'complete'
     if n and progress.Override(playerRoute, n) == 'redo' then state = 'redo' end
-    pointer:Update(playerRoute, n, state, settings.enabled, settings.filter)
+    pointer:Update(playerRoute, n, state, settings.enabled and not suspended and trackingSelected(), settings.filter)
 end
 
 local shades = {
     start = {0.94, 0.77, 0.38},
     explore = {0.70, 0.93, 0.88},
     portal = {0.84, 0.66, 1},
+    raid = {1, 0.49, 0.36},
     alternate = {0.81, 0.80, 0.76},
 }
-local captions = {start = "Start", explore = "Exploration", portal = "Dungeon entrance", alternate = "Optional entrance"}
+local captions = {start = "Start", explore = "Exploration", portal = "Dungeon entrance", raid = "Raid entrance", alternate = "Optional entrance"}
 local selectedColor = {1, 0.79, 0.29}
 local doneColor = {0.55, 0.56, 0.55}
 
@@ -43,10 +59,6 @@ local function registerName(lookup, name, key)
 end
 
 local function indexLocations()
-    local lfgIDs = {
-        Kalimdor = {1, 4, 10, 16, 20, 24, 26, 34, 36, 38, 46, 160, 161, 170, 171, 195, 209},
-        Azeroth = {2, 6, 8, 12, 14, 18, 22, 28, 30, 32, 40, 42, 44, 48, 50, 175, 197, 198, 199},
-    }
     for key, route in pairs(routes) do
         fileRoute[key] = key
         for file, zone in pairs(route.zones) do
@@ -57,21 +69,6 @@ local function indexLocations()
         -- Burning Crusade starting zones on their geographical continents.
         for _, name in ipairs({GetMapZones(continents[key])}) do
             registerName(zoneRoute, name, key)
-        end
-        for _, point in ipairs(route.stops) do
-            if point[4] == "portal" then
-                local name = point[3]:match("^(.-) · ") or point[3]
-                registerName(dungeonRoute, name, key)
-            end
-        end
-        for _, id in ipairs(lfgIDs[key]) do
-            local name = GetLFGDungeonInfo(id)
-            if name then
-                registerName(dungeonRoute, name, key)
-                -- Dungeon Finder distinguishes wings of the same instance.
-                local base = name:match("^(.-)%s+%-%s+")
-                registerName(dungeonRoute, base, key)
-            end
         end
     end
     -- Capitals without numbered city-map pins still locate the player while browsing.
@@ -85,26 +82,10 @@ local function indexLocations()
     registerName(zoneRoute, "The Scarlet Enclave", "Azeroth")
     registerName(zoneRoute, "Blackrock Mountain", "Azeroth")
     registerName(zoneRoute, "Deeprun Tram", "Azeroth")
-    registerName(dungeonRoute, "The Temple of Atal'Hakkar", "Azeroth")
-    registerName(dungeonRoute, "Escape from Durnholde Keep", "Kalimdor")
-    registerName(dungeonRoute, "The Opening of the Dark Portal", "Kalimdor")
-    registerName(dungeonRoute, "The Escape From Durnholde", "Kalimdor")
-    registerName(dungeonRoute, "Culling of Stratholme", "Kalimdor")
-    registerName(dungeonRoute, "Dire Maul", "Kalimdor")
-    registerName(dungeonRoute, "Ruins of Ahn'Qiraj", "Kalimdor")
-    registerName(dungeonRoute, "Temple of Ahn'Qiraj", "Kalimdor")
-    registerName(dungeonRoute, "Ahn'Qiraj", "Kalimdor")
-    registerName(dungeonRoute, "Hyjal Summit", "Kalimdor")
-    registerName(dungeonRoute, "Sunwell Plateau", "Azeroth")
 end
 
 local function detectPlayer(mayChangeMap)
-    local inside, instanceType = IsInInstance()
-    if inside then
-        if instanceType ~= "party" and instanceType ~= "raid" then return nil end
-        local name = GetInstanceInfo()
-        return dungeonRoute[canonicalName(name)] or dungeonRoute[canonicalName(GetRealZoneText())]
-    end
+    if IsInInstance() then return nil end
     local key = zoneRoute[canonicalName(GetRealZoneText())] or zoneRoute[canonicalName(GetZoneText())]
     if key then return key end
     if mayChangeMap then
@@ -187,6 +168,11 @@ local function updateTargets()
 end
 
 local function syncProgress(forceRender)
+    if suspended then
+        updateCombatListener()
+        AzerothRouteOptions.Refresh()
+        return
+    end
     local changed = progress.Refresh()
     if changed or forceRender or not counts.Kalimdor then
         for key, route in pairs(routes) do
@@ -206,7 +192,7 @@ local function syncProgress(forceRender)
 end
 
 local function setFilter(filter)
-    settings.filter = filter
+    settings.filter = pointer:NormalizeFilter(filter)
     for key in pairs(routes) do following[key] = true end
     syncProgress(true)
 end
@@ -219,7 +205,7 @@ local overrideMessages = {
 
 local function changeOverride(key, number, mode)
     if not progress.SetOverride(key, number, mode) then
-        DEFAULT_CHAT_FRAME:AddMessage("Choose a numbered exploration stop or dungeon entrance on "..displayNames[key]..".")
+        DEFAULT_CHAT_FRAME:AddMessage("Choose a numbered exploration stop, dungeon or raid entrance on "..displayNames[key]..".")
         return
     end
     syncProgress(true)
@@ -293,7 +279,8 @@ local function showTip(self)
     if override then
         tip:AddLine(overrideMessages[override], 1, 0.89, 0.53)
     elseif state == 'done' then
-        tip:AddLine(p[4]=='portal' and 'Dungeon cleared' or 'Exploration credited', 0.63, 0.88, 0.66)
+        local text = p[4] == 'raid' and 'Raid cleared' or p[4] == 'portal' and 'Dungeon cleared' or 'Exploration credited'
+        tip:AddLine(text, 0.63, 0.88, 0.66)
     elseif state == 'open' then
         tip:AddLine('Unfinished', 1, 0.89, 0.53)
     elseif state == 'unknown' then
@@ -304,7 +291,7 @@ local function showTip(self)
     if rule and rule.note then tip:AddLine(rule.note, 0.85, 0.91, 0.86, true) end
     if p[13] ~= "" then tip:AddLine(p[13], 0.92, 0.89, 0.83, true) end
     if self.continent then tip:AddLine("Click for the zone map", 0.81, 0.79, 0.74) end
-    if p[4] == 'explore' or p[4] == 'portal' then
+    if p[4] == 'explore' or p[4] == 'portal' or p[4] == 'raid' then
         local action = state == 'done' and 'Right-click to repeat this stop.' or 'Right-click to mark this stop done.'
         tip:AddLine(action, 0.81, 0.79, 0.74)
         if override then tip:AddLine('Shift-right-click to use achievement credit again.', 0.81, 0.79, 0.74) end
@@ -333,7 +320,7 @@ local function createPin()
     b:SetScript("OnClick", function(self, mouseButton)
         local p = self.point
         if mouseButton == "RightButton" then
-            if p[4] ~= 'explore' and p[4] ~= 'portal' then return end
+            if p[4] ~= 'explore' and p[4] ~= 'portal' and p[4] ~= 'raid' then return end
             local mode = progress.Status(self.routeKey, p[1]) == 'done' and 'redo' or 'done'
             if IsShiftKeyDown() then mode = 'auto' end
             changeOverride(self.routeKey, p[1], mode)
@@ -391,7 +378,7 @@ local function showPin(position, p, key, continent, width, height)
 end
 
 render = function()
-    if not canvas then return end
+    if suspended or not canvas then return end
     local file = GetMapInfo()
     local key = file and fileRoute[file]
     if not WorldMapFrame:IsShown() or not key then
@@ -402,10 +389,7 @@ render = function()
     end
     local route = routes[key]
     local continent = key == file
-    if key ~= viewedRoute then
-        routeTexture:SetTexture("Interface\\AddOns\\AzerothRoutes\\Route"..key)
-        viewedRoute = key
-    end
+    viewedRoute = key
     toolbar:Show()
     visibility:SetText(settings.enabled and "Hide route" or "Show route")
     local controls = {previous, upcoming, overview, nextButton, title}
@@ -415,13 +399,33 @@ render = function()
         return
     end
     canvas:Show()
-    if continent and settings.filter == "all" then routeTexture:Show() else routeTexture:Hide() end
+    -- The overview artwork includes the full route. A filtered map uses only its pins.
+    local filter = settings.filter
+    if continent and filter.dungeons and filter.raids and filter.exploration then
+        if key ~= textureKey then
+            routeTexture:SetTexture("Interface\\AddOns\\AzerothRoutes\\Route"..key)
+            textureKey = key
+        end
+        routeTexture:Show()
+    else
+        routeTexture:Hide()
+    end
     for _, control in ipairs(controls) do control:Show() end
     local index = settings.indices[key]
     local current = route.stops[index]
     local target = targets[key]
     local count = counts[key] or {0, 0}
     local done, total = count[1], count[2]
+    if total == 0 then
+        canvas:Hide()
+        for _, pin in ipairs(drawn) do hidePin(pin) end
+        previous:Hide()
+        upcoming:Hide()
+        overview:Hide()
+        nextButton:Hide()
+        title:SetText(trackingSelected() and "No matching objectives here" or "No tracking categories selected")
+        return
+    end
     local prefix = 'Viewing'
     if target == index then prefix = progress.Status(key, index)=='unknown' and 'Verify' or 'Next' end
     local heading = prefix..' #'..index..' '..current[3]
@@ -459,9 +463,7 @@ local function move(delta)
     if index then selectStop(key, index, GetMapInfo() ~= key) end
 end
 
-local function initialize()
-    if canvas then return end
-    indexLocations()
+local function initializeSettings()
     -- A copied v3.1 SavedVariables file contains the original global name.
     if type(AzerothRoutesSettings) ~= "table" then
         AzerothRoutesSettings = type(KalimdorRouteSettings) == "table" and KalimdorRouteSettings or {}
@@ -469,11 +471,16 @@ local function initialize()
     settings = AzerothRoutesSettings
     progress.BindOverrides(settings)
     settings.enabled = settings.enabled ~= false
-    if settings.filter ~= "dungeons" and settings.filter ~= "exploration" then settings.filter = "all" end
+    settings.filter = pointer:NormalizeFilter(settings.filter)
     if type(settings.indices) ~= "table" then settings.indices = {} end
     settings.indices.Kalimdor = clampIndex("Kalimdor", settings.indices.Kalimdor or settings.index)
     settings.indices.Azeroth = clampIndex("Azeroth", settings.indices.Azeroth)
     settings.index = nil
+end
+
+local function createNavigation()
+    if canvas then return end
+    indexLocations()
     canvas = CreateFrame("Frame", nil, WorldMapButton)
     canvas:SetAllPoints(WorldMapButton)
     canvas:SetFrameLevel(WorldMapButton:GetFrameLevel() + 10)
@@ -526,6 +533,10 @@ local function bindControls()
             if settings.enabled then syncProgress(true) else updatePointer(); render() end
         end,
         browse = function(key, number, zoom)
+            if suspended then
+                DEFAULT_CHAT_FRAME:AddMessage("Route navigation resumes when you leave the instance.")
+                return
+            end
             if number and not pointer:Includes(routes[key].stops[number][4], settings.filter) then
                 DEFAULT_CHAT_FRAME:AddMessage("This stop is hidden by your tracking filter. Use /aroute filter all to show it.")
                 return
@@ -542,52 +553,89 @@ local function bindControls()
     })
 end
 
-local events = CreateFrame("Frame")
-events:RegisterEvent("PLAYER_LOGIN")
-events:RegisterEvent("PLAYER_ENTERING_WORLD")
-events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
-events:RegisterEvent("WORLD_MAP_UPDATE")
-events:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-events:RegisterEvent("CRITERIA_UPDATE")
-events:RegisterEvent("ACHIEVEMENT_EARNED")
-events:RegisterEvent("MAP_EXPLORATION_UPDATED")
+local navigationEvents = {"WORLD_MAP_UPDATE", "CRITERIA_UPDATE", "ACHIEVEMENT_EARNED", "MAP_EXPLORATION_UPDATED"}
 local refreshIn, sinceRefresh, sincePosition = nil, 0, 0
 local function queueRefresh()
     if not refreshIn then refreshIn = 0.25 end
 end
 
-events:SetScript("OnUpdate", function(_, elapsed)
-    if not settings then return end
+local function onUpdate(_, elapsed)
     sinceRefresh = sinceRefresh + elapsed
     sincePosition = sincePosition + elapsed
     if refreshIn then refreshIn = refreshIn - elapsed end
     if (refreshIn and refreshIn <= 0) or (settings.enabled and sinceRefresh >= 20) then
         refreshIn, sinceRefresh, sincePosition = nil, 0, 0
         syncProgress()
-    elseif settings.enabled and sincePosition >= 1 then
+    elseif settings.enabled and trackingSelected() and sincePosition >= 1 then
         sincePosition = 0
         if updateTargets() then render() end
     end
-end)
-events:SetScript("OnEvent", function(_, event, ...)
-    if event == 'PLAYER_LOGIN' then initialize() end
-    if not settings then return end
-    if event == 'COMBAT_LOG_EVENT_UNFILTERED' then
-        if AzerothRouteDungeonRuns.CombatLog(...) then syncProgress(true) end
-    elseif event == 'PLAYER_LOGIN' or event == 'PLAYER_ENTERING_WORLD' or event == 'ZONE_CHANGED_NEW_AREA' then
-        AzerothRouteDungeonRuns.ZoneChanged()
-        updateLocation(not WorldMapFrame:IsShown())
-        if event == 'PLAYER_LOGIN' then
-            bindControls()
-            syncProgress(true)
-        else
-            queueRefresh()
-            updateTargets()
+end
+
+local function suspendNavigation()
+    events:SetScript("OnUpdate", nil)
+    for _, event in ipairs(navigationEvents) do events:UnregisterEvent(event) end
+    refreshIn, sinceRefresh, sincePosition = nil, 0, 0
+    playerRoute, viewedRoute, textureKey = nil, nil, nil
+    targets, counts = {}, {}
+    pointer:SamplePosition(nil, false)
+    updatePointer()
+    if canvas then
+        canvas:Hide()
+        toolbar:Hide()
+        routeTexture:SetTexture(nil)
+        for _, pin in ipairs(drawn) do
+            hidePin(pin)
+            pin.point, pin.routeKey = nil, nil
         end
-        render()
-    elseif event == 'WORLD_MAP_UPDATE' then
-        render()
+    end
+end
+
+local function changeLocation()
+    local inside, kind = IsInInstance()
+    local previousMode = suspended
+    suspended = inside and (kind == 'party' or kind == 'raid') and kind or nil
+    AzerothRouteDungeonRuns.ZoneChanged()
+    updateCombatListener()
+    if suspended then
+        if suspended ~= previousMode then suspendNavigation() end
+        return
+    end
+
+    if previousMode or not canvas then
+        createNavigation()
+        for _, event in ipairs(navigationEvents) do events:RegisterEvent(event) end
+        updateLocation(not WorldMapFrame:IsShown())
+        -- The server retains first-clear and exploration credit during standby.
+        -- Reconcile it once, alongside repeats recorded by the combat listener.
+        syncProgress(true)
+        events:SetScript("OnUpdate", onUpdate)
     else
+        updateLocation(not WorldMapFrame:IsShown())
         queueRefresh()
+        updateTargets()
+        render()
+    end
+end
+
+events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+events:SetScript("OnEvent", function(_, event, ...)
+    if event == 'PLAYER_LOGIN' then
+        initializeSettings()
+        bindControls()
+        changeLocation()
+    elseif not settings then
+        return
+    elseif event == 'PLAYER_ENTERING_WORLD' or event == 'ZONE_CHANGED_NEW_AREA' then
+        changeLocation()
+    elseif event == 'COMBAT_LOG_EVENT_UNFILTERED' then
+        if combatListening and AzerothRouteDungeonRuns.CombatLog(...) then
+            updateCombatListener()
+            AzerothRouteOptions.Refresh()
+        end
+    elseif not suspended then
+        if event == 'WORLD_MAP_UPDATE' then render() else queueRefresh() end
     end
 end)

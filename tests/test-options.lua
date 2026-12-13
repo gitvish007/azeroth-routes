@@ -6,13 +6,25 @@ local function widget(kind)
     widgets[#widgets + 1] = w
     return w
 end
-function CreateFrame(kind) return widget(kind) end
+function CreateFrame(kind, name, parent, template)
+    local w = widget(kind)
+    if kind == 'CheckButton' then
+        assert(template == 'UICheckButtonTemplate')
+        w.caption = widget('FontString')
+        _G[name .. 'Text'] = w.caption
+    end
+    return w
+end
 function methods:SetScript(event, callback) self.scripts[event] = callback end
 function methods:SetText(text) self.text = text; if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self) end end
 function methods:GetText() return self.text end
 function methods:SetPoint(anchor, relative, relativeAnchor, x, y) self.anchors[anchor] = {relativeAnchor, x, y} end
 function methods:SetHeight(value) self.height = value end
 function methods:SetWidth(value) self.width = value end
+function methods:SetChecked(value) self.checked = not not value end
+function methods:GetChecked() return self.checked and 1 or nil end
+function methods:GetStringWidth() return #self.text * 6 end
+function methods:SetHitRectInsets(_, right) self.hitRight = right end
 function methods:CreateFontString() return widget('FontString') end
 function methods:SetJustifyH() end
 function methods:SetAutoFocus() end
@@ -27,7 +39,11 @@ function methods:Show() self.hidden = false; if self.scripts.OnShow then self.sc
 function methods:Hide() self.hidden = true; if self.scripts.OnHide then self.scripts.OnHide(self) end end
 function methods:IsVisible() return not self.hidden end
 function methods:IsShown() return not self.hidden end
-function methods:click() assert(self.enabled and self:IsVisible(), self.text); self.scripts.OnClick(self) end
+function methods:click()
+    assert(self.enabled and self:IsVisible(), self.text)
+    if self.kind == 'CheckButton' then self.checked = not self.checked end
+    self.scripts.OnClick(self)
+end
 UIParent = widget('Frame')
 InterfaceOptionsFrame = widget('Frame')
 InterfaceOptionsFrame:Hide()
@@ -46,12 +62,18 @@ dofile(addon .. 'CreditData.lua')
 dofile(addon .. 'Progress.lua')
 dofile(addon .. 'Options.lua')
 local p = AzerothRouteProgress
-local filter, changes = 'all', {}
+local filter = {dungeons = true, raids = true, exploration = true}
+local changes = {}
 p.BindOverrides({})
 p.Refresh()
+local widgetCount = #widgets
 AzerothRouteOptions.Initialize({
     getFilter = function() return filter end,
-    setFilter = function(value) filter = value end,
+    setFilter = function(value)
+        assert(value ~= filter, 'send a new selection table')
+        filter = value
+        AzerothRouteOptions.Refresh()
+    end,
     setStop = function(key, n, mode)
         assert(p.SetOverride(key, n, mode))
         p.Refresh()
@@ -59,6 +81,7 @@ AzerothRouteOptions.Initialize({
     end,
     setZone = function(key, name, mode) table.insert(changes, {key, name, mode}) end,
 })
+assert(#widgets == widgetCount + 1, 'registration creates only the category frame')
 assert(category.name == 'Azeroth Routes' and not category:IsVisible())
 AzerothRouteOptions.Open()
 category:Hide()
@@ -68,11 +91,15 @@ assert(category:IsVisible())
 local buttons, rows, search = {}, {}, nil
 for _, w in ipairs(widgets) do
     if w.kind == 'EditBox' then search = w end
+    if w.kind == 'CheckButton' then
+        assert(w.hitRight == -w.caption:GetStringWidth(), 'label is clickable')
+        buttons[w.caption.text] = w
+    end
     if w.kind == 'Button' then
         if w.text then buttons[w.text] = w elseif w.title then rows[#rows+1] = w end
     end
 end
-assert(#rows == 6 and buttons.Both.highlighted)
+assert(#rows == 6 and buttons.Dungeons.checked and buttons.Raids.checked and buttons.Exploration.checked)
 assert(not buttons.Previous.enabled and buttons.Next.enabled)
 assert(not buttons['Mark done'].enabled)
 local function visibleRow(name)
@@ -89,8 +116,12 @@ assert(rows[1].title.text ~= before and buttons.Previous.enabled)
 buttons.Previous:click()
 assert(rows[1].title.text == before)
 
-buttons.Dungeons:click()
-assert(filter == 'dungeons' and buttons.Dungeons.highlighted and not buttons['Whole zones'].enabled)
+local originalFilter = filter
+buttons.Raids:click()
+buttons.Exploration:click()
+assert(originalFilter.raids and originalFilter.exploration, 'saved selection was not mutated')
+assert(filter.dungeons and not filter.raids and not filter.exploration)
+assert(buttons.Dungeons.checked and not buttons['Whole zones'].enabled)
 search:SetText('ragefire')
 local ragefire = assert(visibleRow('Ragefire Chasm'))
 assert(not buttons.Next.enabled and not rows[2]:IsVisible())
@@ -103,18 +134,43 @@ assert(ragefire.state.text == 'Marked done' and changes[2][3] == 'done')
 buttons['Use achievement']:click()
 assert(ragefire.state.text ~= 'Marked done' and changes[3][3] == 'auto')
 search:SetText("magisters' terrace")
-assert(visibleRow('Magisters’ Terrace').item.key == 'Azeroth')
+assert(not rows[1]:IsVisible(), 'deferred dungeon is absent')
+search:SetText('molten core')
+assert(not rows[1]:IsVisible(), 'raids stay hidden in dungeons mode')
+buttons.Raids:click()
+assert(filter.dungeons and filter.raids and not filter.exploration, 'dungeons and raids together')
+local raid = assert(visibleRow('Molten Core'))
+assert(raid.item.key == 'Azeroth' and raid.item.info:match('^Raid'))
+raid:click()
+buttons['Reset / redo']:click(); assert(raid.state.text == 'Redo')
+buttons['Mark done']:click(); assert(raid.state.text == 'Marked done')
+buttons['Use achievement']:click(); assert(raid.state.text ~= 'Marked done')
+buttons.Dungeons:click()
+assert(visibleRow('Molten Core') and filter.raids and not filter.dungeons)
+buttons.Raids:click()
+assert(not (filter.dungeons or filter.raids or filter.exploration))
+assert(not rows[1]:IsVisible() and not buttons['Mark done'].enabled and not buttons['Whole zones'].enabled)
 search:SetText('valley of trials')
-assert(not rows[1]:IsVisible() and not buttons['Mark done'].enabled)
+assert(not rows[1]:IsVisible())
 buttons.Exploration:click()
-assert(filter == 'exploration' and visibleRow('Valley of Trials'))
+assert(filter.exploration and visibleRow('Valley of Trials'))
+buttons.Raids:click()
+assert(filter.raids and filter.exploration and not filter.dungeons)
 buttons['Whole zones']:click()
 search:SetText('durotar')
 assert(visibleRow('Durotar').item.numbers)
 visibleRow('Durotar'):click()
 buttons['Mark done']:click()
-assert(changes[4][1] == 'Kalimdor' and changes[4][2] == 'Durotar' and changes[4][3] == 'done')
-filter = 'dungeons'
+local last = changes[#changes]
+assert(last[1] == 'Kalimdor' and last[2] == 'Durotar' and last[3] == 'done')
+filter.exploration = false
 AzerothRouteOptions.Refresh()
-assert(buttons.Dungeons.highlighted and buttons['Individual stops'].highlighted and not buttons['Mark done'].enabled)
-print('Passed Interface Options registration, navigation, filters, search on both continents, individual and whole-zone actions, and status refresh.')
+assert(buttons.Raids.checked and not buttons.Exploration.checked)
+assert(buttons['Individual stops'].highlighted and not buttons['Mark done'].enabled)
+category:Hide()
+for _, row in ipairs(rows) do assert(not row.item, 'release catalog references on close') end
+filter = {dungeons = true, raids = true, exploration = true}
+AzerothRouteOptions.Open()
+search:SetText('ragefire')
+assert(visibleRow('Ragefire Chasm'), 'reopen and rebuild the catalog')
+print('Passed lightweight Interface Options registration, native category checkboxes and mixed selections, raid actions, zone management and deferred-stop exclusion.')

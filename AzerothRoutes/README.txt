@@ -1,4 +1,4 @@
-Azeroth Routes v3.3 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.4 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -17,8 +17,8 @@ WoW supplies earned achievement credit even when you start with fresh settings.
 
 Choose what to track
 Open Interface > AddOns > Azeroth Routes, or type /aroute options.
-Select Dungeons, Exploration or Both. The map, tracker and completion count
-use that filter. Search for an individual stop or choose Whole zones to manage
+Check any combination of Dungeons, Raids and Exploration. Clear all three
+to hide objectives. The map, tracker and completion count use your selection. Search for an individual stop or choose Whole zones to manage
 a zone’s exploration. Select an item and click Reset / redo, Mark done or
 Use achievement. Changes apply immediately and are saved for this character.
 
@@ -26,8 +26,8 @@ Find the nearest unfinished objective
 The tracker compares your position to unfinished entrance and discovery
 coordinates. It checks as you move and prefers objectives on the same landmass.
 From Thunder Bluff, Wailing Caverns is closer than Ragefire Chasm when both are
-unfinished. Inside a recognized dungeon, the tracker ranks outdoor targets
-from its entrance. While browsing a different map it can use your last fix or
+unfinished. Inside dungeons and raids, navigation pauses automatically.
+While browsing another map outdoors, the tracker can use your last fix or
 zone center. Without a usable location it falls back to numbered route order.
 Distances are straight-line yards. Follow the roads and use the travel notes
 on the pin when terrain, boats or portals intervene.
@@ -38,7 +38,20 @@ a number for its status, coordinates and travel notes. Alternate entrances
 marked + are optional. The bearing arrow resumes when the client supplies
 comparable outdoor coordinates and a facing direction.
 
-Dungeon and exploration credit
+Raid entrances
+Kalimdor: Onyxia's Lair, Ruins of Ahn'Qiraj (AQ20), Temple of Ahn'Qiraj (AQ40).
+Eastern Kingdoms: Molten Core, Blackwing Lair and Zul'Gurub.
+Onyxia uses the level 80 encounter in 3.3.5a; a previously earned level 60
+achievement also counts. Magisters' Terrace, Old Hillsbrad Foothills and
+The Black Morass are skipped in this version.
+
+Inside dungeons and raids
+The add-on hides the map pins and tracker, releases the active route overlay,
+and stops position polling and full achievement scans. A combat listener
+records boss credit when a repeat is queued for this instance type. Leaving
+the instance refreshes your credit and restores your tracking preferences.
+
+Dungeon, raid and exploration credit
 Clear history comes from your character’s Wrath dungeon achievements or their
 individual boss criteria. Qualifying heroic clears also count. Scarlet
 Monastery’s four wings, Dire Maul’s three wings, and both sides of Stratholme
@@ -48,9 +61,11 @@ Blackrock Spire. On Quel’Danas, the single island exploration stop is satisfie
 by the zone achievement, which accepts any one of the island’s six areas.
 Private servers can differ in the historical credit their client reports.
 
-Repeat a dungeon or exploration stop
+Repeat a dungeon, raid or exploration stop
 Use /aroute redo "Ragefire Chasm" to reopen the dungeon. When the add-on sees
-your group defeat Taragaman the Hungerer on that repeat, the tracker advances.
+your group defeat Taragaman the Hungerer on that repeat, it marks the stop done.
+The next destination appears on exit. Use /aroute redo "Molten Core" to
+queue a raid repeat; Ragnaros is its completion boss.
 Earned achievements remain on your character. Use the full name for a wing,
 such as "Scarlet Monastery Library". If a server omits fresh encounter credit,
 Mark done is available in the options panel. Revisited exploration stops can
@@ -60,7 +75,8 @@ pin to mark it done. Shift-right-click restores achievement tracking.
 Commands
 /aroute help                       List commands and their functions
 /aroute options                    Open the in-game settings
-/aroute filter dungeons            Choose dungeons, exploration or all
+/aroute filter raids               Raids only; use settings for mixed categories
+/aroute filter all                  All categories; none clears the selection
 /aroute redo "Ragefire Chasm"      Repeat this dungeon
 /aroute done "Ragefire Chasm"      Mark this objective finished
 /aroute auto "Ragefire Chasm"      Restore achievement tracking

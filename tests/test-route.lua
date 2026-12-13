@@ -5,6 +5,7 @@ local methods={}
 function methods:SetScript(kind,callback) self.scripts[kind]=callback end
 function methods:HookScript(kind,callback) self.scripts[kind]=callback end
 function methods:RegisterEvent(event) handlers[event]=self end
+function methods:UnregisterEvent(event) handlers[event]=nil end
 function methods:SetWidth(w) self.width=w end
 function methods:SetHeight(h) self.height=h end
 function methods:SetFrameLevel(n) self.level=n end
@@ -86,8 +87,14 @@ for _,rules in pairs(AzerothRouteCredit) do
         end
     end
 end
-local function fire(e) handlers[e].scripts.OnEvent(handlers[e],e) end
-local function tick(sec) handlers.PLAYER_LOGIN.scripts.OnUpdate(handlers.PLAYER_LOGIN,sec) end
+local function fire(e, ...)
+    local frame = handlers[e]
+    if frame then frame.scripts.OnEvent(frame,e,...) end
+end
+local function tick(sec)
+    local callback = handlers.PLAYER_LOGIN.scripts.OnUpdate
+    if callback then callback(handlers.PLAYER_LOGIN, sec) end
+end
 local function command(s) SlashCmdList.AZEROTHROUTES(s) end
 local function widgetHeading()
     for _,o in ipairs(objects) do
@@ -100,8 +107,20 @@ end
 local function clickPointer()
     local _,p=widgetHeading();p.scripts.OnClick(p)
 end
-WorldMapFrame:Hide();setLocation('Ogrimmar','Orgrimmar');complete[629]=true
+-- Login inside a raid must bind saved credit and commands without constructing
+-- navigation frames, allocating pins, querying achievements, or ticking every frame.
+WorldMapFrame:Hide()
+setLocation('MoltenCore','Molten Core','raid','Molten Core')
+local beforeLogin = #objects
 fire('PLAYER_LOGIN')
+assert(scans == 0 and not handlers.WORLD_MAP_UPDATE and not handlers.CRITERIA_UPDATE)
+assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
+assert(#objects == beforeLogin, 'standby created navigation UI')
+command('kalimdor 2'); command('show'); tick(60)
+assert(mapFile == nil and scans == 0 and #objects == beforeLogin)
+setLocation('Ogrimmar','Orgrimmar');complete[629]=true
+fire('PLAYER_ENTERING_WORLD')
+assert(handlers.WORLD_MAP_UPDATE and not handlers.COMBAT_LOG_EVENT_UNFILTERED)
 assert(AzerothRoutesSettings.pointerPosition[2] == -0.3, 'preserve saved tracker position')
 assert(AzerothRouteProgress.Override('Kalimdor', 2) == 'done', 'preserve the v3.1 dungeon override')
 pointerIs('Next #3');command('');assert(mapFile=='Kalimdor');assert(AzerothRoutesSettings.indices.Kalimdor==3)
@@ -115,11 +134,31 @@ command('kalimdor 199');criterionDone[AzerothRouteCredit.Kalimdor[4][2]]=true
 fire('MAP_EXPLORATION_UPDATED');tick(.3);pointerIs('Next #5');assert(AzerothRoutesSettings.indices.Kalimdor==199)
 command('next');assert(mapFile=='Durotar' and AzerothRoutesSettings.indices.Kalimdor==5)
 setLocation('SilvermoonCity','Silvermoon City');fire('ZONE_CHANGED_NEW_AREA');tick(.3);pointerIs('Next #2');command('next');assert(mapFile=='Sunwell')
-complete[868]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #3')
-complete[682]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #4');assert(mapFile=='EversongWoods')
+complete[868]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #4');assert(mapFile=='EversongWoods')
 command('hide');local _,tracker=widgetHeading();assert(not tracker:IsShown());command('show');assert(tracker:IsShown());pointerIs('Next #4')
 setLocation('Expansion01','Shattrath City');fire('PLAYER_ENTERING_WORLD');assert(not tracker:IsShown());command('ek 279');assert(mapFile=='Stormwind' and not tracker:IsShown())
-setLocation('MagistersTerrace','Terrasse der Magister','party','Terrasse der Magister');fire('PLAYER_ENTERING_WORLD');tick(.3);assert(tracker:IsShown());pointerIs('Next #4')
+-- Combat-log listening is scoped to actual instance type and active repeat.
+setLocation('Ragefire','Ragefire Chasm','party','Ragefire Chasm');fire('PLAYER_ENTERING_WORLD')
+assert(not tracker:IsShown() and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
+assert(not handlers.CRITERIA_UPDATE and not handlers.WORLD_MAP_UPDATE and not handlers.COMBAT_LOG_EVENT_UNFILTERED)
+local beforeStandby = scans
+command('ek 4'); command('show'); fire('ACHIEVEMENT_EARNED',629); tick(200)
+assert(mapFile == 'Stormwind' and scans == beforeStandby and not tracker:IsShown())
+command('redo "Ragefire Chasm"')
+assert(handlers.COMBAT_LOG_EVENT_UNFILTERED and not tracker:IsShown(), 'redo in standby did not arm listener')
+local beforeKill = scans
+fire('COMBAT_LOG_EVENT_UNFILTERED', 1, 'PARTY_KILL', '0x0000000000000001', 'Player', 1,
+     '0xF130002D00000001', 'Taragaman', 0)
+assert(AzerothRouteProgress.Override('Kalimdor',2) == 'done')
+assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not tracker:IsShown() and scans==beforeKill)
+setLocation('SilvermoonCity','Silvermoon City');fire('PLAYER_ENTERING_WORLD')
+assert(tracker:IsShown() and AzerothRoutesSettings.enabled and handlers.PLAYER_LOGIN.scripts.OnUpdate)
+pointerIs('Next #4')
+command('hide');setLocation('BlackwingLair','Blackwing Lair','raid','Blackwing Lair');fire('PLAYER_ENTERING_WORLD')
+assert(not tracker:IsShown() and not AzerothRoutesSettings.enabled)
+setLocation('SilvermoonCity','Silvermoon City');fire('PLAYER_ENTERING_WORLD')
+assert(not tracker:IsShown() and not AzerothRoutesSettings.enabled)
+command('show')
 local current=AzerothRouteCredit.Azeroth[4][1];unavailable[current]=true;fire('CRITERIA_UPDATE');tick(.3);pointerIs('Verify #4');unavailable[current]=nil
 allDone=true;tick(21);pointerIs('Eastern Kingdoms route complete');command('next');assert(mapFile=='Azeroth' and AzerothRouteProgress.Next('Azeroth')==nil)
 setLocation('Ogrimmar','Orgrimmar');fire('ZONE_CHANGED_NEW_AREA');pointerIs('Kalimdor route complete')
@@ -132,6 +171,9 @@ for _,key in ipairs({'Azeroth','Kalimdor'}) do
         if widget.textureFile == overlayPath then found = true; break end
     end
     assert(found, 'missing continent overlay ' .. overlayPath)
-    for i=1,route.numbered do command(word..' '..i);assert(mapFile==route.stops[i][2]) end
+    for i=1,route.numbered do
+        local stop = route.stops[i]
+        if stop[4] ~= 'deferred' then command(word..' '..i);assert(mapFile==stop[2]) end
+    end
 end
-print('Passed full TOC load, map controls, login, 643 numbered lookups, exploration and dungeon credit events, follow/inspection, continent/instance changes, unavailable history recovery, fallback refresh, both completed routes.')
+print('Passed route loading, active numbered map lookups, progress events, raid/dungeon standby, repeat credit while suspended, and automatic resume with per-character visibility.')

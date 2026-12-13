@@ -4,15 +4,35 @@ AzerothRouteProgress = progress
 local results = {}
 local unknown = 'unknown'
 local overrides, dungeonRepeats
+local instanceTypes = {portal = 'party', raid = 'raid'}
+local instanceKeys = {}
 
 -- Keep a saved choice attached to its objective if a route is renumbered.
 local function objectiveKey(key, number)
     local route = AzerothRouteData[key]
     if not route or type(number) ~= 'number' or number < 1 or number > route.numbered then return end
     local point = route.stops[number]
-    if point and (point[4] == 'explore' or point[4] == 'portal') then
+    if point and (point[4] == 'explore' or instanceTypes[point[4]]) then
         return table.concat({key, point[2], point[4], point[3]}, '|')
     end
+end
+
+-- Only active instances participate, including when older saves still contain
+-- overrides for a deferred expansion dungeon.
+for key, route in pairs(AzerothRouteData) do
+    for n = 1, route.numbered do
+        local kind = instanceTypes[route.stops[n][4]]
+        if kind then instanceKeys[objectiveKey(key, n)] = kind end
+    end
+end
+
+function progress.HasInstanceRepeats(instanceType)
+    if overrides then
+        for id, kind in pairs(instanceKeys) do
+            if (not instanceType or kind == instanceType) and overrides[id] == 'redo' then return true end
+        end
+    end
+    return false
 end
 
 function progress.BindOverrides(settings)
@@ -28,20 +48,11 @@ function progress.Override(key, number)
     if choice == 'redo' or choice == 'done' then return choice end
 end
 
-function progress.SetOverride(key, number, mode)
-    if not overrides or (mode ~= 'redo' and mode ~= 'done' and mode ~= 'auto') then return false end
-    local id = objectiveKey(key, number)
-    if not id then return false end
-    dungeonRepeats[id] = nil
-    if mode == 'auto' then overrides[id] = nil else overrides[id] = mode end
-    return true
-end
-
 -- A character may complete the two Blackrock Spire wings on separate visits.
 function progress.DungeonAttempt(key, number)
     local id = objectiveKey(key, number)
     if not id or not overrides or overrides[id] ~= 'redo'
-       or AzerothRouteData[key].stops[number][4] ~= 'portal' then return end
+       or not instanceKeys[id] then return end
     if type(dungeonRepeats[id]) ~= 'table' then dungeonRepeats[id] = {} end
     return dungeonRepeats[id]
 end
@@ -95,6 +106,22 @@ local function evaluate(cache, rule)
     return state
 end
 
+function progress.SetOverride(key, number, mode)
+    if not overrides or (mode ~= 'redo' and mode ~= 'done' and mode ~= 'auto') then return false end
+    local id = objectiveKey(key, number)
+    if not id then return false end
+    dungeonRepeats[id] = nil
+    if mode == 'auto' then overrides[id] = nil else overrides[id] = mode end
+    if mode == 'redo' and instanceKeys[id] then
+        -- Standby may defer the next full scan until leaving the instance.
+        -- Snapshot just this objective so a newly awarded clear is distinguishable
+        -- from one the character had already earned when the repeat began.
+        local baseline = evaluate({}, AzerothRouteCredit[key][number])
+        if baseline ~= unknown then dungeonRepeats[id] = {startedOpen = baseline == 'open'} end
+    end
+    return true
+end
+
 function progress.Refresh()
     local cache, changed = {}, false
     for key, route in pairs(AzerothRouteData) do
@@ -102,15 +129,15 @@ function progress.Refresh()
         local row = {done = 0, total = 0, unknown = 0, credited = {}}
         for n = 1, route.numbered do
             local kind = route.stops[n][4]
-            if kind == 'start' then
-                row[n] = 'start'
+            if kind == 'start' or kind == 'deferred' then
+                row[n] = kind
             else
                 local state = evaluate(cache, AzerothRouteCredit[key][n])
                 -- Only a real achievement clear survives a temporarily unavailable response.
                 if state == unknown and old and old.credited[n] then state = 'done' end
                 row.credited[n] = state == 'done'
                 local choice = progress.Override(key, n)
-                if choice == 'redo' and kind == 'portal' then
+                if choice == 'redo' and instanceTypes[kind] then
                     local attempt = progress.DungeonAttempt(key, n)
                     if attempt.startedOpen == nil and state ~= unknown then
                         attempt.startedOpen = state == 'open'

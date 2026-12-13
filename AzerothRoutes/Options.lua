@@ -4,7 +4,7 @@ AzerothRouteOptions = options
 
 local panel, bindings, search, detail, pageLabel, back, more, zoneButton, stopButton
 local trackingButtons, actions, rows = {}, {}, {}
-local catalog, matches = {}, {}
+local catalog, matches
 local page, selected, scope, listedFilter = 1, nil, 'stops', nil
 local perPage = 6
 local continents = {Kalimdor = 'Kalimdor', Azeroth = 'Eastern Kingdoms'}
@@ -13,21 +13,25 @@ local function normalized(text)
     return text:lower():gsub('’', "'")
 end
 
+local categories = {portal = 'dungeons', raid = 'raids', explore = 'exploration'}
+local kindLabels = {portal = 'Dungeon', raid = 'Raid', explore = 'Exploration'}
+
 local function buildCatalog()
+    catalog = {}
     for key, route in pairs(AzerothRouteData) do
         local zones = {}
         for number = 1, route.numbered do
             local stop = route.stops[number]
-            if stop[4] == 'explore' or stop[4] == 'portal' then
+            local category = categories[stop[4]]
+            if category then
                 local zone = route.zones[stop[2]][1]
-                local dungeon = stop[4] == 'portal'
                 local location = zone .. ' • ' .. continents[key]
                 catalog[#catalog + 1] = {
-                    name = stop[3], key = key, number = number, filter = dungeon and 'dungeons' or 'exploration',
-                    info = (dungeon and 'Dungeon' or 'Exploration') .. ' #' .. number .. ' • ' .. location,
+                    name = stop[3], key = key, number = number, filter = category,
+                    info = kindLabels[stop[4]] .. ' #' .. number .. ' • ' .. location,
                     search = normalized(stop[3] .. ' ' .. location),
                 }
-                if not dungeon then
+                if category == 'exploration' then
                     if not zones[zone] then
                         zones[zone] = {
                             name = zone, key = key, numbers = {}, filter = 'exploration',
@@ -84,6 +88,8 @@ local function draw()
     end
     if #matches > 0 then
         pageLabel:SetText(('Page %d of %d'):format(page, pages))
+    elseif not (listedFilter.dungeons or listedFilter.raids or listedFilter.exploration) then
+        pageLabel:SetText('Choose a category to track')
     else
         pageLabel:SetText('No matches')
     end
@@ -96,16 +102,23 @@ local function draw()
 end
 
 local function rebuild()
-    listedFilter = bindings.getFilter()
-    if listedFilter == 'dungeons' then scope = 'stops'; zoneButton:Disable() else zoneButton:Enable() end
+    if not catalog then return end
+    local filter = bindings.getFilter()
+    listedFilter = {dungeons = filter.dungeons, raids = filter.raids, exploration = filter.exploration}
+    if listedFilter.exploration then
+        zoneButton:Enable()
+    else
+        scope = 'stops'
+        zoneButton:Disable()
+    end
     highlight(zoneButton, scope == 'zones')
     highlight(stopButton, scope == 'stops')
-    for mode, button in pairs(trackingButtons) do highlight(button, mode == listedFilter) end
+    for mode, button in pairs(trackingButtons) do button:SetChecked(listedFilter[mode]) end
     local query = normalized(search:GetText() or ''):match('^%s*(.-)%s*$')
     matches = {}
     for _, item in ipairs(catalog) do
         if ((scope == 'zones') == (item.numbers ~= nil)) and
-           (listedFilter == 'all' or item.filter == listedFilter) and item.search:find(query, 1, true) then
+           listedFilter[item.filter] and item.search:find(query, 1, true) then
             matches[#matches + 1] = item
         end
     end
@@ -114,8 +127,14 @@ local function rebuild()
 end
 
 function options.Refresh()
-    if not panel or not panel:IsVisible() then return end
-    if listedFilter ~= bindings.getFilter() then rebuild() else draw() end
+    if not catalog or not panel:IsVisible() then return end
+    local filter = bindings.getFilter()
+    if not listedFilter or filter.dungeons ~= listedFilter.dungeons or filter.raids ~= listedFilter.raids
+       or filter.exploration ~= listedFilter.exploration then
+        rebuild()
+    else
+        draw()
+    end
 end
 
 local function changePage(delta)
@@ -180,11 +199,23 @@ local function buildRow(i)
     return row
 end
 
-local function trackingButton(mode, title, x, width)
-    trackingButtons[mode] = button(title, x, 42, width, function()
-        bindings.setFilter(mode)
-        rebuild()
+local function trackingCheckbox(mode, title, x)
+    local name = 'AzerothRoutesTrack' .. title
+    local check = CreateFrame('CheckButton', name, panel, 'UICheckButtonTemplate')
+    check:SetPoint('TOPLEFT', panel, 'TOPLEFT', x, -38)
+    check:SetWidth(26)
+    check:SetHeight(26)
+    local caption = _G[name .. 'Text']
+    caption:SetText(title)
+    check:SetHitRectInsets(0, -caption:GetStringWidth(), 0, 0)
+    check:SetScript('OnClick', function(self)
+        local old = bindings.getFilter()
+        local updated = {dungeons = old.dungeons, raids = old.raids, exploration = old.exploration}
+        updated[mode] = not not self:GetChecked()
+        bindings.setFilter(updated)
+        options.Refresh()
     end)
+    trackingButtons[mode] = check
 end
 
 local function actionButton(mode, title, x, width, explanation)
@@ -202,18 +233,12 @@ local function actionButton(mode, title, x, width, explanation)
     actions[#actions + 1] = control
 end
 
-function options.Initialize(api)
-    if panel or type(InterfaceOptions_AddCategory) ~= 'function' then return end
-    bindings = api
-    buildCatalog()
-    panel = CreateFrame('Frame', 'AzerothRoutesOptionsPanel', UIParent)
-    panel.name = 'Azeroth Routes'
-    panel:Hide()
+local function buildWidgets()
     label(panel.name, 'GameFontNormalLarge', 16, 14)
     label('Track', 'GameFontNormal', 16, 46)
-    trackingButton('all', 'Both', 70, 60)
-    trackingButton('dungeons', 'Dungeons', 134, 92)
-    trackingButton('exploration', 'Exploration', 230, 100)
+    trackingCheckbox('dungeons', 'Dungeons', 70)
+    trackingCheckbox('raids', 'Raids', 166)
+    trackingCheckbox('exploration', 'Exploration', 238)
     label('Manage', 'GameFontNormal', 16, 77)
     stopButton = button('Individual stops', 70, 73, 117, function() scope = 'stops'; rebuild() end)
     zoneButton = button('Whole zones', 191, 73, 110, function() scope = 'zones'; rebuild() end)
@@ -236,8 +261,24 @@ function options.Initialize(api)
     actionButton('auto', 'Use achievement', 217, 125, 'Clear the override and use your character’s achievement credit.')
     label('Changes apply immediately to this character.', 'GameFontHighlightSmall', 16, 380)
     search:SetScript('OnTextChanged', rebuild)
-    panel:SetScript('OnShow', rebuild)
-    panel:SetScript('OnHide', function() search:ClearFocus() end)
+end
+
+function options.Initialize(api)
+    if panel or type(InterfaceOptions_AddCategory) ~= 'function' then return end
+    bindings = api
+    panel = CreateFrame('Frame', 'AzerothRoutesOptionsPanel', UIParent)
+    panel.name = 'Azeroth Routes'
+    panel:Hide()
+    panel:SetScript('OnShow', function()
+        if not search then buildWidgets() end
+        buildCatalog()
+        rebuild()
+    end)
+    panel:SetScript('OnHide', function()
+        search:ClearFocus()
+        catalog, matches, selected, listedFilter = nil, nil, nil, nil
+        for _, row in ipairs(rows) do row.item = nil end
+    end)
     panel.refresh = options.Refresh
     InterfaceOptions_AddCategory(panel)
 end
