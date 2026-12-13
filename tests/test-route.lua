@@ -37,7 +37,7 @@ function SetMapZoom(n) mapFile=assert(files[n]) end
 function SetMapToCurrentZone() mapFile=here end
 function GetCurrentMapContinent()
   for key,route in pairs(AzerothRouteData) do
-    if mapFile==key or route.zones[mapFile] then return key=='Kalimdor' and 1 or 2 end
+    if mapFile==key or route.zones[mapFile] then return ({Kalimdor=1,Azeroth=2,Expansion01=3})[key] end
   end
   return mapFile=='Expansion01' and 3 or 4
 end
@@ -49,6 +49,7 @@ end
 function IsInInstance() return instanceType~=nil,instanceType or 'none' end
 function GetMapZones(n)
     if n==1 then return 'Durotar','Azuremyst Isle','Bloodmyst Isle','Orgrimmar' end
+    if n==3 then return 'Hellfire Peninsula', "Blade's Edge Mountains", 'Nagrand', 'Shattrath City' end
     return 'Silvermoon City','Eversong Woods','Ghostlands',"Isle of Quel'Danas",'Unterstadt'
 end
 function GetRealZoneText() return currentZone end
@@ -134,9 +135,16 @@ command('kalimdor 199');criterionDone[AzerothRouteCredit.Kalimdor[4][2]]=true
 fire('MAP_EXPLORATION_UPDATED');tick(.3);pointerIs('Next #5');assert(AzerothRoutesSettings.indices.Kalimdor==199)
 command('next');assert(mapFile=='Durotar' and AzerothRoutesSettings.indices.Kalimdor==5)
 setLocation('SilvermoonCity','Silvermoon City');fire('ZONE_CHANGED_NEW_AREA');tick(.3);pointerIs('Next #2');command('next');assert(mapFile=='Sunwell')
-complete[868]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #4');assert(mapFile=='EversongWoods')
+complete[868]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #3');assert(mapFile=='Sunwell')
+complete[661]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #4');assert(mapFile=='EversongWoods')
 command('hide');local _,tracker=widgetHeading();assert(not tracker:IsShown());command('show');assert(tracker:IsShown());pointerIs('Next #4')
-setLocation('Expansion01','Shattrath City');fire('PLAYER_ENTERING_WORLD');assert(not tracker:IsShown());command('ek 279');assert(mapFile=='Stormwind' and not tracker:IsShown())
+setLocation('ShattrathCity','Shattrath City');fire('PLAYER_ENTERING_WORLD');assert(tracker:IsShown())
+command('expansion tbc'); command('outland next'); pointerIs('Next #1'); assert(mapFile=='Hellfire')
+command('ek 279'); assert(mapFile=='Hellfire', 'hidden Classic pin blocked')
+command('expansion classic'); command('outland next')
+assert(mapFile=='Expansion01' and AzerothRoutesSettings.expansions.classic and not AzerothRoutesSettings.expansions.tbc)
+command('expansion all'); command('ek 279'); assert(mapFile=='Stormwind' and tracker:IsShown())
+setLocation('Dalaran','Dalaran');fire('PLAYER_ENTERING_WORLD');assert(not tracker:IsShown())
 -- Combat-log listening is scoped to actual instance type and active repeat.
 setLocation('Ragefire','Ragefire Chasm','party','Ragefire Chasm');fire('PLAYER_ENTERING_WORLD')
 assert(not tracker:IsShown() and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
@@ -162,8 +170,8 @@ command('show')
 local current=AzerothRouteCredit.Azeroth[4][1];unavailable[current]=true;fire('CRITERIA_UPDATE');tick(.3);pointerIs('Verify #4');unavailable[current]=nil
 allDone=true;tick(21);pointerIs('Eastern Kingdoms route complete');command('next');assert(mapFile=='Azeroth' and AzerothRouteProgress.Next('Azeroth')==nil)
 setLocation('Ogrimmar','Orgrimmar');fire('ZONE_CHANGED_NEW_AREA');pointerIs('Kalimdor route complete')
-for _,key in ipairs({'Azeroth','Kalimdor'}) do
-    local route=AzerothRouteData[key];local word=key=='Azeroth' and 'ek' or 'kalimdor'
+for _,key in ipairs({'Azeroth','Kalimdor','Expansion01'}) do
+    local route=AzerothRouteData[key];local word=({Azeroth='ek',Kalimdor='kalimdor',Expansion01='outland'})[key]
     command(word)
     local overlayPath = [[Interface\AddOns\AzerothRoutes\Route]] .. key
     local found = false

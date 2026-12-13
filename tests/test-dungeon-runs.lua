@@ -2,7 +2,8 @@
 local folder = 'AzerothRoutes/'
 dofile(folder..'Data.lua')
 dofile(folder..'CreditData.lua')
-local earned, kind = true, 'party'
+local earned, kind, difficulty = true, 'party', 1
+function GetInstanceInfo() return 'Instance', kind, difficulty end
 function GetAchievementInfo(id) return id, 'Dungeon', 10, earned end
 function IsInInstance() return kind ~= 'none', kind end
 local character = {}
@@ -103,4 +104,40 @@ assert(AzerothRouteProgress.SetOverride(ek, 359, 'redo'))
 earned = true
 AzerothRouteProgress.Refresh()
 assert(AzerothRouteProgress.Override(ek,359) == nil, 'newly earned raid clear recognized at standby exit')
-print('Passed automatic boss credit, all six raid repeats, correct instance types, fresh achievements, and scripted completion.')
+-- Every TBC objective can complete on a fresh group kill. Some raid bosses
+-- die at the end of a scripted sequence, after taking player damage.
+local outland = 'Expansion01'
+for _, entry in ipairs({
+    {outland,4,17257}, {outland,8,21212}, {outland,13,22917}, {outland,17,19622},
+    {outland,18,19044}, {kal,289,17968}, {ek,362,15690}, {ek,363,23863}, {ek,364,25315},
+}) do
+    local key, n, boss = unpack(entry)
+    mode(key, n, 'redo')
+    kind = 'raid'
+    combat('SPELL_DAMAGE', boss, 0x512)
+    assert(combat('UNIT_DIED', boss), 'group-tagged raid boss death '..boss)
+end
+
+kind = 'party'
+for _, entry in ipairs({
+    {outland,2,17377,18607}, {outland,3,16808,20597}, {outland,5,17942,19894},
+    {outland,6,17882,20184}, {outland,7,17798,20633}, {outland,9,18344,20266},
+    {outland,10,18373,20306}, {outland,11,18473,20706}, {outland,12,18708,20657},
+    {outland,14,19220,21537}, {outland,15,17977,21582}, {outland,16,20912,21601},
+    {kal,269,18096,20531}, {kal,270,17881,20737}, {ek,3,24664,24857},
+}) do
+    local key, n, normalBoss, heroicBoss = unpack(entry)
+    for _, boss in ipairs({normalBoss, heroicBoss}) do
+        mode(key, n, 'redo')
+        assert(kill(boss), 'TBC dungeon kill '..boss)
+    end
+end
+mode(outland, 1, 'redo')
+assert(kill(17308), 'normal Ramparts criterion is Omor')
+mode(outland, 1, 'redo')
+assert(not kill(17537), 'normal Vazruden is not heroic encounter evidence')
+difficulty = 2
+assert(not kill(18433) and active(outland,1), 'heroic Ramparts also needs both final bosses')
+assert(not kill(18432) and active(outland,1), 'Vazruden still alive')
+assert(kill(18434), 'all heroic Ramparts kill criteria')
+print('Passed Classic and Burning Crusade repeats, heroic variants, player attribution and scripted deaths.')

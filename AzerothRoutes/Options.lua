@@ -3,11 +3,13 @@ local options = {}
 AzerothRouteOptions = options
 
 local panel, bindings, search, detail, pageLabel, back, more, zoneButton, stopButton
-local trackingButtons, actions, rows = {}, {}, {}
+local trackingButtons, expansionButtons, actions, rows = {}, {}, {}, {}
 local catalog, matches
 local page, selected, scope, listedFilter = 1, nil, 'stops', nil
-local perPage = 6
-local continents = {Kalimdor = 'Kalimdor', Azeroth = 'Eastern Kingdoms'}
+local listedExpansions
+local perPage = 5
+local continents = {Kalimdor = 'Kalimdor', Azeroth = 'Eastern Kingdoms', Expansion01 = 'Outland'}
+local expansionLabels = {classic = 'Classic', tbc = 'Burning Crusade', wrath = 'Wrath'}
 
 local function normalized(text)
     return text:lower():gsub('’', "'")
@@ -16,20 +18,24 @@ end
 local categories = {portal = 'dungeons', raid = 'raids', explore = 'exploration'}
 local kindLabels = {portal = 'Dungeon', raid = 'Raid', explore = 'Exploration'}
 
-local function buildCatalog()
+local function buildCatalog(expansions)
     catalog = {}
     for key, route in pairs(AzerothRouteData) do
         local zones = {}
         for number = 1, route.numbered do
             local stop = route.stops[number]
             local category = categories[stop[4]]
-            if category then
+            local expansion = AzerothRoutePointer:Expansion(key, stop)
+            if category and expansions[expansion] then
                 local zone = route.zones[stop[2]][1]
                 local location = zone .. ' • ' .. continents[key]
+                local searchText = normalized(stop[3] .. ' ' .. location)
+                local aliases = AzerothRouteCommands.NameAliases[normalized(stop[3])]
+                if aliases then searchText = searchText .. ' ' .. table.concat(aliases, ' ') end
                 catalog[#catalog + 1] = {
                     name = stop[3], key = key, number = number, filter = category,
-                    info = kindLabels[stop[4]] .. ' #' .. number .. ' • ' .. location,
-                    search = normalized(stop[3] .. ' ' .. location),
+                    info = kindLabels[stop[4]] .. ' #' .. number .. ' • ' .. location .. ' • ' .. expansionLabels[expansion],
+                    search = searchText,
                 }
                 if category == 'exploration' then
                     if not zones[zone] then
@@ -90,6 +96,8 @@ local function draw()
         pageLabel:SetText(('Page %d of %d'):format(page, pages))
     elseif not (listedFilter.dungeons or listedFilter.raids or listedFilter.exploration) then
         pageLabel:SetText('Choose a category to track')
+    elseif not (listedExpansions.classic or listedExpansions.tbc or listedExpansions.wrath) then
+        pageLabel:SetText('Choose an expansion to track')
     else
         pageLabel:SetText('No matches')
     end
@@ -101,8 +109,18 @@ local function draw()
     end
 end
 
+local function expansionsChanged(value)
+    return not listedExpansions or listedExpansions.classic ~= value.classic
+        or listedExpansions.tbc ~= value.tbc or listedExpansions.wrath ~= value.wrath
+end
+
 local function rebuild()
-    if not catalog then return end
+    if not panel:IsVisible() then return end
+    local expansions = bindings.getExpansions()
+    if expansionsChanged(expansions) then
+        listedExpansions = {classic = expansions.classic, tbc = expansions.tbc, wrath = expansions.wrath}
+        buildCatalog(listedExpansions)
+    end
     local filter = bindings.getFilter()
     listedFilter = {dungeons = filter.dungeons, raids = filter.raids, exploration = filter.exploration}
     if listedFilter.exploration then
@@ -114,6 +132,7 @@ local function rebuild()
     highlight(zoneButton, scope == 'zones')
     highlight(stopButton, scope == 'stops')
     for mode, button in pairs(trackingButtons) do button:SetChecked(listedFilter[mode]) end
+    for mode, button in pairs(expansionButtons) do button:SetChecked(listedExpansions[mode]) end
     local query = normalized(search:GetText() or ''):match('^%s*(.-)%s*$')
     matches = {}
     for _, item in ipairs(catalog) do
@@ -130,7 +149,7 @@ function options.Refresh()
     if not catalog or not panel:IsVisible() then return end
     local filter = bindings.getFilter()
     if not listedFilter or filter.dungeons ~= listedFilter.dungeons or filter.raids ~= listedFilter.raids
-       or filter.exploration ~= listedFilter.exploration then
+       or filter.exploration ~= listedFilter.exploration or expansionsChanged(bindings.getExpansions()) then
         rebuild()
     else
         draw()
@@ -177,7 +196,7 @@ end
 
 local function buildRow(i)
     local row = CreateFrame('Button', nil, panel)
-    local top = -141 - (i - 1) * 23
+    local top = -165 - (i - 1) * 23
     row:SetPoint('TOPLEFT', panel, 'TOPLEFT', 16, top)
     row:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -16, top)
     row:SetHeight(22)
@@ -199,23 +218,23 @@ local function buildRow(i)
     return row
 end
 
-local function trackingCheckbox(mode, title, x)
-    local name = 'AzerothRoutesTrack' .. title
+local function checkbox(mode, title, x, top, buttons, getSelection, setSelection)
+    local name = 'AzerothRoutesTrack' .. title:gsub(' ', '')
     local check = CreateFrame('CheckButton', name, panel, 'UICheckButtonTemplate')
-    check:SetPoint('TOPLEFT', panel, 'TOPLEFT', x, -38)
+    check:SetPoint('TOPLEFT', panel, 'TOPLEFT', x, -top)
     check:SetWidth(26)
     check:SetHeight(26)
     local caption = _G[name .. 'Text']
     caption:SetText(title)
     check:SetHitRectInsets(0, -caption:GetStringWidth(), 0, 0)
     check:SetScript('OnClick', function(self)
-        local old = bindings.getFilter()
-        local updated = {dungeons = old.dungeons, raids = old.raids, exploration = old.exploration}
+        local updated = {}
+        for key, value in pairs(getSelection()) do updated[key] = value end
         updated[mode] = not not self:GetChecked()
-        bindings.setFilter(updated)
+        setSelection(updated)
         options.Refresh()
     end)
-    trackingButtons[mode] = check
+    buttons[mode] = check
 end
 
 local function actionButton(mode, title, x, width, explanation)
@@ -236,16 +255,20 @@ end
 local function buildWidgets()
     label(panel.name, 'GameFontNormalLarge', 16, 14)
     label('Track', 'GameFontNormal', 16, 46)
-    trackingCheckbox('dungeons', 'Dungeons', 70)
-    trackingCheckbox('raids', 'Raids', 166)
-    trackingCheckbox('exploration', 'Exploration', 238)
-    label('Manage', 'GameFontNormal', 16, 77)
-    stopButton = button('Individual stops', 70, 73, 117, function() scope = 'stops'; rebuild() end)
-    zoneButton = button('Whole zones', 191, 73, 110, function() scope = 'zones'; rebuild() end)
-    label('Search', 'GameFontNormal', 16, 112)
+    checkbox('dungeons', 'Dungeons', 83, 38, trackingButtons, bindings.getFilter, bindings.setFilter)
+    checkbox('raids', 'Raids', 173, 38, trackingButtons, bindings.getFilter, bindings.setFilter)
+    checkbox('exploration', 'Exploration', 259, 38, trackingButtons, bindings.getFilter, bindings.setFilter)
+    label('Expansion', 'GameFontNormal', 16, 72)
+    checkbox('classic', 'Classic', 83, 64, expansionButtons, bindings.getExpansions, bindings.setExpansions)
+    checkbox('tbc', 'Burning Crusade', 155, 64, expansionButtons, bindings.getExpansions, bindings.setExpansions)
+    checkbox('wrath', 'Wrath', 287, 64, expansionButtons, bindings.getExpansions, bindings.setExpansions)
+    label('Manage', 'GameFontNormal', 16, 104)
+    stopButton = button('Individual stops', 83, 99, 117, function() scope = 'stops'; rebuild() end)
+    zoneButton = button('Whole zones', 204, 99, 110, function() scope = 'zones'; rebuild() end)
+    label('Search', 'GameFontNormal', 16, 138)
     search = CreateFrame('EditBox', nil, panel, 'InputBoxTemplate')
-    search:SetPoint('TOPLEFT', panel, 'TOPLEFT', 77, -104)
-    search:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -17, -104)
+    search:SetPoint('TOPLEFT', panel, 'TOPLEFT', 90, -130)
+    search:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -17, -130)
     search:SetHeight(24)
     search:SetAutoFocus(false)
     search:SetScript('OnEnterPressed', function(self) self:ClearFocus() end)
@@ -271,12 +294,11 @@ function options.Initialize(api)
     panel:Hide()
     panel:SetScript('OnShow', function()
         if not search then buildWidgets() end
-        buildCatalog()
         rebuild()
     end)
     panel:SetScript('OnHide', function()
         search:ClearFocus()
-        catalog, matches, selected, listedFilter = nil, nil, nil, nil
+        catalog, matches, selected, listedFilter, listedExpansions = nil, nil, nil, nil, nil
         for _, row in ipairs(rows) do row.item = nil end
     end)
     panel.refresh = options.Refresh

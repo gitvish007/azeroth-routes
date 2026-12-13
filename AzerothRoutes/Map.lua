@@ -3,12 +3,12 @@
 local routes = AzerothRouteData
 local progress = AzerothRouteProgress
 local pointer = AzerothRoutePointer
-local following = {Kalimdor = true, Azeroth = true}
+local following = {}
 local targets, counts = {}, {}
 local nextButton
 
-local continents = { Kalimdor = 1, Azeroth = 2 }
-local displayNames = { Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms" }
+local continents = { Kalimdor = 1, Azeroth = 2, Expansion01 = 3 }
+local displayNames = { Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms", Expansion01 = "Outland" }
 local fileRoute, zoneRoute = {}, {}
 local playerRoute, lastKnownRoute, viewedRoute, settings
 local canvas, toolbar, visibility, previous, upcoming, overview, title, routeTexture
@@ -26,13 +26,19 @@ end
 
 local function trackingSelected()
     local filter = settings.filter
-    return filter.dungeons or filter.raids or filter.exploration
+    local expansions = settings.expansions
+    return (filter.dungeons or filter.raids or filter.exploration) and (expansions.classic or expansions.tbc or expansions.wrath)
 end
 local render
 local function updatePointer()
     if not settings then return end
     local n = playerRoute and targets[playerRoute]
     local state = n and progress.Status(playerRoute, n) or 'complete'
+    local count = counts[playerRoute]
+    if not n and count then
+        if count[2] == 0 then state = 'empty'
+        elseif not count.fullRoute then state = 'selectionComplete' end
+    end
     if n and progress.Override(playerRoute, n) == 'redo' then state = 'redo' end
     pointer:Update(playerRoute, n, state, settings.enabled and not suspended and trackingSelected(), settings.filter)
 end
@@ -59,16 +65,18 @@ local function registerName(lookup, name, key)
 end
 
 local function indexLocations()
+    for key, continentID in pairs(continents) do
+        for _, name in ipairs({GetMapZones(continentID)}) do
+            registerName(zoneRoute, name, key)
+        end
+    end
+    -- Use the outdoor route's geographical continent for starter zones
+    -- that share Outland's underlying instance map.
     for key, route in pairs(routes) do
         fileRoute[key] = key
         for file, zone in pairs(route.zones) do
             fileRoute[file] = key
             registerName(zoneRoute, zone[1], key)
-        end
-        -- Build 12340 returns localized names, one per zone, including the
-        -- Burning Crusade starting zones on their geographical continents.
-        for _, name in ipairs({GetMapZones(continents[key])}) do
-            registerName(zoneRoute, name, key)
         end
     end
     -- Capitals without numbered city-map pins still locate the player while browsing.
@@ -98,6 +106,7 @@ local function detectPlayer(mayChangeMap)
         local index = GetCurrentMapContinent()
         if index == 1 then return "Kalimdor" end
         if index == 2 then return "Azeroth" end
+        if index == 3 then return "Expansion01" end
     end
 end
 
@@ -132,10 +141,14 @@ local function selectStop(key, index, zoom)
     render()
 end
 
+local function visibleStop(key, point)
+    return pointer:Matches(key, point, settings.filter, settings.expansions)
+end
+
 local function adjacent(key, index, step)
     local route = routes[key]
     for n = index + step, step > 0 and route.numbered or 1, step do
-        if pointer:Includes(route.stops[n][4], settings.filter) then return n end
+        if visibleStop(key, route.stops[n]) then return n end
     end
 end
 
@@ -144,14 +157,14 @@ local function updateTargets()
     pointer:SamplePosition(playerRoute, not WorldMapFrame:IsShown())
     local changed = false
     for key, route in pairs(routes) do
-        local target = pointer:Nearest(key, settings.filter)
+        local target = pointer:Nearest(key, settings.filter, settings.expansions)
         if targets[key] ~= target then changed = true end
         targets[key] = target
         local index = settings.indices[key]
         local old = route.stops[index]
         local nextIndex
         if following[key] then nextIndex = target end
-        if not nextIndex and not pointer:Includes(old[4], settings.filter) then
+        if not nextIndex and not visibleStop(key, old) then
             nextIndex = target or adjacent(key, 0, 1)
         end
         if nextIndex and nextIndex ~= index then
@@ -179,22 +192,32 @@ local function syncProgress(forceRender)
             local done, total = 0, 0
             for n = 1, route.numbered do
                 local kind = route.stops[n][4]
-                if kind ~= "start" and pointer:Includes(kind, settings.filter) then
+                if kind ~= "start" and visibleStop(key, route.stops[n]) then
                     total = total + 1
                     if progress.Status(key, n) == "done" then done = done + 1 end
                 end
             end
-            counts[key] = {done, total}
+            local _, continentTotal = progress.Counts(key)
+            counts[key] = {done, total, fullRoute = total > 0 and total == continentTotal}
         end
         AzerothRouteOptions.Refresh()
     end
     if updateTargets() or changed or forceRender then render() end
 end
 
-local function setFilter(filter)
-    settings.filter = pointer:NormalizeFilter(filter)
+local function filtersChanged()
     for key in pairs(routes) do following[key] = true end
     syncProgress(true)
+end
+
+local function setFilter(filter)
+    settings.filter = pointer:NormalizeFilter(filter)
+    filtersChanged()
+end
+
+local function setExpansions(value)
+    settings.expansions = pointer:NormalizeExpansions(value)
+    filtersChanged()
 end
 
 local overrideMessages = {
@@ -230,7 +253,7 @@ local function changeZoneOverride(key, name, mode)
             zoneName = zone[1]
             for n = 1, route.numbered do
                 local point = route.stops[n]
-                if point[2] == file and point[4] == 'explore' and progress.SetOverride(key, n, mode) then
+                if point[2] == file and point[4] == 'explore' and visibleStop(key, point) and progress.SetOverride(key, n, mode) then
                     count = count + 1
                 end
             end
@@ -241,7 +264,7 @@ local function changeZoneOverride(key, name, mode)
         return
     end
     if count == 0 then
-        DEFAULT_CHAT_FRAME:AddMessage(zoneName.." has no numbered exploration stops.")
+        DEFAULT_CHAT_FRAME:AddMessage(zoneName.." has no exploration stops matching your filters.")
         return
     end
     syncProgress(true)
@@ -400,8 +423,7 @@ render = function()
     end
     canvas:Show()
     -- The overview artwork includes the full route. A filtered map uses only its pins.
-    local filter = settings.filter
-    if continent and filter.dungeons and filter.raids and filter.exploration then
+    if continent and counts[key] and counts[key].fullRoute then
         if key ~= textureKey then
             routeTexture:SetTexture("Interface\\AddOns\\AzerothRoutes\\Route"..key)
             textureKey = key
@@ -429,7 +451,9 @@ render = function()
     local prefix = 'Viewing'
     if target == index then prefix = progress.Status(key, index)=='unknown' and 'Verify' or 'Next' end
     local heading = prefix..' #'..index..' '..current[3]
-    if not target and following[key] then heading = displayNames[key]..' complete' end
+    if not target and following[key] then
+        heading = count.fullRoute and displayNames[key]..' complete' or 'Selected objectives complete'
+    end
     title:SetText(heading..'  ('..done..'/'..total..')')
     if target then nextButton:Enable() else nextButton:Disable() end
     if adjacent(key, index, -1) then previous:Enable() else previous:Disable() end
@@ -439,7 +463,7 @@ render = function()
     if width <= 0 or height <= 0 then return end
     local used = 0
     for _, point in ipairs(route.stops) do
-        if (continent or point[2] == file) and pointer:Includes(point[4], settings.filter) then
+        if (continent or point[2] == file) and visibleStop(key, point) then
             used = used + 1
             showPin(used, point, key, continent, width, height)
         end
@@ -473,8 +497,12 @@ local function initializeSettings()
     settings.enabled = settings.enabled ~= false
     settings.filter = pointer:NormalizeFilter(settings.filter)
     if type(settings.indices) ~= "table" then settings.indices = {} end
-    settings.indices.Kalimdor = clampIndex("Kalimdor", settings.indices.Kalimdor or settings.index)
-    settings.indices.Azeroth = clampIndex("Azeroth", settings.indices.Azeroth)
+    settings.expansions = pointer:NormalizeExpansions(settings.expansions)
+    settings.indices.Kalimdor = settings.indices.Kalimdor or settings.index
+    for key in pairs(routes) do
+        following[key] = true
+        settings.indices[key] = clampIndex(key, settings.indices[key])
+    end
     settings.index = nil
 end
 
@@ -521,6 +549,7 @@ local function bindControls()
     AzerothRouteOptions.Initialize({
         getFilter = function() return settings.filter end,
         setFilter = setFilter,
+        getExpansions = function() return settings.expansions end, setExpansions = setExpansions,
         setStop = changeOverride,
         setZone = changeZoneOverride,
         getContinent = getContinent,
@@ -528,6 +557,7 @@ local function bindControls()
     AzerothRouteCommands.Bind({
         getContinent = getContinent, setStop = changeOverride, setZone = changeZoneOverride, setDungeon = changeDungeon,
         setFilter = setFilter,
+        getExpansions = function() return settings.expansions end, setExpansions = setExpansions,
         visibility = function(mode)
             settings.enabled = mode == "show" or (mode == "toggle" and not settings.enabled)
             if settings.enabled then syncProgress(true) else updatePointer(); render() end
@@ -537,8 +567,8 @@ local function bindControls()
                 DEFAULT_CHAT_FRAME:AddMessage("Route navigation resumes when you leave the instance.")
                 return
             end
-            if number and not pointer:Includes(routes[key].stops[number][4], settings.filter) then
-                DEFAULT_CHAT_FRAME:AddMessage("This stop is hidden by your tracking filter. Use /aroute filter all to show it.")
+            if number and not visibleStop(key, routes[key].stops[number]) then
+                DEFAULT_CHAT_FRAME:AddMessage("This stop is hidden by your filters. Use /aroute options to select its activity and expansion.")
                 return
             end
             settings.enabled = true

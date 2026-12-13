@@ -60,9 +60,13 @@ local addon = 'AzerothRoutes/'
 dofile(addon .. 'Data.lua')
 dofile(addon .. 'CreditData.lua')
 dofile(addon .. 'Progress.lua')
+dofile(addon .. 'Pointer.lua')
+SlashCmdList = {}
+dofile(addon .. 'Commands.lua')
 dofile(addon .. 'Options.lua')
 local p = AzerothRouteProgress
 local filter = {dungeons = true, raids = true, exploration = true}
+local expansions = {classic = true, tbc = true, wrath = true}
 local changes = {}
 p.BindOverrides({})
 p.Refresh()
@@ -72,6 +76,12 @@ AzerothRouteOptions.Initialize({
     setFilter = function(value)
         assert(value ~= filter, 'send a new selection table')
         filter = value
+        AzerothRouteOptions.Refresh()
+    end,
+    getExpansions = function() return expansions end,
+    setExpansions = function(value)
+        assert(value ~= expansions, 'send a fresh expansion selection table')
+        expansions = value
         AzerothRouteOptions.Refresh()
     end,
     setStop = function(key, n, mode)
@@ -99,7 +109,7 @@ for _, w in ipairs(widgets) do
         if w.text then buttons[w.text] = w elseif w.title then rows[#rows+1] = w end
     end
 end
-assert(#rows == 6 and buttons.Dungeons.checked and buttons.Raids.checked and buttons.Exploration.checked)
+assert(#rows == 5 and buttons.Dungeons.checked and buttons.Raids.checked and buttons.Exploration.checked)
 assert(not buttons.Previous.enabled and buttons.Next.enabled)
 assert(not buttons['Mark done'].enabled)
 local function visibleRow(name)
@@ -133,8 +143,34 @@ buttons['Mark done']:click()
 assert(ragefire.state.text == 'Marked done' and changes[2][3] == 'done')
 buttons['Use achievement']:click()
 assert(ragefire.state.text ~= 'Marked done' and changes[3][3] == 'auto')
-search:SetText("magisters' terrace")
-assert(not rows[1]:IsVisible(), 'deferred dungeon is absent')
+local originalExpansions = expansions
+buttons.Classic:click()
+buttons.Wrath:click()
+assert(originalExpansions.classic and originalExpansions.wrath, 'keeps previous expansion table intact')
+assert(expansions.tbc and not expansions.classic and not expansions.wrath)
+assert(not rows[1]:IsVisible(), 'Classic dungeon hidden by TBC filter')
+search:SetText("magister's terrace")
+assert(rows[1]:IsVisible() and rows[1].item.key == 'Azeroth' and rows[1].item.number == 3)
+search:SetText('old hillsbrad')
+assert(rows[1]:IsVisible() and rows[1].item.key == 'Kalimdor')
+search:SetText('ramparts')
+local ramparts = assert(visibleRow('Hellfire Ramparts'))
+assert(ramparts.item.key == 'Expansion01' and ramparts.item.info:find('Outland • Burning Crusade', 1, true))
+ramparts:click()
+buttons['Mark done']:click()
+assert(ramparts.state.text == 'Marked done')
+search:SetText('karazhan')
+assert(not rows[1]:IsVisible(), 'TBC raid hidden by Dungeons selection')
+buttons.Raids:click()
+assert(visibleRow('Karazhan').item.key == 'Azeroth')
+search:SetText('tempest keep')
+assert(visibleRow('The Eye').item.key == 'Expansion01')
+buttons['Burning Crusade']:click()
+assert(not rows[1]:IsVisible() and not buttons['Mark done'].enabled)
+expansions = originalExpansions
+AzerothRouteOptions.Refresh()
+assert(buttons.Classic.checked and buttons['Burning Crusade'].checked and buttons.Wrath.checked)
+buttons.Raids:click()
 search:SetText('molten core')
 assert(not rows[1]:IsVisible(), 'raids stay hidden in dungeons mode')
 buttons.Raids:click()
@@ -159,6 +195,10 @@ assert(filter.raids and filter.exploration and not filter.dungeons)
 buttons['Whole zones']:click()
 search:SetText('durotar')
 assert(visibleRow('Durotar').item.numbers)
+buttons.Classic:click()
+assert(not rows[1]:IsVisible(), 'whole zones respect expansion checks')
+buttons.Classic:click()
+assert(visibleRow('Durotar'))
 visibleRow('Durotar'):click()
 buttons['Mark done']:click()
 local last = changes[#changes]
@@ -173,4 +213,4 @@ filter = {dungeons = true, raids = true, exploration = true}
 AzerothRouteOptions.Open()
 search:SetText('ragefire')
 assert(visibleRow('Ragefire Chasm'), 'reopen and rebuild the catalog')
-print('Passed lightweight Interface Options registration, native category checkboxes and mixed selections, raid actions, zone management and deferred-stop exclusion.')
+print('Passed lightweight Interface Options registration, native category checkboxes and mixed selections, raid actions, zone management and activity/expansion intersections on all three continents.')

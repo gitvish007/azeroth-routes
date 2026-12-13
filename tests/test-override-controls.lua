@@ -45,14 +45,14 @@ local shiftDown = false
 local here, zoneName = 'Ogrimmar', 'Orgrimmar'
 function GetMapInfo() return viewedMap end
 function SetMapToCurrentZone() viewedMap = here end
-function GetMapZones(continent) return continent == 1 and 'Orgrimmar' or 'Silvermoon City' end
+function GetMapZones(continent) return ({'Orgrimmar', 'Silvermoon City', 'Hellfire Peninsula'})[continent] end
 function GetRealZoneText() return zoneName end
 function GetZoneText() return zoneName end
 function IsInInstance() return false, 'none' end
 function IsShiftKeyDown() return shiftDown end
 function GetLFGDungeonInfo() return nil end
 function GetAchievementInfo(id) return id, 'Earned achievement', 10, true end
-function SetMapZoom(continent) viewedMap = ({[1]='Kalimdor', [2]='Azeroth'})[continent] end
+function SetMapZoom(continent) viewedMap = ({[1]='Kalimdor', [2]='Azeroth', [3]='Expansion01'})[continent] end
 function SetMapByID(id)
     for _, route in pairs(AzerothRouteData) do
         for file, info in pairs(route.zones) do
@@ -126,7 +126,8 @@ clickPin(kal, 2, 'RightButton'); override(kal, 2, 'redo')
 clickPin(kal, 2, 'RightButton', true); override(kal, 2, nil); equal(P.Status(kal, 2), 'done', 'restore real credit')
 clickPin(kal, 2, 'LeftButton'); equal(viewedMap, 'Ogrimmar', 'standard pin click opens the zone')
 
-command('ek redo 3'); override(east, 3, nil); nextNumber(east, nil)
+command('ek redo 3'); override(east, 3, 'redo'); nextNumber(east, 3)
+command('ek auto 3'); override(east, 3, nil); nextNumber(east, nil)
 command('ek redo 63'); override(east, 63, 'redo'); nextNumber(east, 63); nextNumber(kal, nil)
 command('ek done 63'); override(east, 63, 'done'); nextNumber(east, nil)
 command('ek auto 63'); override(east, 63, nil)
@@ -153,16 +154,45 @@ command('auto "Dire Maul"'); override(kal, 201, nil)
 command('redo "Maraudon"'); override(kal, 178, 'redo'); override(kal, 180, 'redo')
 command('auto "Maraudon"')
 command('auto "Scarlet Monastery Library"')
-command([[redo "Magister's Terrace"]]); override(east, 3, nil)
+command([[redo "Magister's Terrace"]]); override(east, 3, 'redo')
 command([[auto "Magisters' Terrace"]]); override(east, 3, nil)
 command('redo "Missing dungeon"'); assert(messages[#messages]:find('No objective named', 1, true))
 command('redo zone "Durotar"'); checkExplorationIn('Durotar', 'redo')
 command('auto zone "Durotar"'); checkExplorationIn('Durotar', nil)
 messages = {}; command('help')
 local help = table.concat(messages, ' ')
-for _, word in ipairs({'redo', 'done', 'auto', 'zone', 'filter', 'options', 'next', 'show', 'hide', 'toggle', 'help', 'kalimdor', 'ek'}) do
+for _, word in ipairs({'redo', 'done', 'auto', 'zone', 'filter', 'options', 'next', 'show', 'hide', 'toggle', 'help', 'kalimdor', 'ek', 'outland', 'expansion', 'tbc', 'classic', 'wrath'}) do
     assert(help:find(word, 1, true), 'missing command help for '..word)
 end
+
+-- Slash expansion presets preserve the independent category settings. Browsing
+-- Outland works from Azeroth and respects a filter that hides all its objectives.
+command('filter dungeons')
+command('expansion tbc')
+assert(AzerothRoutesSettings.expansions.tbc and not AzerothRoutesSettings.expansions.classic)
+assert(AzerothRoutesSettings.filter.dungeons and not AzerothRoutesSettings.filter.raids)
+command('outland')
+equal(viewedMap, 'Expansion01', 'Outland command')
+local route = AzerothRouteData.Expansion01
+local function findNumber(text)
+    for n = 1, route.numbered do
+        if route.stops[n][3] == text then return n end
+    end
+    error('Missing '..text)
+end
+local eye = findNumber('The Eye')
+command('redo "Tempest Keep"'); override('Expansion01', eye, 'redo')
+command('auto "The Eye"'); override('Expansion01', eye, nil)
+local ramparts = findNumber('Hellfire Ramparts')
+command('redo "Hellfire Ramparts"'); override('Expansion01', ramparts, 'redo')
+command('outland next'); equal(viewedMap, 'Hellfire', 'jump to the first open Outland dungeon')
+command('auto "Hellfire Ramparts"'); override('Expansion01', ramparts, nil)
+command('expansion classic')
+command('outland')
+command('outland '..ramparts); equal(viewedMap, 'Expansion01', 'never show excluded pin')
+command('expansion none'); assert(not AzerothRoutesSettings.expansions.tbc)
+command('expansion wrath'); assert(AzerothRoutesSettings.expansions.wrath and not AzerothRoutesSettings.expansions.tbc)
+command('expansion all'); command('filter all')
 
 -- Sample the character in Thunder Bluff with multiple unfinished objectives.
 -- Simulate Wrath returning 0,0 while a different local map is selected.

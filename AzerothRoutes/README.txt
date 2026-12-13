@@ -1,4 +1,4 @@
-Azeroth Routes v3.4 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.5 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -22,6 +22,10 @@ to hide objectives. The map, tracker and completion count use your selection. Se
 a zone’s exploration. Select an item and click Reset / redo, Mark done or
 Use achievement. Changes apply immediately and are saved for this character.
 
+Choose Classic, Burning Crusade or Wrath in the Expansion row. You can check
+multiple expansions. For TBC raids only, select Raids and Burning Crusade.
+Each character starts with all expansions enabled and keeps its activity settings.
+
 Find the nearest unfinished objective
 The tracker compares your position to unfinished entrance and discovery
 coordinates. It checks as you move and prefers objectives on the same landmass.
@@ -38,12 +42,22 @@ a number for its status, coordinates and travel notes. Alternate entrances
 marked + are optional. The bearing arrow resumes when the client supplies
 comparable outdoor coordinates and a facing direction.
 
-Raid entrances
+Classic raid entrances
 Kalimdor: Onyxia's Lair, Ruins of Ahn'Qiraj (AQ20), Temple of Ahn'Qiraj (AQ40).
 Eastern Kingdoms: Molten Core, Blackwing Lair and Zul'Gurub.
 Onyxia uses the level 80 encounter in 3.3.5a; a previously earned level 60
-achievement also counts. Magisters' Terrace, Old Hillsbrad Foothills and
-The Black Morass are skipped in this version.
+achievement also counts. Onyxia is listed under Classic. The Culling of
+Stratholme is listed under Wrath.
+
+Burning Crusade dungeon and raid entrances
+Outland has 13 dungeons and five raids. The tour begins at Hellfire Citadel.
+The overview's dotted links show the order of the entrances. Check each pin
+for local directions, especially in Coilfang Reservoir and Tempest Keep.
+Old Hillsbrad Foothills (Kalimdor #269), The Black Morass (Kalimdor #270),
+and Magisters' Terrace (Eastern Kingdoms #3) use their original pin numbers.
+The four additional raids in Azeroth are The Battle for Mount Hyjal, Karazhan,
+Zul'Aman, and Sunwell Plateau. Existing exploration stops use their zone's
+expansion; Outland currently tracks dungeons and raids.
 
 Inside dungeons and raids
 The add-on hides the map pins and tracker, releases the active route overlay,
@@ -75,6 +89,8 @@ pin to mark it done. Shift-right-click restores achievement tracking.
 Commands
 /aroute help                       List commands and their functions
 /aroute options                    Open the in-game settings
+/aroute expansion tbc              Burning Crusade only; classic/wrath/all/none also work
+/aroute outland                    Browse Outland on the world map
 /aroute filter raids               Raids only; use settings for mixed categories
 /aroute filter all                  All categories; none clears the selection
 /aroute redo "Ragefire Chasm"      Repeat this dungeon

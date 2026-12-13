@@ -1,8 +1,18 @@
 local commands = {}
 AzerothRouteCommands = commands
 local bindings
-local continents = {ek = "Azeroth", kalimdor = "Kalimdor"}
+local continents = {ek = "Azeroth", kalimdor = "Kalimdor", outland = "Expansion01"}
 local actions = {redo = true, done = true, auto = true}
+-- The client and players use several names for the same entrance.
+commands.NameAliases = {
+    ["magisters' terrace"] = {"magister's terrace", "magistrate's terrace"},
+    ["the eye"] = {"tempest keep"},
+    ["the battle for mount hyjal"] = {"mount hyjal", "hyjal summit"},
+}
+local aliasTargets = {}
+for name, aliases in pairs(commands.NameAliases) do
+    for _, alias in ipairs(aliases) do aliasTargets[alias] = name end
+end
 
 local function say(text)
     DEFAULT_CHAT_FRAME:AddMessage(text)
@@ -10,10 +20,11 @@ end
 
 local function help()
     say("Azeroth Routes — /aroute (or /kroute). No argument opens your continent map.")
-    say("next: open your next stop. [ek|kalimdor] [next|#]: browse a continent or numbered pin.")
+    say("next: open your next stop. [ek|kalimdor|outland] [next|#]: browse a continent or numbered pin.")
     say('redo "name": reopen. done "name": mark complete. auto "name": use achievement credit.')
     say('Example: /aroute redo "Ragefire Chasm". Use a wing name for one wing, or zone "Durotar" for exploration.')
     say("filter all|none|dungeons|raids|exploration: choose a preset. options: combine categories.")
+    say("expansion all|none|classic|tbc|wrath: choose expansions to track. Use options to combine them.")
     say("show / hide / toggle: show or hide tracking. help: show these commands.")
 end
 
@@ -22,6 +33,7 @@ local function normalize(name)
 end
 
 local function namedStop(key, query, action)
+    query = aliasTargets[query] or query
     local full, base, places = {}, {}, {}
     for routeKey, route in pairs(AzerothRouteData) do
         if not key or key == routeKey then
@@ -41,10 +53,25 @@ local function namedStop(key, query, action)
             end
         end
     end
-    local matches = #full > 0 and full or (#base > 0 and base or places)
+    -- Prioritize the selected expansions when the same name occurs more than once.
+    -- An unambiguous explicit override also works while tracking a different expansion.
+    local expansions = bindings.getExpansions()
+    local group = #full > 0 and full or (#base > 0 and base or places)
+    local matches = group
+    for _, bucket in ipairs({full, base, places}) do
+        local eligible = {}
+        for _, match in ipairs(bucket) do
+            local point = AzerothRouteData[match[1]].stops[match[2]]
+            if expansions[AzerothRoutePointer:Expansion(match[1], point)] then eligible[#eligible + 1] = match end
+        end
+        if #eligible > 0 then
+            matches, group = eligible, bucket
+            break
+        end
+    end
     if #matches == 1 then
         bindings.setStop(matches[1][1], matches[1][2], action)
-    elseif matches == base and #matches > 1 then
+    elseif group == base and #matches > 1 then
         -- A dungeon name covers every numbered wing or entrance. A full wing name
         -- above selects just that entrance.
         bindings.setDungeon(matches, action, query)
@@ -55,7 +82,7 @@ local function namedStop(key, query, action)
         for _, match in ipairs(matches) do
             local point = AzerothRouteData[match[1]].stops[match[2]]
             local label = point[3]:gsub(" · ", " ")
-            if matches == places then label = label.." ("..AzerothRouteData[match[1]].zones[point[2]][1]..")" end
+            if group == places then label = label.." ("..AzerothRouteData[match[1]].zones[point[2]][1]..")" end
             names[#names + 1] = label
         end
         table.sort(names)
@@ -95,6 +122,12 @@ SlashCmdList.AZEROTHROUTES = function(input)
     local filter = arg:match("^filter%s+(%a+)$")
     if filter == "all" or filter == "none" or filter == "dungeons" or filter == "raids" or filter == "exploration" then bindings.setFilter(filter); return end
 
+    local expansion = arg:match("^expansion%s+(%a+)$")
+    if expansion == "all" or expansion == "none" or expansion == "classic" or expansion == "tbc" or expansion == "wrath" then
+        bindings.setExpansions(expansion)
+        return
+    end
+
     local word, rest = arg:match("^(%S*)%s*(.-)$")
     local key = continents[word]
     local value = key and rest or arg
@@ -117,7 +150,7 @@ SlashCmdList.AZEROTHROUTES = function(input)
     local n = value:match("^%d+$") and tonumber(value)
     if not n and value ~= "" and value ~= "next" then help(); return end
     key = key or bindings.getContinent()
-    if not key then say("Use /aroute ek or /aroute kalimdor to browse from here."); return end
+    if not key then say("Use /aroute ek, /aroute kalimdor or /aroute outland to browse from here."); return end
     if n and (n < 1 or n > AzerothRouteData[key].numbered) then help(); return end
     if n and AzerothRouteData[key].stops[n][4] == "deferred" then say("This dungeon is skipped in this version."); return end
     bindings.browse(key, n, value == "next")

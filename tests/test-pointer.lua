@@ -46,7 +46,7 @@ function SetMapToCurrentZone()
     repairs = repairs + 1
     mapFile, px, py = "ThunderBluff", .5, .5
 end
-local finished = {Kalimdor = {}, Azeroth = {}}
+local finished = {Kalimdor = {}, Azeroth = {}, Expansion01 = {}}
 AzerothRouteProgress = {
     Status = function(key, number) return finished[key][number] and "done" or "open" end,
 }
@@ -61,7 +61,7 @@ nearest("Kalimdor", "all", 237, "live") -- Thunder Bluff exploration
 nearest("Kalimdor", "dungeons", 18, "live") -- Wailing Caverns, across the zone border
 finished.Kalimdor[237] = true
 nearest("Kalimdor", "exploration", 236, "live") -- Wildmane Water Well
-nearest("Azeroth", "dungeons", 63, "order") -- inspecting another continent
+nearest("Azeroth", "dungeons", 3, "order") -- inspecting another continent
 
 -- Browsing another zone does not move the target, even if a server returns stale nonzero coords.
 mapFile = "Ogrimmar"
@@ -119,3 +119,27 @@ pointer:Update("Azeroth", nil, "complete", true, "dungeons")
 assert(title.text == "Eastern Kingdoms dungeons complete")
 assert(pointer:Includes("alternate", "dungeons") and not pointer:Includes("portal", "exploration"))
 print("Nearest selection passed for Thunder Bluff, movement, cross-zone dungeons, filters, browsing, Classic raids, mixed selections, and separated terrain.")
+
+-- Wrath and TBC encounters share Tanaris; each filter must select the correct door.
+local kal = AzerothRouteData.Kalimdor
+local tbc = pointer:NormalizeExpansions("tbc")
+local wrath = pointer:NormalizeExpansions("wrath")
+assert(pointer:Expansion("Kalimdor", kal.stops[271]) == "wrath")
+assert(pointer:Expansion("Azeroth", AzerothRouteData.Azeroth.stops[3]) == "tbc")
+assert(pointer:Expansion("Kalimdor", kal.stops[286]) == "classic")
+actualZone, mapFile = "Tanaris Desert", "Tanaris"
+px, py = kal.stops[269][5]/100, kal.stops[269][6]/100
+pointer:SamplePosition("Kalimdor", false)
+assert(pointer:Nearest("Kalimdor","dungeons", tbc) == 269)
+assert(pointer:Nearest("Kalimdor","dungeons", wrath) == 271)
+assert(pointer:Nearest("Kalimdor","raids", tbc) == 289)
+local out = AzerothRouteData.Expansion01
+for n = 1, out.numbered do
+    local stop = out.stops[n]
+    mapFile, actualZone = stop[2], out.zones[stop[2]][1]
+    px, py = stop[5]/100, stop[6]/100
+    pointer:SamplePosition("Expansion01",false)
+    assert(pointer:Nearest("Expansion01","all",tbc) == n, "nearest Outland portal "..n)
+end
+assert(pointer:Nearest("Expansion01","all",wrath) == nil)
+print('Passed geographically colocated expansion filters and nearest targeting at every Outland entrance.')

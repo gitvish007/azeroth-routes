@@ -1,5 +1,25 @@
 -- A pair is {achievement ID, optional criterion ID}; every group must pass.
 AzerothRouteCredit = {
+  Expansion01 = {
+    [1] = {groups = {{{647}, {667}}}}, -- Hellfire Ramparts
+    [2] = {groups = {{{648}, {668}}}}, -- The Blood Furnace
+    [3] = {groups = {{{657}, {678}}}}, -- The Shattered Halls
+    [4] = {693}, -- Magtheridon's Lair
+    [5] = {groups = {{{649}, {669}}}}, -- The Slave Pens
+    [6] = {groups = {{{650}, {670}}}}, -- The Underbog
+    [7] = {groups = {{{656}, {677}}}}, -- The Steamvault
+    [8] = {694}, -- Serpentshrine Cavern
+    [9] = {groups = {{{651}, {671}}}}, -- Mana-Tombs
+    [10] = {groups = {{{666}, {672}}}}, -- Auchenai Crypts
+    [11] = {groups = {{{653}, {674}}}}, -- Sethekk Halls
+    [12] = {groups = {{{654}, {675}}}}, -- Shadow Labyrinth
+    [13] = {697}, -- Black Temple
+    [14] = {groups = {{{658}, {679}}}}, -- The Mechanar
+    [15] = {groups = {{{659}, {680}}}}, -- The Botanica
+    [16] = {groups = {{{660}, {681}}}}, -- The Arcatraz
+    [17] = {696}, -- The Eye
+    [18] = {692}, -- Gruul's Lair
+  },
   Kalimdor = {
     [2] = {groups = {{{629}}}}, -- Ragefire Chasm
     [3] = {728, 832}, -- Orgrimmar
@@ -268,6 +288,8 @@ AzerothRouteCredit = {
     [266] = {851, 1406}, -- Sandsorrow Watch
     [267] = {groups = {{{639}}}}, -- Zul’Farrak
     [268] = {851, 1427}, -- Zul'Farrak
+    [269] = {groups = {{{652}, {673}}}}, -- Old Hillsbrad Foothills
+    [270] = {groups = {{{655}, {676}}}}, -- The Black Morass
     [271] = {groups = {{{479}, {500}}}}, -- The Culling of Stratholme
     [272] = {854, 1457}, -- The Marshlands
     [273] = {854, 1453}, -- Fire Plume Ridge
@@ -286,9 +308,11 @@ AzerothRouteCredit = {
     [286] = {groups = {{{4396}, {4397}, {684}}}, note = "Onyxia: either Wrath raid size or an earned level 60 legacy clear."},
     [287] = {689}, -- Ruins of Ahn'Qiraj: Ossirian the Unscarred
     [288] = {687}, -- Temple of Ahn'Qiraj: C'Thun
+    [289] = {695}, -- The Battle for Mount Hyjal
   },
   Azeroth = {
     [2] = {868, 1789}, -- Sun's Reach Harbor
+    [3] = {groups = {{{661}, {682}}}}, -- Magisters' Terrace
     [4] = {859, 1515}, -- Stillwhisper Pond
     [5] = {859, 1521}, -- Silvermoon City
     [6] = {859, 1530}, -- Thuron's Livery
@@ -647,5 +671,8 @@ AzerothRouteCredit = {
     [359] = {686}, -- Molten Core: Ragnaros
     [360] = {685}, -- Blackwing Lair: Nefarian
     [361] = {688}, -- Zul'Gurub: Hakkar
+    [362] = {690}, -- Karazhan
+    [363] = {691}, -- Zul'Aman
+    [364] = {698}, -- Sunwell Plateau
   },
 }

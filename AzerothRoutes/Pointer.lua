@@ -4,7 +4,7 @@ local pointer = AzerothRoutePointer
 local frame, heading, detail, arrow, settings, openTarget
 local routeKey, target, status, lastDetail, activeFilter
 local elapsedSinceUpdate = 0
-local continentNames = {Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms"}
+local continentNames = {Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms", Expansion01 = "Outland"}
 local pi = math.pi
 
 local function regionAt(map, x, y)
@@ -87,6 +87,30 @@ function pointer:Includes(kind, filter)
     return kind == "start" and choices.dungeons and choices.raids and choices.exploration
 end
 
+-- Expansion tags on instances take precedence over their geographical zone.
+local tbcZones = {
+    AzuremystIsle = true, BloodmystIsle = true, TheExodar = true,
+    EversongWoods = true, Ghostlands = true, SilvermoonCity = true, Sunwell = true,
+}
+
+function pointer:Expansion(key, point)
+    if point[14] then return point[14] end
+    if key == "Expansion01" or tbcZones[point[2]] then return "tbc" end
+    return "classic"
+end
+
+function pointer:NormalizeExpansions(value)
+    if type(value) == "table" then
+        return {classic = value.classic == true, tbc = value.tbc == true, wrath = value.wrath == true}
+    end
+    local all = value == nil or value == "all"
+    return {classic = all or value == "classic", tbc = all or value == "tbc", wrath = all or value == "wrath"}
+end
+
+function pointer:Matches(key, point, activities, expansions)
+    return self:Includes(point[4], activities) and (not expansions or expansions[self:Expansion(key, point)])
+end
+
 local function completionLabel(filter)
     local choices = selection(filter)
     if choices.dungeons and choices.raids and choices.exploration then return "route" end
@@ -136,7 +160,7 @@ function pointer:SamplePosition(key, mayChangeMap)
     positionX, positionY, positionRegion = x, y, region
 end
 
-function pointer:Nearest(key, filter)
+function pointer:Nearest(key, filter, expansions)
     local route = AzerothRouteData[key]
     if not route then return nil, "order" end
     local map = AzerothRoutePointerMaps[key]
@@ -144,7 +168,7 @@ function pointer:Nearest(key, filter)
     local best, bestTransfer, bestDistance
     for n = 1, route.numbered do
         local stop = route.stops[n]
-        if stop[4] ~= "start" and self:Includes(stop[4], filter) and AzerothRouteProgress.Status(key, n) ~= "done" then
+        if stop[4] ~= "start" and self:Matches(key, stop, filter, expansions) and AzerothRouteProgress.Status(key, n) ~= "done" then
             if not located then return n, "order" end
             -- Islands and phased map regions can be close on the continent art
             -- but require a boat or portal. Exhaust reachable terrain first.
@@ -277,6 +301,14 @@ function pointer:Update(key, number, newStatus, enabled, filter)
             local verb = status == "unknown" and "Verify" or status == "redo" and "Redo" or "Next"
             heading:SetText(("%s #%d  %s"):format(verb, target[1], target[3]))
             renderDirection()
+        elseif status == "empty" then
+            heading:SetText(continentNames[key])
+            detail:SetText("No objectives match your filters here.")
+            arrow:Hide()
+        elseif status == "selectionComplete" then
+            heading:SetText("Selected objectives complete")
+            detail:SetText(continentNames[key])
+            arrow:Hide()
         elseif status == "complete" then
             local label = completionLabel(filter)
             heading:SetText(continentNames[key] .. " " .. label .. " complete")

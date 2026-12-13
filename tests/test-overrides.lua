@@ -3,7 +3,7 @@
 local addon = 'AzerothRoutes/'
 dofile(addon .. 'Data.lua')
 dofile(addon .. 'CreditData.lua')
-local kal, east = 'Kalimdor', 'Azeroth'
+local kal, east, outland = 'Kalimdor', 'Azeroth', 'Expansion01'
 local characterA, characterB = {}, {}
 local record = {}
 local criteria = {}
@@ -73,16 +73,16 @@ local function savedCopy(value)
 end
 
 relog(characterA)
-totals(kal, 285, 285, 0)
-totals(east, 359, 359, 0)
+totals(kal, 288, 288, 0)
+totals(east, 363, 363, 0)
 check(session.Next(kal), nil, 'automatic complete')
 
 -- A dungeon and a region can be queued together. Order comes from the route.
 set(kal, 3, 'redo')
 set(kal, 2, 'redo')
 set(east, 63, 'redo')
-totals(kal, 283, 285, 0)
-totals(east, 358, 359, 0)
+totals(kal, 286, 288, 0)
+totals(east, 362, 363, 0)
 check(session.Next(kal), 2, 'earliest repeat')
 check(session.Next(east), 63, 'other continent repeat')
 session.Refresh()
@@ -121,10 +121,10 @@ unearned[region[2]] = true
 session.Refresh()
 check(session.Status(kal, 3), 'open', 'one incomplete exploration criterion')
 set(kal, 3, 'done')
-totals(kal, 285, 285, 0)
+totals(kal, 288, 288, 0)
 set(kal, 3, 'auto')
 check(session.Status(kal, 3), 'open', 'automatic mode restores incomplete region')
-totals(kal, 284, 285, 0)
+totals(kal, 287, 288, 0)
 record[region[1]] = nil
 unearned[region[2]] = nil
 
@@ -145,11 +145,10 @@ record[629] = 'missing'
 session.Refresh()
 set(kal, 2, 'auto')
 check(session.Status(kal, 2), 'unknown', 'manual clear does not manufacture achievement history')
-totals(kal, 284, 285, 1)
+totals(kal, 287, 288, 1)
 check(session.Next(kal), 2, 'unverified stop goes back into the route')
 
 local invalid = {
-    {east, 3, 'redo'}, {kal, 269, 'done'}, {kal, 270, 'redo'},
     {kal, 0, 'redo'}, {kal, 1, 'done'}, {kal, 3.5, 'redo'}, {kal, -1, 'auto'},
     {kal, AzerothRouteData[kal].numbered + 1, 'redo'}, {'BadContinent', 2, 'redo'},
     {kal, 2, 'invalid'}, {kal, '2', 'redo'}, {east, 1, 'redo'},
@@ -163,10 +162,10 @@ check(session.Next(kal), 2, 'rejected command preserves target')
 -- Historical clears use the finishing encounter's own achievement, with
 -- either raid size or the old level-60 clear qualifying for Onyxia.
 relog({overrides = {["Azeroth|Sunwell|portal|Magisters’ Terrace"] = 'redo'}})
-check(session.HasInstanceRepeats(), false, 'deferred instance in older save cannot arm the listener')
-for _, pair in ipairs({{kal,269},{kal,270},{east,3}}) do
-    check(session.Status(pair[1], pair[2]), 'deferred', 'inactive expansion slot')
-end
+check(session.HasInstanceRepeats('party'), true, 'restored Magisters’ Terrace repeat from older save')
+check(session.Override(east,3), 'redo', 'stable restored entrance key')
+set(east, 3, 'auto')
+totals(outland, 18, 18, 0)
 for _, entry in ipairs({{kal,287,689}, {kal,288,687}, {east,359,686}, {east,360,685}, {east,361,688}}) do
     local key, n, achievement = unpack(entry)
     record[achievement] = 'open'
@@ -184,4 +183,37 @@ for _, id in ipairs({4396,4397,684}) do
     session.Refresh()
     check(session.Status(kal, 286), 'done', 'Onyxia clear '..id)
 end
-print('Passed manual repeats, saved overrides, individual raid and wing credit, and inactive expansion slots.')
+-- Normal and heroic achievements both prove the same entrance clear. In
+-- particular, a Terrace clear does not complete The Eye or vice versa.
+for _, rule in ipairs({
+    {outland,1,647,667}, {outland,2,648,668}, {outland,3,657,678},
+    {outland,5,649,669}, {outland,6,650,670}, {outland,7,656,677},
+    {outland,9,651,671}, {outland,10,666,672}, {outland,11,653,674},
+    {outland,12,654,675}, {outland,14,658,679}, {outland,15,659,680},
+    {outland,16,660,681}, {kal,269,652,673}, {kal,270,655,676}, {east,3,661,682},
+}) do
+    local key, n, normal, heroic = unpack(rule)
+    record[normal], record[heroic] = 'open', 'open'
+    session.Refresh()
+    check(session.Status(key,n), 'open', 'unearned TBC achievements '..normal)
+    record[heroic] = nil
+    session.Refresh()
+    check(session.Status(key,n), 'done', 'TBC heroic clear '..heroic)
+    record[normal], record[heroic] = nil, 'open'
+    session.Refresh()
+    check(session.Status(key,n), 'done', 'TBC normal clear '..normal)
+    record[heroic] = nil
+end
+for _, rule in ipairs({
+    {outland,4,693}, {outland,8,694}, {outland,13,697}, {outland,17,696}, {outland,18,692},
+    {kal,289,695}, {east,362,690}, {east,363,691}, {east,364,698},
+}) do
+    local key, n, id = unpack(rule)
+    record[id] = 'open'
+    session.Refresh()
+    check(session.Status(key,n), 'open', 'unearned TBC raid '..id)
+    record[id] = nil
+    session.Refresh()
+    check(session.Status(key,n), 'done', 'TBC raid clear '..id)
+end
+print('Passed manual repeats, saved overrides, Classic and Burning Crusade raid and dungeon achievements.')
