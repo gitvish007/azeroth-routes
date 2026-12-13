@@ -4,7 +4,7 @@ A World of Warcraft 3.3.5a add-on for following the Kalimdor and Eastern Kingdom
 
 ## Install
 
-Download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gvishaal7/wow-dungeon-finder/releases/latest).
+Download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gvishaal7/wow-dungeon-routes/releases/latest).
 
 Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection. Click the tracker or type `/aroute next` to open your next stop’s zone map. Existing `/kroute` commands and macros also work.
 
