@@ -3,7 +3,7 @@ local progress = {}
 AzerothRouteProgress = progress
 local results = {}
 local unknown = 'unknown'
-local overrides
+local overrides, dungeonRepeats
 
 -- Keep a saved choice attached to its objective if a route is renumbered.
 local function objectiveKey(key, number)
@@ -17,7 +17,8 @@ end
 
 function progress.BindOverrides(settings)
     if type(settings.overrides) ~= 'table' then settings.overrides = {} end
-    overrides = settings.overrides
+    if type(settings.dungeonRepeats) ~= 'table' then settings.dungeonRepeats = {} end
+    overrides, dungeonRepeats = settings.overrides, settings.dungeonRepeats
     results = {}
 end
 
@@ -31,8 +32,18 @@ function progress.SetOverride(key, number, mode)
     if not overrides or (mode ~= 'redo' and mode ~= 'done' and mode ~= 'auto') then return false end
     local id = objectiveKey(key, number)
     if not id then return false end
+    dungeonRepeats[id] = nil
     if mode == 'auto' then overrides[id] = nil else overrides[id] = mode end
     return true
+end
+
+-- A character may complete the two Blackrock Spire wings on separate visits.
+function progress.DungeonAttempt(key, number)
+    local id = objectiveKey(key, number)
+    if not id or not overrides or overrides[id] ~= 'redo'
+       or AzerothRouteData[key].stops[number][4] ~= 'portal' then return end
+    if type(dungeonRepeats[id]) ~= 'table' then dungeonRepeats[id] = {} end
+    return dungeonRepeats[id]
 end
 
 local function readAchievement(cache, id)
@@ -99,6 +110,16 @@ function progress.Refresh()
                 if state == unknown and old and old.credited[n] then state = 'done' end
                 row.credited[n] = state == 'done'
                 local choice = progress.Override(key, n)
+                if choice == 'redo' and kind == 'portal' then
+                    local attempt = progress.DungeonAttempt(key, n)
+                    if attempt.startedOpen == nil and state ~= unknown then
+                        attempt.startedOpen = state == 'open'
+                    elseif attempt.startedOpen and state == 'done' then
+                        -- The character newly earned the relevant achievement or wing.
+                        progress.SetOverride(key, n, 'auto')
+                        choice = nil
+                    end
+                end
                 if choice == 'redo' then state = 'open'
                 elseif choice == 'done' then state = 'done' end
                 if not old or old[n] ~= state then changed = true end

@@ -1,4 +1,4 @@
-Azeroth Routes v3.2 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.3 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -15,27 +15,28 @@ in that same directory. Keep the original as a backup. If AzerothRoutes.lua
 already exists, keep that file to retain the character’s current settings.
 WoW supplies earned achievement credit even when you start with fresh settings.
 
-Follow your character’s progress
-On login, the tracker reads this character’s exploration and dungeon credit and
-chooses the first unfinished objective in route order on the current continent.
-Kalimdor begins in Orgrimmar and Eastern Kingdoms begins in Silvermoon. Both
-city gates are landmarks and are skipped when choosing an objective. Completed
-pins dim. The gold number is your next objective. Hover a number for its status,
-zone coordinates, and any entrance or travel directions. Alternate entrances
-marked + are optional. The count shows credited objectives out of 284 on
-Kalimdor or 357 in Eastern Kingdoms.
+Choose what to track
+Open Interface > AddOns > Azeroth Routes, or type /aroute options.
+Select Dungeons, Exploration or Both. The map, tracker and completion count
+use that filter. Search for an individual stop or choose Whole zones to manage
+a zone’s exploration. Select an item and click Reset / redo, Mark done or
+Use achievement. Changes apply immediately and are saved for this character.
 
-The tracker updates when you discover an area or earn dungeon credit. It also
-checks periodically. If the client cannot report a required achievement or
-criterion, the tracker says Verify and keeps that stop in route order. When
-all of a continent’s objectives have credit, it shows Route complete.
+Find the nearest unfinished objective
+The tracker compares your position to unfinished entrance and discovery
+coordinates. It checks as you move and prefers objectives on the same landmass.
+From Thunder Bluff, Wailing Caverns is closer than Ragefire Chasm when both are
+unfinished. Inside a recognized dungeon, the tracker ranks outdoor targets
+from its entrance. While browsing a different map it can use your last fix or
+zone center. Without a usable location it falls back to numbered route order.
+Distances are straight-line yards. Follow the roads and use the travel notes
+on the pin when terrain, boats or portals intervene.
 
 Click the tracker or type /aroute next to open the target’s zone map. Drag the
-tracker to move it. The arrow shows the direct bearing relative to the way
-your character is facing. Distance is in yards. Follow roads, bridges, boats
-and marked entrances around obstacles. The arrow disappears inside instances,
-during flights, and where a reliable bearing between map regions is unavailable.
-The target name and zone coordinates remain visible in supported locations.
+tracker to move it. The gold map number identifies the current target. Hover
+a number for its status, coordinates and travel notes. Alternate entrances
+marked + are optional. The bearing arrow resumes when the client supplies
+comparable outdoor coordinates and a facing direction.
 
 Dungeon and exploration credit
 Clear history comes from your character’s Wrath dungeon achievements or their
@@ -47,38 +48,33 @@ Blackrock Spire. On Quel’Danas, the single island exploration stop is satisfie
 by the zone achievement, which accepts any one of the island’s six areas.
 Private servers can differ in the historical credit their client reports.
 
-Repeat an objective or revisit a zone
-Right-click a completed numbered dungeon or exploration pin to put it back on
-your route. When it is your next stop the tracker labels it Redo. Right-click
-it again to mark the repeat finished, or Shift-right-click to go back to the
-achievement status. Overrides persist for this character and affect the route
-count and next target. Your earned WoW achievements stay on the character.
+Repeat a dungeon or exploration stop
+Use /aroute redo "Ragefire Chasm" to reopen the dungeon. When the add-on sees
+your group defeat Taragaman the Hungerer on that repeat, the tracker advances.
+Earned achievements remain on your character. Use the full name for a wing,
+such as "Scarlet Monastery Library". If a server omits fresh encounter credit,
+Mark done is available in the options panel. Revisited exploration stops can
+also be marked done there. Right-click a completed pin to reopen it or an open
+pin to mark it done. Shift-right-click restores achievement tracking.
 
-/aroute kalimdor redo 2           Reopen Ragefire Chasm
-/aroute kalimdor done 2           Mark that repeat finished
-/aroute kalimdor auto 2           Restore automatic achievement tracking
-/aroute kalimdor redo zone Durotar   Reopen Durotar exploration stops
-/aroute kalimdor auto zone Durotar   Restore achievement tracking in Durotar
+Commands
+/aroute help                       List commands and their functions
+/aroute options                    Open the in-game settings
+/aroute filter dungeons            Choose dungeons, exploration or all
+/aroute redo "Ragefire Chasm"      Repeat this dungeon
+/aroute done "Ragefire Chasm"      Mark this objective finished
+/aroute auto "Ragefire Chasm"      Restore achievement tracking
+/aroute redo zone "The Barrens"    Reopen exploration across the zone
+/aroute                            Show the current continent map
+/aroute next                       Open the current target’s zone map
+/aroute ek                         Browse the Eastern Kingdoms
+/aroute kalimdor next              Open the current Kalimdor target
+/aroute ek 279                     Inspect numbered pin 279
+/aroute show / hide / toggle       Control tracker and pin visibility
 
-A zone command applies to its numbered exploration stops, including stops on
-later visits. Dungeon entrances use their individual stop numbers. Use done
-or auto when you finish a repeat that already has achievement credit.
-
-Commands and map controls
-/aroute                 Show your continent and highlight the next objective
-/aroute next            Zoom to the next objective on your current continent
-/aroute ek              Show Eastern Kingdoms and its next objective
-/aroute kalimdor next    Zoom to the next Kalimdor objective
-/aroute ek 279          Inspect The Stockade on the Stormwind City map
-/aroute hide            Hide the route pins and tracker
-/aroute show            Restore the route and tracker
-
-You can inspect numbered stops or browse the other continent. The tracker
-continues to follow your character’s physical continent. Press Next unfinished
-on the map to resume following the objective for the continent being viewed.
-Outside the two route continents, /aroute ek and /aroute kalimdor open the
-respective maps for planning. Solid paths show mapped routes, dotted paths
-show approximate approaches, and blue dashes mark boats, flights or portals.
+The zone command also accepts done and auto. The previous numbered commands
+and /kroute alias continue to work. Browsing another continent keeps the
+tracker on the character’s physical continent.
 
 The route uses build 12340 WorldMapArea, WorldMapTransforms, AreaTrigger,
 Achievement and Achievement_Criteria records. It matches dungeon portals to

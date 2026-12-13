@@ -1,6 +1,6 @@
 # Azeroth Routes
 
-A World of Warcraft 3.3.5a add-on for following the Kalimdor and Eastern Kingdoms dungeon and exploration routes. It detects your character’s continent, reads Wrath achievement credit, and points to the next unfinished objective. Kalimdor starts at Orgrimmar. Eastern Kingdoms starts at Silvermoon.
+A World of Warcraft 3.3.5a add-on for following the Kalimdor and Eastern Kingdoms dungeon and exploration routes. It detects your character’s continent, reads Wrath achievement credit, and points to the nearest unfinished dungeon or exploration stop on your continent. Kalimdor starts at Orgrimmar. Eastern Kingdoms starts at Silvermoon.
 
 ## Install
 
@@ -16,29 +16,34 @@ Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check 
 
 The add-on reads earned dungeon and exploration achievements from WoW on login, even when you start with fresh settings.
 
-## Repeat a completed dungeon or area
+## Pick what to track
 
-**Right-click a completed numbered pin** to put it back on the route. The tracker displays **Redo** when that stop comes up. **Right-click again** when you finish the repeat. **Shift-right-click** restores automatic achievement tracking. Each character saves its own choices, and reopened stops keep their original route order.
+Open **Interface → AddOns → Azeroth Routes**, or type `/aroute options`. Choose **Dungeons**, **Exploration**, or **Both**. The choice applies to the map pins, progress count, and navigation arrow for this character. Search for a dungeon, exploration stop, or whole exploration zone. Select it and use **Reset / redo**, **Mark done**, or **Use achievement**.
 
-| What you want to do | In-game command |
+The tracker updates as you move. It compares entrance and exploration coordinates in yards and prefers objectives on your current landmass. For example, in Thunder Bluff with both dungeons unfinished, **Dungeons** points to Wailing Caverns before Ragefire Chasm. The numbers on the map still identify the original route order. Inside a recognized dungeon, the tracker uses its entrance to select the next outdoor destination. The directional arrow resumes outdoors.
+
+## Repeat a dungeon
+
+Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options. Killing Taragaman the Hungerer on the repeat completes the objective and advances the tracker. First clears use the character’s earned achievement or wing criteria. Repeats use fresh encounter credit seen by the add-on. Use `"Scarlet Monastery"` for all four wings or `"Scarlet Monastery Library"` for just the Library.
+
+| Command | What it does |
 | --- | --- |
-| Repeat Ragefire Chasm | `/aroute kalimdor redo 2` |
-| Mark the repeat finished | `/aroute kalimdor done 2` |
-| Restore achievement tracking for that stop | `/aroute kalimdor auto 2` |
-| Revisit all exploration stops in Durotar | `/aroute kalimdor redo zone Durotar` |
-| Restore achievement tracking for Durotar | `/aroute kalimdor auto zone Durotar` |
+| `/aroute help` | List commands in chat. |
+| `/aroute next` | Open the map at the current target. |
+| `/aroute filter dungeons` | Track only dungeons. Use `exploration` or `all` for the other modes. |
+| `/aroute redo "Ragefire Chasm"` | Reopen a dungeon, even with an earned achievement. |
+| `/aroute done "Ragefire Chasm"` | Mark it complete manually. |
+| `/aroute auto "Ragefire Chasm"` | Remove the override and use earned achievement credit. |
+| `/aroute redo zone "Durotar"` | Reopen the zone’s exploration stops. The same syntax accepts `done` and `auto`. |
 
-Zone overrides apply to exploration stops. Dungeon entrances have their own individual overrides. You can omit the continent when acting on your character’s current route. An earned achievement stays on your character. Use **done** or **auto** when you finish a repeat because the game awards that achievement only once.
+Names work across both continents. You can also right-click a numbered map pin to reopen or finish it, or Shift-right-click to restore achievement tracking. For a revisit to an already discovered area, use **Mark done** after visiting.
 
 ## Build and test
 
 Run `python3 tools/package.py` from the repository to create an installable ZIP under `dist/`. Run the Lua 5.1 tests from the repository root.
 
 ```sh
-lua5.1 tests/test-overrides.lua
-lua5.1 tests/test-override-controls.lua
-lua5.1 tests/test-route.lua
-lua5.1 tests/test-pointer.lua
+for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 ```
 
 The 643 map stops include two starting landmarks, 611 exploration objectives and 30 dungeon entrance stops. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. Expanded map controls, dungeon wing rules, and travel instructions are in [the in-game add-on guide](AzerothRoutes/README.txt).

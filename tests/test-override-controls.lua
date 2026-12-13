@@ -17,6 +17,8 @@ function methods:RegisterEvent(event) events[event] = self end
 function methods:RegisterForClicks(...) self.clickBindings = {...} end
 function methods:CreateTexture() return widget(self) end
 function methods:CreateFontString() return widget(self) end
+local messages = {}
+function methods:AddMessage(text) messages[#messages+1] = text end
 function methods:SetText(text) self.text = text end
 function methods:GetWidth() return 1002 end
 function methods:GetHeight() return 668 end
@@ -39,11 +41,12 @@ STANDARD_TEXT_FONT = 'Test font'
 
 local viewedMap = 'Ogrimmar'
 local shiftDown = false
+local here, zoneName = 'Ogrimmar', 'Orgrimmar'
 function GetMapInfo() return viewedMap end
-function SetMapToCurrentZone() viewedMap = 'Ogrimmar' end
+function SetMapToCurrentZone() viewedMap = here end
 function GetMapZones(continent) return continent == 1 and 'Orgrimmar' or 'Silvermoon City' end
-function GetRealZoneText() return 'Orgrimmar' end
-function GetZoneText() return 'Orgrimmar' end
+function GetRealZoneText() return zoneName end
+function GetZoneText() return zoneName end
 function IsInInstance() return false, 'none' end
 function IsShiftKeyDown() return shiftDown end
 function GetLFGDungeonInfo() return nil end
@@ -137,4 +140,72 @@ command('kalimdor redo zone The Barrens'); checkExplorationIn('Barrens', 'redo')
 command('kalimdor done zone The Barrens'); checkExplorationIn('Barrens', 'done'); barrensEntrances(); nextNumber(kal, 18)
 command('kalimdor auto zone The Barrens'); checkExplorationIn('Barrens', nil); barrensEntrances(); nextNumber(kal, 18)
 command('kalimdor auto 18'); nextNumber(kal, nil)
-print('Passed slash commands, right-click repeats, Shift-right-click restore, continent selection, and multiword zone overrides with independent dungeon credit.')
+-- Quoted names work across continents, without knowing an entrance number.
+command('done "The Deadmines"'); override(east, 290, 'done')
+command('auto "deadmines"'); override(east, 290, nil)
+command('redo "Scarlet Monastery Library"'); override(east, 91, 'redo')
+command('done "Scarlet Monastery"'); override(east, 91, 'done'); override(east, 90, 'done')
+command('auto "Scarlet Monastery"'); override(east, 91, nil); override(east, 90, nil)
+command('redo "Dire Maul"'); override(kal, 201, 'redo'); override(kal, 195, nil)
+command('auto "Dire Maul"'); override(kal, 201, nil)
+command('redo "Maraudon"'); override(kal, 178, 'redo'); override(kal, 180, 'redo')
+command('auto "Maraudon"')
+command('auto "Scarlet Monastery Library"')
+command([[redo "Magister's Terrace"]]); override(east, 3, 'redo')
+command([[auto "Magisters' Terrace"]]); override(east, 3, nil)
+command('redo "Missing dungeon"'); assert(messages[#messages]:find('No objective named', 1, true))
+command('redo zone "Durotar"'); checkExplorationIn('Durotar', 'redo')
+command('auto zone "Durotar"'); checkExplorationIn('Durotar', nil)
+messages = {}; command('help')
+local help = table.concat(messages, ' ')
+for _, word in ipairs({'redo', 'done', 'auto', 'zone', 'filter', 'options', 'next', 'show', 'hide', 'toggle', 'help', 'kalimdor', 'ek'}) do
+    assert(help:find(word, 1, true), 'missing command help for '..word)
+end
+
+-- Sample the character in Thunder Bluff with multiple unfinished objectives.
+-- Simulate Wrath returning 0,0 while a different local map is selected.
+WorldMapFrame:Hide()
+here, zoneName = 'ThunderBluff', 'Thunder Bluff'
+function GetPlayerMapPosition() if viewedMap == here then return 0.5, 0.5 end; return 0, 0 end
+events.ZONE_CHANGED_NEW_AREA.scripts.OnEvent(events.ZONE_CHANGED_NEW_AREA, 'ZONE_CHANGED_NEW_AREA')
+command('redo "Wailing Caverns"')
+command('redo "Ragefire Chasm"')
+command('redo "Thunder Bluff"')
+local function trackerSays(expect)
+    for _, region in ipairs(widgets) do
+        if region.parent and region.parent.scripts.OnDragStart and region.text and region.text:find(expect, 1, true) then return end
+    end
+    error('tracker did not show '..expect)
+end
+local function visibleKinds(allowed)
+    local visible = 0
+    for _, pin in ipairs(widgets) do
+        if pin.point and pin.visible then
+            assert(allowed[pin.point[4]], 'unexpected visible '..pin.point[4])
+            visible = visible + 1
+        end
+    end
+    assert(visible > 0)
+end
+command('filter all'); trackerSays('Thunder Bluff')
+command('filter dungeons'); trackerSays('Wailing Caverns')
+command('kalimdor'); visibleKinds({portal=true, alternate=true})
+command('filter exploration'); trackerSays('Thunder Bluff'); visibleKinds({explore=true})
+command('filter dungeons'); trackerSays('Wailing Caverns')
+-- Crossing continents or browsing a different map never measures from the viewed pin.
+command('ek'); trackerSays('Wailing Caverns')
+equal(viewedMap, east, 'can browse another continent')
+WorldMapFrame:Hide(); here, zoneName = 'Ogrimmar', 'Orgrimmar'
+events.ZONE_CHANGED_NEW_AREA.scripts.OnEvent(events.ZONE_CHANGED_NEW_AREA, 'ZONE_CHANGED_NEW_AREA')
+trackerSays('Ragefire Chasm')
+-- A real Wrath combat event should advance the UI before another command or tick.
+function IsInInstance() return true, 'party' end
+function GetInstanceInfo() return 'Ragefire Chasm', 'party' end
+events.PLAYER_ENTERING_WORLD.scripts.OnEvent(events.PLAYER_ENTERING_WORLD, 'PLAYER_ENTERING_WORLD')
+trackerSays('Ragefire Chasm')
+local logFrame = events.COMBAT_LOG_EVENT_UNFILTERED
+logFrame.scripts.OnEvent(logFrame, 'COMBAT_LOG_EVENT_UNFILTERED', 100, 'PARTY_KILL',
+    '0x0000000000000001', 'Party member', 2, '0xF130002D00000001', 'Taragaman the Hungerer', 0)
+override(kal, 2, 'done'); trackerSays('Wailing Caverns')
+equal(AzerothRoutesSettings.filter, 'dungeons', 'persist the character filter')
+print('Passed quoted names, help, map filters, nearest targeting, right-click controls, legacy macros and zone overrides.')

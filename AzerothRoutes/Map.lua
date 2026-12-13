@@ -4,6 +4,7 @@ local routes = AzerothRouteData
 local progress = AzerothRouteProgress
 local pointer = AzerothRoutePointer
 local following = {Kalimdor = true, Azeroth = true}
+local targets, counts = {}, {}
 local nextButton
 
 local continents = { Kalimdor = 1, Azeroth = 2 }
@@ -15,10 +16,10 @@ local drawn = {}
 local render
 local function updatePointer()
     if not settings then return end
-    local n = playerRoute and progress.Next(playerRoute)
+    local n = playerRoute and targets[playerRoute]
     local state = n and progress.Status(playerRoute, n) or 'complete'
     if n and progress.Override(playerRoute, n) == 'redo' then state = 'redo' end
-    pointer:Update(playerRoute, n, state, settings.enabled)
+    pointer:Update(playerRoute, n, state, settings.enabled, settings.filter)
 end
 
 local shades = {
@@ -72,6 +73,13 @@ local function indexLocations()
                 registerName(dungeonRoute, base, key)
             end
         end
+    end
+    -- Capitals without numbered city-map pins still locate the player while browsing.
+    for _, name in ipairs({"Thunder Bluff", "Darnassus", "The Exodar"}) do
+        registerName(zoneRoute, name, "Kalimdor")
+    end
+    for _, name in ipairs({"Undercity", "Ironforge"}) do
+        registerName(zoneRoute, name, "Azeroth")
     end
     registerName(zoneRoute, "Plaguelands: The Scarlet Enclave", "Azeroth")
     registerName(zoneRoute, "The Scarlet Enclave", "Azeroth")
@@ -143,28 +151,69 @@ local function selectStop(key, index, zoom)
     render()
 end
 
--- Keep manual browsing independent of the character's actual next objective.
-local function syncProgress(forceRender)
-    local changed = progress.Refresh()
+local function adjacent(key, index, step)
+    local route = routes[key]
+    for n = index + step, step > 0 and route.numbered or 1, step do
+        if pointer:Includes(route.stops[n][4], settings.filter) then return n end
+    end
+end
+
+-- Movement can change the target without changing any achievement.
+local function updateTargets()
+    pointer:SamplePosition(playerRoute, not WorldMapFrame:IsShown())
+    local changed = false
     for key, route in pairs(routes) do
-        local target = progress.Next(key)
-        if following[key] and target and settings.indices[key] ~= target then
-            local old = route.stops[settings.indices[key]]
-            settings.indices[key] = target
-            if settings.enabled and key == playerRoute and WorldMapFrame:IsShown()
-               and GetMapInfo() == old[2] and old[2] ~= route.stops[target][2] then
-                mapped(key, route.stops[target])
+        local target = pointer:Nearest(key, settings.filter)
+        if targets[key] ~= target then changed = true end
+        targets[key] = target
+        local index = settings.indices[key]
+        local old = route.stops[index]
+        local nextIndex
+        if following[key] then nextIndex = target end
+        if not nextIndex and not pointer:Includes(old[4], settings.filter) then
+            nextIndex = target or adjacent(key, 0, 1)
+        end
+        if nextIndex and nextIndex ~= index then
+            settings.indices[key] = nextIndex
+            if following[key] and settings.enabled and key == playerRoute and WorldMapFrame:IsShown()
+               and GetMapInfo() == old[2] and old[2] ~= route.stops[nextIndex][2] then
+                mapped(key, route.stops[nextIndex])
             end
             changed = true
         end
     end
     updatePointer()
-    if changed or forceRender then render() end
+    return changed
+end
+
+local function syncProgress(forceRender)
+    local changed = progress.Refresh()
+    if changed or forceRender or not counts.Kalimdor then
+        for key, route in pairs(routes) do
+            local done, total = 0, 0
+            for n = 1, route.numbered do
+                local kind = route.stops[n][4]
+                if kind ~= "start" and pointer:Includes(kind, settings.filter) then
+                    total = total + 1
+                    if progress.Status(key, n) == "done" then done = done + 1 end
+                end
+            end
+            counts[key] = {done, total}
+        end
+        AzerothRouteOptions.Refresh()
+    end
+    if updateTargets() or changed or forceRender then render() end
+end
+
+local function setFilter(filter)
+    settings.filter = filter
+    for key in pairs(routes) do following[key] = true end
+    syncProgress(true)
 end
 
 local overrideMessages = {
-    redo = "Queued to repeat in route order",
-    done = "Marked done manually",
+    redo = "Reopened",
+    done = "Marked done",
     auto = "Following achievement credit",
 }
 
@@ -176,6 +225,14 @@ local function changeOverride(key, number, mode)
     syncProgress(true)
     local stop = routes[key].stops[number]
     DEFAULT_CHAT_FRAME:AddMessage(("%s #%d %s — %s."):format(displayNames[key], number, stop[3], overrideMessages[mode]))
+end
+
+local function changeDungeon(matches, mode, name)
+    for _, match in ipairs(matches) do
+        progress.SetOverride(match[1], match[2], mode)
+    end
+    syncProgress(true)
+    DEFAULT_CHAT_FRAME:AddMessage(("%s — %s (%d dungeon entrances)."):format(name, overrideMessages[mode], #matches))
 end
 
 local function changeZoneOverride(key, name, mode)
@@ -208,7 +265,7 @@ end
 local function followNext(key, zoom)
     following[key] = true
     syncProgress()
-    local target = progress.Next(key)
+    local target = targets[key]
     if target then settings.indices[key] = target end
     if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
     if target and zoom then mapped(key, routes[key].stops[target])
@@ -242,7 +299,7 @@ local function showTip(self)
     elseif state == 'unknown' then
         tip:AddLine('Achievement data unavailable. Completion unverified.', 1, 0.81, 0.49)
     end
-    if progress.Next(self.routeKey) == p[1] then tip:AddLine('Next in route order', 1, 0.83, 0.35) end
+    if targets[self.routeKey] == p[1] then tip:AddLine('Next objective', 1, 0.83, 0.35) end
     local rule = AzerothRouteCredit[self.routeKey][p[1]]
     if rule and rule.note then tip:AddLine(rule.note, 0.85, 0.91, 0.86, true) end
     if p[13] ~= "" then tip:AddLine(p[13], 0.92, 0.89, 0.83, true) end
@@ -308,7 +365,7 @@ local function showPin(position, p, key, continent, width, height)
     if not pin then pin = createPin(); drawn[position] = pin end
     pin.point, pin.continent, pin.routeKey = p, continent, key
     local active = p[1] == settings.indices[key]
-    local target = progress.Next(key) == p[1]
+    local target = targets[key] == p[1]
     local done = progress.Status(key, p[1]) == 'done'
     local color = target and selectedColor or (done and doneColor or shades[p[4]])
     local a, b = continent and 7 or 5, continent and 9 or 11
@@ -358,26 +415,27 @@ render = function()
         return
     end
     canvas:Show()
-    if continent then routeTexture:Show() else routeTexture:Hide() end
+    if continent and settings.filter == "all" then routeTexture:Show() else routeTexture:Hide() end
     for _, control in ipairs(controls) do control:Show() end
     local index = settings.indices[key]
     local current = route.stops[index]
-    local target = progress.Next(key)
-    local done, total = progress.Counts(key)
+    local target = targets[key]
+    local count = counts[key] or {0, 0}
+    local done, total = count[1], count[2]
     local prefix = 'Viewing'
     if target == index then prefix = progress.Status(key, index)=='unknown' and 'Verify' or 'Next' end
     local heading = prefix..' #'..index..' '..current[3]
     if not target and following[key] then heading = displayNames[key]..' complete' end
     title:SetText(heading..'  ('..done..'/'..total..')')
     if target then nextButton:Enable() else nextButton:Disable() end
-    if index > 1 then previous:Enable() else previous:Disable() end
-    if index < route.numbered then upcoming:Enable() else upcoming:Disable() end
+    if adjacent(key, index, -1) then previous:Enable() else previous:Disable() end
+    if adjacent(key, index, 1) then upcoming:Enable() else upcoming:Disable() end
     overview:SetText(continent and "Zoom to stop" or "Continent")
     local width, height = canvas:GetWidth(), canvas:GetHeight()
     if width <= 0 or height <= 0 then return end
     local used = 0
     for _, point in ipairs(route.stops) do
-        if continent or point[2] == file then
+        if (continent or point[2] == file) and pointer:Includes(point[4], settings.filter) then
             used = used + 1
             showPin(used, point, key, continent, width, height)
         end
@@ -397,7 +455,8 @@ end
 
 local function move(delta)
     local key = viewedRoute
-    if key then selectStop(key, settings.indices[key] + delta, GetMapInfo() ~= key) end
+    local index = key and adjacent(key, settings.indices[key], delta)
+    if index then selectStop(key, index, GetMapInfo() ~= key) end
 end
 
 local function initialize()
@@ -410,6 +469,7 @@ local function initialize()
     settings = AzerothRoutesSettings
     progress.BindOverrides(settings)
     settings.enabled = settings.enabled ~= false
+    if settings.filter ~= "dungeons" and settings.filter ~= "exploration" then settings.filter = "all" end
     if type(settings.indices) ~= "table" then settings.indices = {} end
     settings.indices.Kalimdor = clampIndex("Kalimdor", settings.indices.Kalimdor or settings.index)
     settings.indices.Azeroth = clampIndex("Azeroth", settings.indices.Azeroth)
@@ -449,15 +509,49 @@ local function initialize()
     WorldMapButton:HookScript("OnSizeChanged", render)
 end
 
+local function bindControls()
+    local function getContinent() return playerRoute end
+    AzerothRouteOptions.Initialize({
+        getFilter = function() return settings.filter end,
+        setFilter = setFilter,
+        setStop = changeOverride,
+        setZone = changeZoneOverride,
+        getContinent = getContinent,
+    })
+    AzerothRouteCommands.Bind({
+        getContinent = getContinent, setStop = changeOverride, setZone = changeZoneOverride, setDungeon = changeDungeon,
+        setFilter = setFilter,
+        visibility = function(mode)
+            settings.enabled = mode == "show" or (mode == "toggle" and not settings.enabled)
+            if settings.enabled then syncProgress(true) else updatePointer(); render() end
+        end,
+        browse = function(key, number, zoom)
+            if number and not pointer:Includes(routes[key].stops[number][4], settings.filter) then
+                DEFAULT_CHAT_FRAME:AddMessage("This stop is hidden by your tracking filter. Use /aroute filter all to show it.")
+                return
+            end
+            settings.enabled = true
+            if number then
+                if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
+                selectStop(key, number, true)
+                updatePointer()
+            else
+                followNext(key, zoom)
+            end
+        end,
+    })
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 events:RegisterEvent("WORLD_MAP_UPDATE")
+events:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 events:RegisterEvent("CRITERIA_UPDATE")
 events:RegisterEvent("ACHIEVEMENT_EARNED")
 events:RegisterEvent("MAP_EXPLORATION_UPDATED")
-local refreshIn, sinceRefresh = nil, 0
+local refreshIn, sinceRefresh, sincePosition = nil, 0, 0
 local function queueRefresh()
     if not refreshIn then refreshIn = 0.25 end
 end
@@ -465,18 +559,31 @@ end
 events:SetScript("OnUpdate", function(_, elapsed)
     if not settings then return end
     sinceRefresh = sinceRefresh + elapsed
+    sincePosition = sincePosition + elapsed
     if refreshIn then refreshIn = refreshIn - elapsed end
     if (refreshIn and refreshIn <= 0) or (settings.enabled and sinceRefresh >= 20) then
-        refreshIn, sinceRefresh = nil, 0
+        refreshIn, sinceRefresh, sincePosition = nil, 0, 0
         syncProgress()
+    elseif settings.enabled and sincePosition >= 1 then
+        sincePosition = 0
+        if updateTargets() then render() end
     end
 end)
-events:SetScript("OnEvent", function(_, event)
+events:SetScript("OnEvent", function(_, event, ...)
     if event == 'PLAYER_LOGIN' then initialize() end
     if not settings then return end
-    if event == 'PLAYER_LOGIN' or event == 'PLAYER_ENTERING_WORLD' or event == 'ZONE_CHANGED_NEW_AREA' then
+    if event == 'COMBAT_LOG_EVENT_UNFILTERED' then
+        if AzerothRouteDungeonRuns.CombatLog(...) then syncProgress(true) end
+    elseif event == 'PLAYER_LOGIN' or event == 'PLAYER_ENTERING_WORLD' or event == 'ZONE_CHANGED_NEW_AREA' then
+        AzerothRouteDungeonRuns.ZoneChanged()
         updateLocation(not WorldMapFrame:IsShown())
-        if event == 'PLAYER_LOGIN' then syncProgress() else queueRefresh(); updatePointer() end
+        if event == 'PLAYER_LOGIN' then
+            bindControls()
+            syncProgress(true)
+        else
+            queueRefresh()
+            updateTargets()
+        end
         render()
     elseif event == 'WORLD_MAP_UPDATE' then
         render()
@@ -484,54 +591,3 @@ events:SetScript("OnEvent", function(_, event)
         queueRefresh()
     end
 end)
-
-local commands = { ek = "Azeroth", kalimdor = "Kalimdor" }
-local function help()
-    DEFAULT_CHAT_FRAME:AddMessage("Azeroth Routes: /aroute next, /aroute [stop], /aroute ek [stop], /aroute kalimdor [stop], /aroute hide, or /aroute toggle.")
-    DEFAULT_CHAT_FRAME:AddMessage("Use /aroute [ek|kalimdor] redo N, done N, or auto N to repeat, finish, or restore achievement tracking for stop N.")
-    DEFAULT_CHAT_FRAME:AddMessage("For a whole exploration zone, use redo zone NAME, done zone NAME, or auto zone NAME. Example: /aroute kalimdor redo zone The Barrens")
-end
-
-SLASH_AZEROTHROUTES1 = "/aroute"
-SLASH_AZEROTHROUTES2 = "/kroute"
-SlashCmdList.AZEROTHROUTES = function(input)
-    if not settings then return end
-    local arg = (input or ""):lower():match("^%s*(.-)%s*$")
-    if arg == "hide" or arg == "toggle" then
-        settings.enabled = arg == "toggle" and not settings.enabled
-        updatePointer()
-        render()
-        return
-    end
-    local word, rest = arg:match("^(%S*)%s*(.-)$")
-    local key = commands[word]
-    local value = key and rest or arg
-    local action, argument = value:match("^(%a+)%s+(.+)$")
-    if action and not overrideMessages[action] then help(); return end
-    local zoneName = argument and argument:match("^zone%s+(.+)$")
-    if action and not zoneName and not argument:match("^%d+$") then help(); return end
-    local index = tonumber(argument or value)
-    if not action and value ~= "" and value ~= "show" and value ~= "next" and (not index or index ~= math.floor(index)) then help(); return end
-    if not key then
-        updateLocation(true)
-        key = playerRoute
-    end
-    if not key then
-        DEFAULT_CHAT_FRAME:AddMessage("Azeroth Routes: choose /aroute ek or /aroute kalimdor to browse from this location.")
-        return
-    end
-    if index and (index < 1 or index > routes[key].numbered) then help(); return end
-    if action then
-        if zoneName then changeZoneOverride(key, zoneName, action)
-        else changeOverride(key, index, action) end
-        return
-    end
-    settings.enabled = true
-    if index then
-        if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
-        selectStop(key, index, true)
-        updatePointer()
-    else
-        followNext(key, value == 'next')
-    end
-end

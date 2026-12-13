@@ -37,3 +37,73 @@ pointer:Update('Kalimdor',114,'open',true);assert(not arrow.visible,'island tran
 pointer:Update('Kalimdor',3,'open',true);inside=true;panel.scripts.OnUpdate(panel,0.25);assert(not arrow.visible);inside=false;px,py=0,0;panel.scripts.OnUpdate(panel,.25);assert(not arrow.visible)
 panel.scripts.OnClick(panel);assert(clicked==1);pointer:Update('Azeroth',nil,'complete',true);assert(panel.visible and title.text=='Eastern Kingdoms route complete');pointer:Update(nil,nil,nil,true);assert(not panel.visible);pointer:Update('Kalimdor',3,'open',false);assert(not panel.visible)
 print('Pointer tests passed: north/east/west and facing-relative bearings, 100-yard distance, continent and zone map transforms, cross-water travel, missing positions, dungeon interiors, unknown/complete/hidden states, click target.')
+
+-- Exercise nearest selection with real entrance coordinates and outdoor map transforms.
+local actualZone, instanceName, repairs = "Thunder Bluff", nil, 0
+function GetRealZoneText() return actualZone end
+function GetInstanceInfo() return instanceName end
+function SetMapToCurrentZone()
+    repairs = repairs + 1
+    mapFile, px, py = "ThunderBluff", .5, .5
+end
+local finished = {Kalimdor = {}, Azeroth = {}}
+AzerothRouteProgress = {
+    Status = function(key, number) return finished[key][number] and "done" or "open" end,
+}
+local function nearest(key, filter, expected, source)
+    local n, result = pointer:Nearest(key, filter)
+    assert(n == expected and result == source,
+        ("Expected %s %s #%s (%s), got #%s (%s)"):format(key, filter, tostring(expected), source, tostring(n), tostring(result)))
+end
+mapFile, px, py = "ThunderBluff", .5, .5
+pointer:SamplePosition("Kalimdor", true)
+nearest("Kalimdor", "all", 237, "live") -- Thunder Bluff exploration
+nearest("Kalimdor", "dungeons", 18, "live") -- Wailing Caverns, across the zone border
+finished.Kalimdor[237] = true
+nearest("Kalimdor", "exploration", 236, "live") -- Wildmane Water Well
+nearest("Azeroth", "dungeons", 3, "order") -- inspecting another continent
+
+-- Browsing another zone does not move the target, even if a server returns stale nonzero coords.
+mapFile = "Ogrimmar"
+pointer:SamplePosition("Kalimdor", false)
+nearest("Kalimdor", "dungeons", 18, "last")
+assert(repairs == 0)
+pointer:SamplePosition("Kalimdor", true)
+assert(repairs == 1 and mapFile == "ThunderBluff")
+nearest("Kalimdor", "dungeons", 18, "live")
+
+-- Movement retargets from new live coordinates. No bearing uses a fallback estimate.
+actualZone, mapFile, px, py = "Orgrimmar", "Ogrimmar", .532, .487
+pointer:SamplePosition("Kalimdor", false)
+nearest("Kalimdor", "dungeons", 2, "live")
+pointer:SamplePosition(nil, false)
+actualZone, mapFile = "Thunder Bluff", "SilvermoonCity"
+pointer:SamplePosition("Kalimdor", false)
+nearest("Kalimdor", "dungeons", 18, "zone")
+assert(mapFile == "SilvermoonCity")
+finished.Kalimdor[18] = true
+inside, instanceName = true, "Ragefire Chasm"
+pointer:SamplePosition(nil, false) -- log in inside without a previous outdoor position
+pointer:SamplePosition("Kalimdor", false)
+nearest("Kalimdor", "dungeons", 2, "instance")
+finished.Kalimdor[2], finished.Kalimdor[18] = true, nil
+nearest("Kalimdor", "dungeons", 18, "instance")
+inside = false
+
+-- A point projected into the wrong terrain rectangle must not change the player's landmass.
+actualZone, mapFile, px, py = "Ghostlands", "EasternPlaguelands", .28, .01
+pointer:SamplePosition("Azeroth", false)
+local selected, source = pointer:Nearest("Azeroth", "exploration")
+assert(source == "zone" and AzerothRouteData.Azeroth.stops[selected][2] == "Ghostlands")
+actualZone, mapFile, px, py = "Eastern Plaguelands", "EasternPlaguelands", .266, .116
+pointer:SamplePosition("Azeroth", false)
+nearest("Azeroth", "dungeons", 63, "live")
+for i, stop in ipairs(AzerothRouteData.Azeroth.stops) do
+    if stop[4] == "portal" then finished.Azeroth[i] = true end
+end
+nearest("Azeroth", "dungeons", nil, "live")
+assert(pointer:Nearest("Azeroth", "exploration"))
+pointer:Update("Azeroth", nil, "complete", true, "dungeons")
+assert(title.text == "Eastern Kingdoms dungeons complete")
+assert(pointer:Includes("alternate", "dungeons") and not pointer:Includes("portal", "exploration"))
+print("Nearest selection passed for Thunder Bluff, movement, cross-zone dungeons, filters, browsing, instance exits, and separated terrain.")
