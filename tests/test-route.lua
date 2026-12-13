@@ -1,0 +1,123 @@
+local objects={}
+local handlers={}
+local noop=function() end
+local methods={}
+function methods:SetScript(kind,callback) self.scripts[kind]=callback end
+function methods:HookScript(kind,callback) self.scripts[kind]=callback end
+function methods:RegisterEvent(event) handlers[event]=self end
+function methods:SetWidth(w) self.width=w end
+function methods:SetHeight(h) self.height=h end
+function methods:SetFrameLevel(n) self.level=n end
+function methods:GetWidth() return self.width or 1002 end
+function methods:GetHeight() return self.height or 668 end
+function methods:GetFrameLevel() return self.level or 1 end
+function methods:Hide() self.visible=false end
+function methods:Show() self.visible=true end
+function methods:IsShown() return self.visible~=false end
+local function object(kind,parent)
+  local o={kind=kind,parent=parent,scripts={}}
+  setmetatable(o,{__index=function(t,k) if methods[k] then return methods[k] end; if k:match("^(%u)") then return noop end end})
+  objects[#objects+1]=o;return o
+end
+function methods:CreateTexture()return object('Texture',self) end
+function methods:CreateFontString()return object('Font',self) end
+function methods:SetText(s) self.textValue=s end
+function CreateFrame(kind,name,parent) return object(kind,parent) end
+WorldMapFrame=object('Frame');WorldMapButton=object('Button',WorldMapFrame)
+GameTooltip=object('Tooltip'); DEFAULT_CHAT_FRAME=object('Frame');SlashCmdList={};STANDARD_TEXT_FONT='font'
+
+local here, mapFile, instanceType, instanceName, currentZone
+local files = {[1]='Kalimdor',[2]='Azeroth',[3]='Expansion01',[4]='Northrend'}
+local function setLocation(file, name, instance, dungeon)
+    here, currentZone, instanceType, instanceName = file, name, instance, dungeon
+end
+function GetMapInfo() return mapFile end
+function SetMapZoom(n) mapFile=assert(files[n]) end
+function SetMapToCurrentZone() mapFile=here end
+function GetCurrentMapContinent()
+  for key,route in pairs(AzerothRouteData) do
+    if mapFile==key or route.zones[mapFile] then return key=='Kalimdor' and 1 or 2 end
+  end
+  return mapFile=='Expansion01' and 3 or 4
+end
+function SetMapByID(n)
+  for _,route in pairs(AzerothRouteData) do
+    for file,z in pairs(route.zones) do if n==z[2] then mapFile=file; return end end
+  end
+end
+function IsInInstance() return instanceType~=nil,instanceType or 'none' end
+function GetMapZones(n)
+    if n==1 then return 'Durotar','Azuremyst Isle','Bloodmyst Isle','Orgrimmar' end
+    return 'Silvermoon City','Eversong Woods','Ghostlands',"Isle of Quel'Danas",'Unterstadt'
+end
+function GetRealZoneText() return currentZone end
+function GetZoneText() return currentZone end
+function GetInstanceInfo() return instanceName,instanceType,1,'Normal',5 end
+function GetLFGDungeonInfo(id) if id==198 then return 'Terrasse der Magister' end end
+function ShowUIPanel(o) o:Show();if o.scripts.OnShow then o.scripts.OnShow(o) end end
+function methods:SetTexture(s) self.textureFile=s end
+function methods:AddMessage(s) self.lastMessage=s end
+
+UIParent=object('Frame')
+local parent=arg[1] or 'KalimdorRoute/'
+local complete,criterionDone,unavailable={},{},{}
+local children={};local allDone=false;local scans=0
+function GetAchievementInfo(id)
+    scans=scans+1
+    if not unavailable[id] then return id,'Achievement',10,allDone or complete[id] end
+end
+function GetAchievementNumCriteria(id) return #(children[id] or {}) end
+function GetAchievementCriteriaInfo(id,index)
+    local cid=children[id][index]
+    return 'Localized name',43,criterionDone[cid],0,1,nil,nil,123,nil,cid
+end
+KalimdorRouteSettings={index=77,enabled=true}
+for line in io.lines(parent..'KalimdorRoute.toc') do
+    if line:match('%.lua$') then dofile(parent..line) end
+end
+for _,rules in pairs(AzerothRouteCredit) do
+    for _,rule in pairs(rules) do
+        if rule[2] then
+            children[rule[1]]=children[rule[1]] or {};table.insert(children[rule[1]],1,rule[2])
+        end
+    end
+end
+local function fire(e) handlers[e].scripts.OnEvent(handlers[e],e) end
+local function tick(sec) handlers.PLAYER_LOGIN.scripts.OnUpdate(handlers.PLAYER_LOGIN,sec) end
+local function command(s) SlashCmdList.KALIMDORROUTE(s) end
+local function widgetHeading()
+    for _,o in ipairs(objects) do
+        if o.parent and o.parent.scripts.OnDragStart and o.textValue and (o.textValue:match('^Next #') or o.textValue:match('^Verify #') or o.textValue:match('route complete$')) then return o.textValue,o.parent end
+    end
+end
+local function pointerIs(s)
+    local value=widgetHeading();assert(value and value:find(s,1,true),(value or 'no heading')..' expected '..s)
+end
+local function clickPointer()
+    local _,p=widgetHeading();p.scripts.OnClick(p)
+end
+WorldMapFrame:Hide();setLocation('Ogrimmar','Orgrimmar');complete[629]=true
+fire('PLAYER_LOGIN');pointerIs('Next #3');command('');assert(mapFile=='Kalimdor');assert(KalimdorRouteSettings.indices.Kalimdor==3)
+clickPointer();assert(mapFile=='Durotar')
+criterionDone[AzerothRouteCredit.Kalimdor[3][2]]=true
+local pre=scans;for i=1,60 do fire('CRITERIA_UPDATE') end; tick(.15);assert(scans==pre);tick(.15)
+pointerIs('Next #4');assert(KalimdorRouteSettings.indices.Kalimdor==4)
+command('ek 279');assert(mapFile=='Stormwind');pointerIs('Next #4');fire('WORLD_MAP_UPDATE');assert(mapFile=='Stormwind')
+-- Browsing does not move the pointer, and actual credit still advances it.
+command('kalimdor 199');criterionDone[AzerothRouteCredit.Kalimdor[4][2]]=true
+fire('MAP_EXPLORATION_UPDATED');tick(.3);pointerIs('Next #5');assert(KalimdorRouteSettings.indices.Kalimdor==199)
+command('next');assert(mapFile=='Durotar' and KalimdorRouteSettings.indices.Kalimdor==5)
+setLocation('SilvermoonCity','Silvermoon City');fire('ZONE_CHANGED_NEW_AREA');tick(.3);pointerIs('Next #2');command('next');assert(mapFile=='Sunwell')
+complete[868]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #3')
+complete[682]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #4');assert(mapFile=='EversongWoods')
+command('hide');local _,tracker=widgetHeading();assert(not tracker:IsShown());command('show');assert(tracker:IsShown());pointerIs('Next #4')
+setLocation('Expansion01','Shattrath City');fire('PLAYER_ENTERING_WORLD');assert(not tracker:IsShown());command('ek 279');assert(mapFile=='Stormwind' and not tracker:IsShown())
+setLocation('MagistersTerrace','Terrasse der Magister','party','Terrasse der Magister');fire('PLAYER_ENTERING_WORLD');tick(.3);assert(tracker:IsShown());pointerIs('Next #4')
+local current=AzerothRouteCredit.Azeroth[4][1];unavailable[current]=true;fire('CRITERIA_UPDATE');tick(.3);pointerIs('Verify #4');unavailable[current]=nil
+allDone=true;tick(21);pointerIs('Eastern Kingdoms route complete');command('next');assert(mapFile=='Azeroth' and AzerothRouteProgress.Next('Azeroth')==nil)
+setLocation('Ogrimmar','Orgrimmar');fire('ZONE_CHANGED_NEW_AREA');pointerIs('Kalimdor route complete')
+for _,key in ipairs({'Azeroth','Kalimdor'}) do
+    local route=AzerothRouteData[key];local word=key=='Azeroth' and 'ek' or 'kalimdor'
+    for i=1,route.numbered do command(word..' '..i);assert(mapFile==route.stops[i][2]) end
+end
+print('Passed full TOC load, map controls, login, 643 numbered lookups, exploration and dungeon credit events, follow/inspection, continent/instance changes, unavailable history recovery, fallback refresh, both completed routes.')

@@ -1,0 +1,533 @@
+-- World of Warcraft 3.3.5a (12340). World map selection and player location
+-- are separate: a player can browse Silvermoon while standing in Orgrimmar.
+local routes = AzerothRouteData
+local progress = AzerothRouteProgress
+local pointer = AzerothRoutePointer
+local following = {Kalimdor = true, Azeroth = true}
+local nextButton
+
+local continents = { Kalimdor = 1, Azeroth = 2 }
+local displayNames = { Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms" }
+local fileRoute, zoneRoute, dungeonRoute = {}, {}, {}
+local playerRoute, lastKnownRoute, viewedRoute, settings
+local canvas, toolbar, visibility, previous, upcoming, overview, title, routeTexture
+local drawn = {}
+local render
+local function updatePointer()
+    if not settings then return end
+    local n = playerRoute and progress.Next(playerRoute)
+    local state = n and progress.Status(playerRoute, n) or 'complete'
+    if n and progress.Override(playerRoute, n) == 'redo' then state = 'redo' end
+    pointer:Update(playerRoute, n, state, settings.enabled)
+end
+
+local shades = {
+    start = {0.94, 0.77, 0.38},
+    explore = {0.70, 0.93, 0.88},
+    portal = {0.84, 0.66, 1},
+    alternate = {0.81, 0.80, 0.76},
+}
+local captions = {start = "Start", explore = "Exploration", portal = "Dungeon entrance", alternate = "Optional entrance"}
+local selectedColor = {1, 0.79, 0.29}
+local doneColor = {0.55, 0.56, 0.55}
+
+local function canonicalName(name)
+    if type(name) ~= "string" or name == "" then return nil end
+    return (name:gsub("’", "'"):lower())
+end
+
+local function registerName(lookup, name, key)
+    local normalized = canonicalName(name)
+    if normalized then lookup[normalized] = key end
+end
+
+local function indexLocations()
+    local lfgIDs = {
+        Kalimdor = {1, 4, 10, 16, 20, 24, 26, 34, 36, 38, 46, 160, 161, 170, 171, 195, 209},
+        Azeroth = {2, 6, 8, 12, 14, 18, 22, 28, 30, 32, 40, 42, 44, 48, 50, 175, 197, 198, 199},
+    }
+    for key, route in pairs(routes) do
+        fileRoute[key] = key
+        for file, zone in pairs(route.zones) do
+            fileRoute[file] = key
+            registerName(zoneRoute, zone[1], key)
+        end
+        -- Build 12340 returns localized names, one per zone, including the
+        -- Burning Crusade starting zones on their geographical continents.
+        for _, name in ipairs({GetMapZones(continents[key])}) do
+            registerName(zoneRoute, name, key)
+        end
+        for _, point in ipairs(route.stops) do
+            if point[4] == "portal" then
+                local name = point[3]:match("^(.-) · ") or point[3]
+                registerName(dungeonRoute, name, key)
+            end
+        end
+        for _, id in ipairs(lfgIDs[key]) do
+            local name = GetLFGDungeonInfo(id)
+            if name then
+                registerName(dungeonRoute, name, key)
+                -- Dungeon Finder distinguishes wings of the same instance.
+                local base = name:match("^(.-)%s+%-%s+")
+                registerName(dungeonRoute, base, key)
+            end
+        end
+    end
+    registerName(zoneRoute, "Plaguelands: The Scarlet Enclave", "Azeroth")
+    registerName(zoneRoute, "The Scarlet Enclave", "Azeroth")
+    registerName(zoneRoute, "Blackrock Mountain", "Azeroth")
+    registerName(zoneRoute, "Deeprun Tram", "Azeroth")
+    registerName(dungeonRoute, "The Temple of Atal'Hakkar", "Azeroth")
+    registerName(dungeonRoute, "Escape from Durnholde Keep", "Kalimdor")
+    registerName(dungeonRoute, "The Opening of the Dark Portal", "Kalimdor")
+    registerName(dungeonRoute, "The Escape From Durnholde", "Kalimdor")
+    registerName(dungeonRoute, "Culling of Stratholme", "Kalimdor")
+    registerName(dungeonRoute, "Dire Maul", "Kalimdor")
+    registerName(dungeonRoute, "Ruins of Ahn'Qiraj", "Kalimdor")
+    registerName(dungeonRoute, "Temple of Ahn'Qiraj", "Kalimdor")
+    registerName(dungeonRoute, "Ahn'Qiraj", "Kalimdor")
+    registerName(dungeonRoute, "Hyjal Summit", "Kalimdor")
+    registerName(dungeonRoute, "Sunwell Plateau", "Azeroth")
+end
+
+local function detectPlayer(mayChangeMap)
+    local inside, instanceType = IsInInstance()
+    if inside then
+        if instanceType ~= "party" and instanceType ~= "raid" then return nil end
+        local name = GetInstanceInfo()
+        return dungeonRoute[canonicalName(name)] or dungeonRoute[canonicalName(GetRealZoneText())]
+    end
+    local key = zoneRoute[canonicalName(GetRealZoneText())] or zoneRoute[canonicalName(GetZoneText())]
+    if key then return key end
+    if mayChangeMap then
+        -- Only probe when the map is hidden or an explicit route command
+        -- already intends to change it. Never treat an inspected map as GPS.
+        SetMapToCurrentZone()
+        local file = GetMapInfo()
+        if file == "ScarletEnclave" then return "Azeroth" end
+        if file and fileRoute[file] then return fileRoute[file] end
+        local index = GetCurrentMapContinent()
+        if index == 1 then return "Kalimdor" end
+        if index == 2 then return "Azeroth" end
+    end
+end
+
+local function updateLocation(mayChangeMap)
+    local old = lastKnownRoute
+    playerRoute = detectPlayer(mayChangeMap)
+    if playerRoute then lastKnownRoute = playerRoute end
+    -- Follow a crossing on an open map of the continent the player left.
+    -- Browsing a different map while staying in one place remains possible.
+    if old and playerRoute and old ~= playerRoute and settings.enabled
+       and WorldMapFrame:IsShown() and fileRoute[GetMapInfo()] == old then
+        SetMapZoom(continents[playerRoute])
+    end
+end
+
+local function clampIndex(key, value)
+    return math.max(1, math.min(routes[key].numbered, math.floor(tonumber(value) or 1)))
+end
+
+local function mapped(key, point)
+    local id = routes[key].zones[point[2]][2]
+    SetMapByID(id)
+    -- Some clients expose map-area IDs with a one-based index adjustment.
+    if GetMapInfo() ~= point[2] then SetMapByID(id + 1) end
+end
+
+local function selectStop(key, index, zoom)
+    following[key] = false
+    local stop = clampIndex(key, index)
+    settings.indices[key] = stop
+    if zoom then mapped(key, routes[key].stops[stop]) end
+    render()
+end
+
+-- Keep manual browsing independent of the character's actual next objective.
+local function syncProgress(forceRender)
+    local changed = progress.Refresh()
+    for key, route in pairs(routes) do
+        local target = progress.Next(key)
+        if following[key] and target and settings.indices[key] ~= target then
+            local old = route.stops[settings.indices[key]]
+            settings.indices[key] = target
+            if settings.enabled and key == playerRoute and WorldMapFrame:IsShown()
+               and GetMapInfo() == old[2] and old[2] ~= route.stops[target][2] then
+                mapped(key, route.stops[target])
+            end
+            changed = true
+        end
+    end
+    updatePointer()
+    if changed or forceRender then render() end
+end
+
+local overrideMessages = {
+    redo = "Queued to repeat in route order",
+    done = "Marked done manually",
+    auto = "Following achievement credit",
+}
+
+local function changeOverride(key, number, mode)
+    if not progress.SetOverride(key, number, mode) then
+        DEFAULT_CHAT_FRAME:AddMessage("Choose a numbered exploration stop or dungeon entrance on "..displayNames[key]..".")
+        return
+    end
+    syncProgress(true)
+    local stop = routes[key].stops[number]
+    DEFAULT_CHAT_FRAME:AddMessage(("%s #%d %s — %s."):format(displayNames[key], number, stop[3], overrideMessages[mode]))
+end
+
+local function changeZoneOverride(key, name, mode)
+    local route = routes[key]
+    local query = canonicalName(name:gsub("%s+", " "))
+    local count, zoneName = 0, nil
+    for file, zone in pairs(route.zones) do
+        if canonicalName(zone[1]) == query or canonicalName(file) == query then
+            zoneName = zone[1]
+            for n = 1, route.numbered do
+                local point = route.stops[n]
+                if point[2] == file and point[4] == 'explore' and progress.SetOverride(key, n, mode) then
+                    count = count + 1
+                end
+            end
+        end
+    end
+    if not zoneName then
+        DEFAULT_CHAT_FRAME:AddMessage(("No route zone named '%s' on %s. Use the zone name shown on a map pin."):format(name, displayNames[key]))
+        return
+    end
+    if count == 0 then
+        DEFAULT_CHAT_FRAME:AddMessage(zoneName.." has no numbered exploration stops.")
+        return
+    end
+    syncProgress(true)
+    DEFAULT_CHAT_FRAME:AddMessage(("%s — %s (%d exploration stops)."):format(zoneName, overrideMessages[mode], count))
+end
+
+local function followNext(key, zoom)
+    following[key] = true
+    syncProgress()
+    local target = progress.Next(key)
+    if target then settings.indices[key] = target end
+    if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
+    if target and zoom then mapped(key, routes[key].stops[target])
+    else SetMapZoom(continents[key]) end
+    render()
+    updatePointer()
+end
+
+local function texture(parent, layer, color, alpha)
+    local t = parent:CreateTexture(nil, layer)
+    t:SetTexture(color[1], color[2], color[3], alpha or 1)
+    return t
+end
+
+local function showTip(self)
+    local p = self.point
+    local tip = WorldMapTooltip or GameTooltip
+    tip:SetOwner(self, "ANCHOR_CURSOR")
+    if p[1] > 0 then tip:AddLine("#"..p[1].."  "..p[3], 1, 0.90, 0.60)
+    else tip:AddLine(p[3], 0.93, 0.85, 1) end
+    tip:AddLine(string.format("%s   %.1f, %.1f", routes[self.routeKey].zones[p[2]][1], p[5], p[6]), 1, 1, 1)
+    tip:AddLine(captions[p[4]], 0.75, 0.88, 0.87)
+    local state = progress.Status(self.routeKey, p[1])
+    local override = progress.Override(self.routeKey, p[1])
+    if override then
+        tip:AddLine(overrideMessages[override], 1, 0.89, 0.53)
+    elseif state == 'done' then
+        tip:AddLine(p[4]=='portal' and 'Dungeon cleared' or 'Exploration credited', 0.63, 0.88, 0.66)
+    elseif state == 'open' then
+        tip:AddLine('Unfinished', 1, 0.89, 0.53)
+    elseif state == 'unknown' then
+        tip:AddLine('Achievement data unavailable. Completion unverified.', 1, 0.81, 0.49)
+    end
+    if progress.Next(self.routeKey) == p[1] then tip:AddLine('Next in route order', 1, 0.83, 0.35) end
+    local rule = AzerothRouteCredit[self.routeKey][p[1]]
+    if rule and rule.note then tip:AddLine(rule.note, 0.85, 0.91, 0.86, true) end
+    if p[13] ~= "" then tip:AddLine(p[13], 0.92, 0.89, 0.83, true) end
+    if self.continent then tip:AddLine("Click for the zone map", 0.81, 0.79, 0.74) end
+    if p[4] == 'explore' or p[4] == 'portal' then
+        local action = state == 'done' and 'Right-click to repeat this stop.' or 'Right-click to mark this stop done.'
+        tip:AddLine(action, 0.81, 0.79, 0.74)
+        if override then tip:AddLine('Shift-right-click to use achievement credit again.', 0.81, 0.79, 0.74) end
+    end
+    tip:Show()
+end
+
+local function hideTip()
+    (WorldMapTooltip or GameTooltip):Hide()
+end
+
+local function createPin()
+    local b = CreateFrame("Button", nil, canvas)
+    b:SetHeight(13)
+    b.back = texture(b, "BACKGROUND", {0.08, 0.09, 0.09}, 0.84)
+    b.back:SetAllPoints(b)
+    b.text = b:CreateFontString(nil, "OVERLAY")
+    b.text:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    b.text:SetPoint("CENTER", b)
+    b.dot = texture(canvas, "ARTWORK", {1, 1, 1})
+    b.stemH = texture(canvas, "BACKGROUND", {1, 1, 1})
+    b.stemV = texture(canvas, "BACKGROUND", {1, 1, 1})
+    b:SetScript("OnEnter", showTip)
+    b:SetScript("OnLeave", hideTip)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(self, mouseButton)
+        local p = self.point
+        if mouseButton == "RightButton" then
+            if p[4] ~= 'explore' and p[4] ~= 'portal' then return end
+            local mode = progress.Status(self.routeKey, p[1]) == 'done' and 'redo' or 'done'
+            if IsShiftKeyDown() then mode = 'auto' end
+            changeOverride(self.routeKey, p[1], mode)
+        elseif p[1] > 0 then selectStop(self.routeKey, p[1], self.continent)
+        elseif self.continent then mapped(self.routeKey, p) end
+        hideTip()
+    end)
+    return b
+end
+
+local function bar(object, x, y, w, h, color, alpha)
+    object:ClearAllPoints()
+    object:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, -y)
+    object:SetWidth(math.max(1, w))
+    object:SetHeight(math.max(1, h))
+    object:SetVertexColor(color[1],color[2],color[3],alpha)
+    object:Show()
+end
+
+local function hidePin(pin)
+    pin:Hide()
+    pin.dot:Hide()
+    pin.stemH:Hide()
+    pin.stemV:Hide()
+end
+
+local function showPin(position, p, key, continent, width, height)
+    local pin = drawn[position]
+    if not pin then pin = createPin(); drawn[position] = pin end
+    pin.point, pin.continent, pin.routeKey = p, continent, key
+    local active = p[1] == settings.indices[key]
+    local target = progress.Next(key) == p[1]
+    local done = progress.Status(key, p[1]) == 'done'
+    local color = target and selectedColor or (done and doneColor or shades[p[4]])
+    local a, b = continent and 7 or 5, continent and 9 or 11
+    local x, y = p[a] * width / 100, p[a+1] * height / 100
+    local labelX, labelY = p[b] * width / 100, p[b+1] * height / 100
+    local text = p[1] > 0 and tostring(p[1]) or "+"
+    pin:ClearAllPoints()
+    pin:SetPoint("CENTER",canvas,"TOPLEFT",labelX,-labelY)
+    pin:SetWidth(5 + #text * 6.7)
+    pin:SetFrameLevel(canvas:GetFrameLevel() + (active and 3 or 2))
+    pin.text:SetText(text)
+    pin.text:SetTextColor(color[1],color[2],color[3])
+    if active or target then pin.back:SetVertexColor(1,0.77,0.42,1)
+    else pin.back:SetVertexColor(1,1,1,0.88) end
+    -- Exact points remain anchored to the map. Only their number labels move to make room.
+    bar(pin.dot, x-2,y-2,4,4,color,1)
+    if math.abs(x-labelX)+math.abs(y-labelY)>4 then
+        local alpha = active and 0.88 or 0.48
+        bar(pin.stemH, math.min(x,labelX),y,math.abs(x-labelX),1,color,alpha)
+        bar(pin.stemV, labelX,math.min(y,labelY),1,math.abs(y-labelY),color,alpha)
+    else pin.stemH:Hide(); pin.stemV:Hide() end
+    pin:Show()
+end
+
+render = function()
+    if not canvas then return end
+    local file = GetMapInfo()
+    local key = file and fileRoute[file]
+    if not WorldMapFrame:IsShown() or not key then
+        viewedRoute = nil
+        canvas:Hide()
+        toolbar:Hide()
+        return
+    end
+    local route = routes[key]
+    local continent = key == file
+    if key ~= viewedRoute then
+        routeTexture:SetTexture("Interface\\AddOns\\KalimdorRoute\\Route"..key)
+        viewedRoute = key
+    end
+    toolbar:Show()
+    visibility:SetText(settings.enabled and "Hide route" or "Show route")
+    local controls = {previous, upcoming, overview, nextButton, title}
+    if not settings.enabled then
+        canvas:Hide()
+        for _, control in ipairs(controls) do control:Hide() end
+        return
+    end
+    canvas:Show()
+    if continent then routeTexture:Show() else routeTexture:Hide() end
+    for _, control in ipairs(controls) do control:Show() end
+    local index = settings.indices[key]
+    local current = route.stops[index]
+    local target = progress.Next(key)
+    local done, total = progress.Counts(key)
+    local prefix = 'Viewing'
+    if target == index then prefix = progress.Status(key, index)=='unknown' and 'Verify' or 'Next' end
+    local heading = prefix..' #'..index..' '..current[3]
+    if not target and following[key] then heading = displayNames[key]..' complete' end
+    title:SetText(heading..'  ('..done..'/'..total..')')
+    if target then nextButton:Enable() else nextButton:Disable() end
+    if index > 1 then previous:Enable() else previous:Disable() end
+    if index < route.numbered then upcoming:Enable() else upcoming:Disable() end
+    overview:SetText(continent and "Zoom to stop" or "Continent")
+    local width, height = canvas:GetWidth(), canvas:GetHeight()
+    if width <= 0 or height <= 0 then return end
+    local used = 0
+    for _, point in ipairs(route.stops) do
+        if continent or point[2] == file then
+            used = used + 1
+            showPin(used, point, key, continent, width, height)
+        end
+    end
+    for i = used + 1, #drawn do hidePin(drawn[i]) end
+end
+
+local function button(text, width, offset, callback)
+    local b = CreateFrame("Button", nil, toolbar, "UIPanelButtonTemplate")
+    b:SetPoint("BOTTOMLEFT", toolbar, "BOTTOMLEFT", offset, 0)
+    b:SetWidth(width)
+    b:SetHeight(21)
+    b:SetText(text)
+    b:SetScript("OnClick", callback)
+    return b
+end
+
+local function move(delta)
+    local key = viewedRoute
+    if key then selectStop(key, settings.indices[key] + delta, GetMapInfo() ~= key) end
+end
+
+local function initialize()
+    if canvas then return end
+    indexLocations()
+    KalimdorRouteSettings = type(KalimdorRouteSettings) == "table" and KalimdorRouteSettings or {}
+    settings = KalimdorRouteSettings
+    progress.BindOverrides(settings)
+    settings.enabled = settings.enabled ~= false
+    if type(settings.indices) ~= "table" then settings.indices = {} end
+    settings.indices.Kalimdor = clampIndex("Kalimdor", settings.indices.Kalimdor or settings.index)
+    settings.indices.Azeroth = clampIndex("Azeroth", settings.indices.Azeroth)
+    settings.index = nil
+    canvas = CreateFrame("Frame", nil, WorldMapButton)
+    canvas:SetAllPoints(WorldMapButton)
+    canvas:SetFrameLevel(WorldMapButton:GetFrameLevel() + 10)
+    canvas:EnableMouse(false)
+    routeTexture = canvas:CreateTexture(nil, "BACKGROUND")
+    routeTexture:SetAllPoints(canvas)
+    toolbar = CreateFrame("Frame", nil, WorldMapButton)
+    toolbar:SetFrameLevel(canvas:GetFrameLevel() + 8)
+    toolbar:SetWidth(0.1)
+    toolbar:SetHeight(22)
+    toolbar:SetPoint("BOTTOMLEFT", WorldMapButton, "BOTTOMLEFT", 8, 5)
+    visibility = button("", 80, 0, function() settings.enabled = not settings.enabled; updatePointer(); render() end)
+    previous = button("<", 25, 82, function() move(-1) end)
+    upcoming = button(">", 25, 109, function() move(1) end)
+    overview = button("", 102, 136, function()
+        local key = viewedRoute
+        if not key then return end
+        if GetMapInfo() == key then mapped(key, routes[key].stops[settings.indices[key]])
+        else SetMapZoom(continents[key]) end
+        render()
+    end)
+    nextButton = button('Next unfinished', 108, 240, function()
+        if viewedRoute then followNext(viewedRoute, true) end
+    end)
+    title = toolbar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    title:SetPoint("LEFT", nextButton, "RIGHT", 5, 0)
+    title:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+    title:SetTextColor(1, 0.88, 0.61)
+    pointer:Initialize(settings, function()
+        if playerRoute then followNext(playerRoute, true) end
+    end)
+    WorldMapFrame:HookScript("OnShow", render)
+    WorldMapButton:HookScript("OnSizeChanged", render)
+end
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+events:RegisterEvent("WORLD_MAP_UPDATE")
+events:RegisterEvent("CRITERIA_UPDATE")
+events:RegisterEvent("ACHIEVEMENT_EARNED")
+events:RegisterEvent("MAP_EXPLORATION_UPDATED")
+local refreshIn, sinceRefresh = nil, 0
+local function queueRefresh()
+    if not refreshIn then refreshIn = 0.25 end
+end
+
+events:SetScript("OnUpdate", function(_, elapsed)
+    if not settings then return end
+    sinceRefresh = sinceRefresh + elapsed
+    if refreshIn then refreshIn = refreshIn - elapsed end
+    if (refreshIn and refreshIn <= 0) or (settings.enabled and sinceRefresh >= 20) then
+        refreshIn, sinceRefresh = nil, 0
+        syncProgress()
+    end
+end)
+events:SetScript("OnEvent", function(_, event)
+    if event == 'PLAYER_LOGIN' then initialize() end
+    if not settings then return end
+    if event == 'PLAYER_LOGIN' or event == 'PLAYER_ENTERING_WORLD' or event == 'ZONE_CHANGED_NEW_AREA' then
+        updateLocation(not WorldMapFrame:IsShown())
+        if event == 'PLAYER_LOGIN' then syncProgress() else queueRefresh(); updatePointer() end
+        render()
+    elseif event == 'WORLD_MAP_UPDATE' then
+        render()
+    else
+        queueRefresh()
+    end
+end)
+
+local commands = { ek = "Azeroth", kalimdor = "Kalimdor" }
+local function help()
+    DEFAULT_CHAT_FRAME:AddMessage("Azeroth Routes: /kroute next, /kroute [stop], /kroute ek [stop], /kroute kalimdor [stop], /kroute hide, or /kroute toggle.")
+    DEFAULT_CHAT_FRAME:AddMessage("Use /kroute [ek|kalimdor] redo N, done N, or auto N to repeat, finish, or restore achievement tracking for stop N.")
+    DEFAULT_CHAT_FRAME:AddMessage("For a whole exploration zone, use redo zone NAME, done zone NAME, or auto zone NAME. Example: /kroute kalimdor redo zone The Barrens")
+end
+
+SLASH_KALIMDORROUTE1 = "/kroute"
+SlashCmdList.KALIMDORROUTE = function(input)
+    if not settings then return end
+    local arg = (input or ""):lower():match("^%s*(.-)%s*$")
+    if arg == "hide" or arg == "toggle" then
+        settings.enabled = arg == "toggle" and not settings.enabled
+        updatePointer()
+        render()
+        return
+    end
+    local word, rest = arg:match("^(%S*)%s*(.-)$")
+    local key = commands[word]
+    local value = key and rest or arg
+    local action, argument = value:match("^(%a+)%s+(.+)$")
+    if action and not overrideMessages[action] then help(); return end
+    local zoneName = argument and argument:match("^zone%s+(.+)$")
+    if action and not zoneName and not argument:match("^%d+$") then help(); return end
+    local index = tonumber(argument or value)
+    if not action and value ~= "" and value ~= "show" and value ~= "next" and (not index or index ~= math.floor(index)) then help(); return end
+    if not key then
+        updateLocation(true)
+        key = playerRoute
+    end
+    if not key then
+        DEFAULT_CHAT_FRAME:AddMessage("Azeroth Routes: choose /kroute ek or /kroute kalimdor to browse from this location.")
+        return
+    end
+    if index and (index < 1 or index > routes[key].numbered) then help(); return end
+    if action then
+        if zoneName then changeZoneOverride(key, zoneName, action)
+        else changeOverride(key, index, action) end
+        return
+    end
+    settings.enabled = true
+    if index then
+        if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
+        selectStop(key, index, true)
+        updatePointer()
+    else
+        followNext(key, value == 'next')
+    end
+end

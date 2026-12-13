@@ -1,0 +1,11 @@
+## Interface: 30300
+## Title: Azeroth Routes
+## Notes: Character achievement progress and next-stop guidance for Kalimdor and Eastern Kingdoms.
+## Version: 3.1
+## SavedVariablesPerCharacter: KalimdorRouteSettings
+Data.lua
+CreditData.lua
+Progress.lua
+PointerData.lua
+Pointer.lua
+Map.lua
