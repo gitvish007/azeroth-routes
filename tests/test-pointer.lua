@@ -4,6 +4,7 @@ local function object(kind)
  local o={kind=kind,scripts={}}
  local methods={}
  function methods:SetScript(key,cb)self.scripts[key]=cb end
+ function methods:SetTexture(path) self.texturePath=path end
  function methods:SetText(v)self.text=v end
  function methods:SetTexCoord(a,b,c,d)self.index=math.floor(a*8+0.5)+math.floor(c*2+0.5)*8 end
  function methods:CreateTexture()return object('texture') end
@@ -21,10 +22,11 @@ function GetMapInfo()return mapFile end
 function GetPlayerMapPosition()return px,py end
 function IsInInstance()return inside end
 function GetPlayerFacing()return facing end
-local root='KalimdorRoute/'
+local root='AzerothRoutes/'
 dofile(root..'Data.lua');dofile(root..'PointerData.lua');dofile(root..'Pointer.lua')
 local pointer=AzerothRoutePointer;local clicked=0;pointer:Initialize({},function()clicked=clicked+1 end)
 local arrow=objects[5];local title=objects[6];local detail=objects[7];assert(arrow.kind=='texture' and title.kind=='text');local area=AzerothRoutePointerMaps.Kalimdor.zones.Durotar;local p=AzerothRouteData.Kalimdor.stops[3];assert(p[2]=='Durotar')
+assert(arrow.texturePath == [[Interface\AddOns\AzerothRoutes\Pointer]], 'renamed pointer texture')
 -- Position 100 yards south of the target in the selected local zone.
 px=(p[7]-area[1])/area[3];py=(p[8]-area[2]+10000/AzerothRoutePointerMaps.Kalimdor.height)/area[4]
 pointer:Update('Kalimdor',3,'open',true);assert(arrow.visible and arrow.index==0 and detail.text:match('100 yd') and title.text:match('Next #3'))

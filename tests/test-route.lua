@@ -59,7 +59,7 @@ function methods:SetTexture(s) self.textureFile=s end
 function methods:AddMessage(s) self.lastMessage=s end
 
 UIParent=object('Frame')
-local parent=arg[1] or 'KalimdorRoute/'
+local parent=arg[1] or 'AzerothRoutes/'
 local complete,criterionDone,unavailable={},{},{}
 local children={};local allDone=false;local scans=0
 function GetAchievementInfo(id)
@@ -71,8 +71,12 @@ function GetAchievementCriteriaInfo(id,index)
     local cid=children[id][index]
     return 'Localized name',43,criterionDone[cid],0,1,nil,nil,123,nil,cid
 end
-KalimdorRouteSettings={index=77,enabled=true}
-for line in io.lines(parent..'KalimdorRoute.toc') do
+-- A copied v3.1 per-character save still uses the old global.
+KalimdorRouteSettings = {
+    index = 77, enabled = true, pointerPosition = {0.2, -0.3},
+    overrides = {['Kalimdor|Ogrimmar|portal|Ragefire Chasm'] = 'done'},
+}
+for line in io.lines(parent..'AzerothRoutes.toc') do
     if line:match('%.lua$') then dofile(parent..line) end
 end
 for _,rules in pairs(AzerothRouteCredit) do
@@ -84,7 +88,7 @@ for _,rules in pairs(AzerothRouteCredit) do
 end
 local function fire(e) handlers[e].scripts.OnEvent(handlers[e],e) end
 local function tick(sec) handlers.PLAYER_LOGIN.scripts.OnUpdate(handlers.PLAYER_LOGIN,sec) end
-local function command(s) SlashCmdList.KALIMDORROUTE(s) end
+local function command(s) SlashCmdList.AZEROTHROUTES(s) end
 local function widgetHeading()
     for _,o in ipairs(objects) do
         if o.parent and o.parent.scripts.OnDragStart and o.textValue and (o.textValue:match('^Next #') or o.textValue:match('^Verify #') or o.textValue:match('route complete$')) then return o.textValue,o.parent end
@@ -97,16 +101,19 @@ local function clickPointer()
     local _,p=widgetHeading();p.scripts.OnClick(p)
 end
 WorldMapFrame:Hide();setLocation('Ogrimmar','Orgrimmar');complete[629]=true
-fire('PLAYER_LOGIN');pointerIs('Next #3');command('');assert(mapFile=='Kalimdor');assert(KalimdorRouteSettings.indices.Kalimdor==3)
+fire('PLAYER_LOGIN')
+assert(AzerothRoutesSettings.pointerPosition[2] == -0.3, 'preserve saved tracker position')
+assert(AzerothRouteProgress.Override('Kalimdor', 2) == 'done', 'preserve the v3.1 dungeon override')
+pointerIs('Next #3');command('');assert(mapFile=='Kalimdor');assert(AzerothRoutesSettings.indices.Kalimdor==3)
 clickPointer();assert(mapFile=='Durotar')
 criterionDone[AzerothRouteCredit.Kalimdor[3][2]]=true
 local pre=scans;for i=1,60 do fire('CRITERIA_UPDATE') end; tick(.15);assert(scans==pre);tick(.15)
-pointerIs('Next #4');assert(KalimdorRouteSettings.indices.Kalimdor==4)
+pointerIs('Next #4');assert(AzerothRoutesSettings.indices.Kalimdor==4)
 command('ek 279');assert(mapFile=='Stormwind');pointerIs('Next #4');fire('WORLD_MAP_UPDATE');assert(mapFile=='Stormwind')
 -- Browsing does not move the pointer, and actual credit still advances it.
 command('kalimdor 199');criterionDone[AzerothRouteCredit.Kalimdor[4][2]]=true
-fire('MAP_EXPLORATION_UPDATED');tick(.3);pointerIs('Next #5');assert(KalimdorRouteSettings.indices.Kalimdor==199)
-command('next');assert(mapFile=='Durotar' and KalimdorRouteSettings.indices.Kalimdor==5)
+fire('MAP_EXPLORATION_UPDATED');tick(.3);pointerIs('Next #5');assert(AzerothRoutesSettings.indices.Kalimdor==199)
+command('next');assert(mapFile=='Durotar' and AzerothRoutesSettings.indices.Kalimdor==5)
 setLocation('SilvermoonCity','Silvermoon City');fire('ZONE_CHANGED_NEW_AREA');tick(.3);pointerIs('Next #2');command('next');assert(mapFile=='Sunwell')
 complete[868]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #3')
 complete[682]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #4');assert(mapFile=='EversongWoods')
@@ -118,6 +125,13 @@ allDone=true;tick(21);pointerIs('Eastern Kingdoms route complete');command('next
 setLocation('Ogrimmar','Orgrimmar');fire('ZONE_CHANGED_NEW_AREA');pointerIs('Kalimdor route complete')
 for _,key in ipairs({'Azeroth','Kalimdor'}) do
     local route=AzerothRouteData[key];local word=key=='Azeroth' and 'ek' or 'kalimdor'
+    command(word)
+    local overlayPath = [[Interface\AddOns\AzerothRoutes\Route]] .. key
+    local found = false
+    for _, widget in ipairs(objects) do
+        if widget.textureFile == overlayPath then found = true; break end
+    end
+    assert(found, 'missing continent overlay ' .. overlayPath)
     for i=1,route.numbered do command(word..' '..i);assert(mapFile==route.stops[i][2]) end
 end
 print('Passed full TOC load, map controls, login, 643 numbered lookups, exploration and dungeon credit events, follow/inspection, continent/instance changes, unavailable history recovery, fallback refresh, both completed routes.')

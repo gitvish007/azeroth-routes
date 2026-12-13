@@ -57,8 +57,14 @@ function SetMapByID(id)
     end
 end
 
-local folder = 'KalimdorRoute/'
-for line in io.lines(folder..'KalimdorRoute.toc') do
+-- Existing v3.2 settings win when a legacy table is present at login.
+AzerothRoutesSettings = {pointerPosition = {0.1, 0.2}}
+KalimdorRouteSettings = {
+    overrides = {['Kalimdor|Ogrimmar|portal|Ragefire Chasm'] = 'redo'},
+    pointerPosition = {0.3, 0.4},
+}
+local folder = 'AzerothRoutes/'
+for line in io.lines(folder..'AzerothRoutes.toc') do
     local file = line:match('^([%w_-]+%.lua)%s*$')
     if file then dofile(folder..file) end
 end
@@ -67,7 +73,7 @@ local function equal(actual, expected, message)
         error(('%s: expected %s, got %s'):format(message, tostring(expected), tostring(actual)), 2)
     end
 end
-local function command(text) SlashCmdList.KALIMDORROUTE(text) end
+local function command(text) SlashCmdList.AZEROTHROUTES(text) end
 local function clickPin(continent, number, button, shift)
     for _, pin in ipairs(widgets) do
         if pin.visible and pin.point and pin.routeKey == continent and pin.point[1] == number then
@@ -105,6 +111,10 @@ end
 
 WorldMapFrame:Hide()
 events.PLAYER_LOGIN.scripts.OnEvent(events.PLAYER_LOGIN, 'PLAYER_LOGIN')
+equal(SLASH_AZEROTHROUTES1, '/aroute', 'primary slash command')
+equal(SLASH_AZEROTHROUTES2, '/kroute', 'v3.1 command alias')
+equal(AzerothRoutesSettings.pointerPosition[1], 0.1, 'existing tracker position')
+override(kal, 2, nil)
 command(''); equal(viewedMap, kal, 'physical continent'); nextNumber(kal, nil)
 clickPin(kal, 2, 'RightButton'); override(kal, 2, 'redo'); nextNumber(kal, 2)
 clickPin(kal, 2, 'RightButton'); equal(P.Status(kal, 2), 'done', 'finishing repeated dungeon'); nextNumber(kal, nil)

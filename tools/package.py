@@ -4,13 +4,13 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(__file__).resolve().parents[1]
-addon = root / 'KalimdorRoute'
-toc = addon / 'KalimdorRoute.toc'
+addon = root / 'AzerothRoutes'
+toc = addon / f'{addon.name}.toc'
 lines = toc.read_text(encoding='utf-8').splitlines()
 version = next(line.split(':', 1)[1].strip() for line in lines if line.startswith('## Version:'))
 scripts = [addon / line.strip() for line in lines if line.strip() and not line.startswith('#')]
 files = [toc, *scripts, *sorted(addon.glob('*.tga')), addon / 'README.txt']
-output = root / 'dist' / f'AzerothRoutes-v{version}-WoW-3.3.5a.zip'
+output = root / 'dist' / f'{addon.name}-v{version}-WoW-3.3.5a.zip'
 output.parent.mkdir(exist_ok=True)
 with TemporaryDirectory(dir=output.parent) as tmp:
     staged = Path(tmp) / output.name

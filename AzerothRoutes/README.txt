@@ -1,9 +1,19 @@
-Azeroth Routes v3.1 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.2 — World of Warcraft 3.3.5a (build 12340)
 
-Install or upgrade
-Exit WoW. Extract the KalimdorRoute folder into Interface/AddOns and allow it
-to replace the previous files. The TOC must be at Interface/AddOns/KalimdorRoute/
-KalimdorRoute.toc. Start WoW and enable Azeroth Routes on character selection.
+Install
+Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
+Interface/AddOns/. Check for Interface/AddOns/AzerothRoutes/AzerothRoutes.toc.
+Enable Azeroth Routes at character selection. Type /aroute next to open the
+map for your next stop. Existing /kroute commands and macros also work.
+
+Upgrading from KalimdorRoute (v3.1 or earlier)
+With WoW closed, move the old KalimdorRoute add-on folder out of Interface/AddOns/
+and install AzerothRoutes. To keep manual overrides and tracker settings,
+open WTF/Account/<account>/<realm>/<character>/SavedVariables/ for each
+character before the first v3.2 login. Copy KalimdorRoute.lua to AzerothRoutes.lua
+in that same directory. Keep the original as a backup. If AzerothRoutes.lua
+already exists, keep that file to retain the character’s current settings.
+WoW supplies earned achievement credit even when you start with fresh settings.
 
 Follow your character’s progress
 On login, the tracker reads this character’s exploration and dungeon credit and
@@ -20,7 +30,7 @@ checks periodically. If the client cannot report a required achievement or
 criterion, the tracker says Verify and keeps that stop in route order. When
 all of a continent’s objectives have credit, it shows Route complete.
 
-Click the tracker or type /kroute next to open the target’s zone map. Drag the
+Click the tracker or type /aroute next to open the target’s zone map. Drag the
 tracker to move it. The arrow shows the direct bearing relative to the way
 your character is facing. Distance is in yards. Follow roads, bridges, boats
 and marked entrances around obstacles. The arrow disappears inside instances,
@@ -44,29 +54,29 @@ it again to mark the repeat finished, or Shift-right-click to go back to the
 achievement status. Overrides persist for this character and affect the route
 count and next target. Your earned WoW achievements stay on the character.
 
-/kroute kalimdor redo 2           Reopen Ragefire Chasm
-/kroute kalimdor done 2           Mark that repeat finished
-/kroute kalimdor auto 2           Restore automatic achievement tracking
-/kroute kalimdor redo zone Durotar   Reopen Durotar exploration stops
-/kroute kalimdor auto zone Durotar   Restore achievement tracking in Durotar
+/aroute kalimdor redo 2           Reopen Ragefire Chasm
+/aroute kalimdor done 2           Mark that repeat finished
+/aroute kalimdor auto 2           Restore automatic achievement tracking
+/aroute kalimdor redo zone Durotar   Reopen Durotar exploration stops
+/aroute kalimdor auto zone Durotar   Restore achievement tracking in Durotar
 
 A zone command applies to its numbered exploration stops, including stops on
 later visits. Dungeon entrances use their individual stop numbers. Use done
 or auto when you finish a repeat that already has achievement credit.
 
 Commands and map controls
-/kroute                 Show your continent and highlight the next objective
-/kroute next            Zoom to the next objective on your current continent
-/kroute ek              Show Eastern Kingdoms and its next objective
-/kroute kalimdor next    Zoom to the next Kalimdor objective
-/kroute ek 279          Inspect The Stockade on the Stormwind City map
-/kroute hide            Hide the route pins and tracker
-/kroute show            Restore the route and tracker
+/aroute                 Show your continent and highlight the next objective
+/aroute next            Zoom to the next objective on your current continent
+/aroute ek              Show Eastern Kingdoms and its next objective
+/aroute kalimdor next    Zoom to the next Kalimdor objective
+/aroute ek 279          Inspect The Stockade on the Stormwind City map
+/aroute hide            Hide the route pins and tracker
+/aroute show            Restore the route and tracker
 
 You can inspect numbered stops or browse the other continent. The tracker
 continues to follow your character’s physical continent. Press Next unfinished
 on the map to resume following the objective for the continent being viewed.
-Outside the two route continents, /kroute ek and /kroute kalimdor open the
+Outside the two route continents, /aroute ek and /aroute kalimdor open the
 respective maps for planning. Solid paths show mapped routes, dotted paths
 show approximate approaches, and blue dashes mark boats, flights or portals.
 

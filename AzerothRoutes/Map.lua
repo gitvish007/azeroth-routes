@@ -346,7 +346,7 @@ render = function()
     local route = routes[key]
     local continent = key == file
     if key ~= viewedRoute then
-        routeTexture:SetTexture("Interface\\AddOns\\KalimdorRoute\\Route"..key)
+        routeTexture:SetTexture("Interface\\AddOns\\AzerothRoutes\\Route"..key)
         viewedRoute = key
     end
     toolbar:Show()
@@ -403,8 +403,11 @@ end
 local function initialize()
     if canvas then return end
     indexLocations()
-    KalimdorRouteSettings = type(KalimdorRouteSettings) == "table" and KalimdorRouteSettings or {}
-    settings = KalimdorRouteSettings
+    -- A copied v3.1 SavedVariables file contains the original global name.
+    if type(AzerothRoutesSettings) ~= "table" then
+        AzerothRoutesSettings = type(KalimdorRouteSettings) == "table" and KalimdorRouteSettings or {}
+    end
+    settings = AzerothRoutesSettings
     progress.BindOverrides(settings)
     settings.enabled = settings.enabled ~= false
     if type(settings.indices) ~= "table" then settings.indices = {} end
@@ -484,13 +487,14 @@ end)
 
 local commands = { ek = "Azeroth", kalimdor = "Kalimdor" }
 local function help()
-    DEFAULT_CHAT_FRAME:AddMessage("Azeroth Routes: /kroute next, /kroute [stop], /kroute ek [stop], /kroute kalimdor [stop], /kroute hide, or /kroute toggle.")
-    DEFAULT_CHAT_FRAME:AddMessage("Use /kroute [ek|kalimdor] redo N, done N, or auto N to repeat, finish, or restore achievement tracking for stop N.")
-    DEFAULT_CHAT_FRAME:AddMessage("For a whole exploration zone, use redo zone NAME, done zone NAME, or auto zone NAME. Example: /kroute kalimdor redo zone The Barrens")
+    DEFAULT_CHAT_FRAME:AddMessage("Azeroth Routes: /aroute next, /aroute [stop], /aroute ek [stop], /aroute kalimdor [stop], /aroute hide, or /aroute toggle.")
+    DEFAULT_CHAT_FRAME:AddMessage("Use /aroute [ek|kalimdor] redo N, done N, or auto N to repeat, finish, or restore achievement tracking for stop N.")
+    DEFAULT_CHAT_FRAME:AddMessage("For a whole exploration zone, use redo zone NAME, done zone NAME, or auto zone NAME. Example: /aroute kalimdor redo zone The Barrens")
 end
 
-SLASH_KALIMDORROUTE1 = "/kroute"
-SlashCmdList.KALIMDORROUTE = function(input)
+SLASH_AZEROTHROUTES1 = "/aroute"
+SLASH_AZEROTHROUTES2 = "/kroute"
+SlashCmdList.AZEROTHROUTES = function(input)
     if not settings then return end
     local arg = (input or ""):lower():match("^%s*(.-)%s*$")
     if arg == "hide" or arg == "toggle" then
@@ -513,7 +517,7 @@ SlashCmdList.KALIMDORROUTE = function(input)
         key = playerRoute
     end
     if not key then
-        DEFAULT_CHAT_FRAME:AddMessage("Azeroth Routes: choose /kroute ek or /kroute kalimdor to browse from this location.")
+        DEFAULT_CHAT_FRAME:AddMessage("Azeroth Routes: choose /aroute ek or /aroute kalimdor to browse from this location.")
         return
     end
     if index and (index < 1 or index > routes[key].numbered) then help(); return end
