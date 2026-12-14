@@ -1,4 +1,4 @@
-Azeroth Routes v3.7 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.8 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -23,8 +23,8 @@ hide objectives. Each activity shows the filters that apply to it.
 • Dungeons and Raids show Expansion. Choose Classic, Burning Crusade, Wrath
   or a combination to select instance entrances.
 • Exploration shows Continent. Choose any combination of Eastern Kingdoms,
-  Kalimdor and Outland. All three start enabled. On upgrade from v3.6,
-  selecting both previous continents also enables Outland.
+  Kalimdor, Outland and Northrend. All four start enabled. On upgrade,
+  characters that tracked all previous continents also track Northrend.
 • Mixed activities show both rows. For Classic dungeons and Eastern Kingdoms
   exploration, check Dungeons and Exploration. Select only Classic under
   Expansion and only Eastern Kingdoms under Continent. Eversong Woods,
@@ -73,6 +73,14 @@ while you are outdoors in Outland. It advances on the client’s exploration
 credit, including individual areas of partially completed zone achievements.
 Shattrath City counts toward Explore Terokkar Forest.
 
+Explore Northrend
+Choose Exploration and Northrend under Continent. To track only Northrend
+exploration from chat, enter /aroute filter exploration followed by
+/aroute continent northrend. Use /aroute northrend for the numbered overview.
+The arrow follows the nearest missing discovery across the nine Northrend
+zone achievements. All 131 stops use exploration credit, including outdoor
+landmarks named for instances.
+
 Burning Crusade dungeon and raid entrances
 Outland has 13 dungeons and five raids. The tour begins at Hellfire Citadel.
 Pins 1–18 are the entrances. Pins 19–155 mark the exploration areas in all
@@ -116,6 +124,7 @@ Commands
 /aroute expansion tbc              Track Burning Crusade instances
 /aroute continent outland          Track exploration in Outland
 /aroute outland                    Browse Outland on the world map
+/aroute northrend                  Browse the Northrend exploration map
 /aroute filter raids               Raids only; use settings for mixed categories
 /aroute filter all                  All categories; none clears the selection
 /aroute redo "Ragefire Chasm"      Repeat this dungeon
@@ -135,7 +144,7 @@ Commands
 /aroute reset                      Show the tracker in its default position
 
 The expansion presets are classic, tbc, wrath, all and none. The continent
-presets are ek, kalimdor, outland, all and none. The zone command also accepts done and
+presets are ek, kalimdor, outland, northrend, all and none. The zone command also accepts done and
 auto. Numbered pins still work with /aroute. Browsing another continent keeps
 the tracker on the character’s physical continent.
 

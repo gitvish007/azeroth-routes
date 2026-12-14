@@ -10,7 +10,7 @@ local catalog, matches
 local page, selected, scope, listedFilter = 1, nil, 'stops', nil
 local listedExpansions, listedContinents
 local perPage = 5
-local continents = {Kalimdor = 'Kalimdor', Azeroth = 'Eastern Kingdoms', Expansion01 = 'Outland'}
+local continents = AzerothRoutePointer.ContinentNames
 local expansionLabels = {classic = 'Classic', tbc = 'Burning Crusade', wrath = 'Wrath'}
 
 local function normalized(text)
@@ -102,7 +102,7 @@ local function draw()
     else
         local instances = scope ~= 'zones' and (listedFilter.dungeons or listedFilter.raids)
         local expansions = listedExpansions.classic or listedExpansions.tbc or listedExpansions.wrath
-        local regions = listedContinents.Azeroth or listedContinents.Kalimdor or listedContinents.Expansion01
+        local regions = listedContinents.Azeroth or listedContinents.Kalimdor or listedContinents.Expansion01 or listedContinents.Northrend
         if (instances and expansions) or (listedFilter.exploration and regions) then
             pageLabel:SetText('No matches')
         elseif instances and listedFilter.exploration then
@@ -221,7 +221,7 @@ end
 
 local function buildRow(i)
     local row = CreateFrame('Button', nil, panel)
-    local top = -178 - (i - 1) * 21
+    local top = -196 - (i - 1) * 20
     row:SetPoint('TOPLEFT', panel, 'TOPLEFT', 16, top)
     row:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -16, top)
     row:SetHeight(20)
@@ -307,24 +307,26 @@ local function buildWidgets()
     checkbox('tbc', 'Burning Crusade', 155, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions, expansionRow)
     checkbox('wrath', 'Wrath', 287, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions, expansionRow)
     continentRow = filterRow('Continent', 'Applies to exploration stops and whole zones.')
+    continentRow:SetHeight(52)
     checkbox('Azeroth', 'Eastern Kingdoms', 83, 0, continentButtons, bindings.getContinents, bindings.setContinents, continentRow)
     checkbox('Kalimdor', 'Kalimdor', 217, 0, continentButtons, bindings.getContinents, bindings.setContinents, continentRow)
-    checkbox('Expansion01', 'Outland', 292, 0, continentButtons, bindings.getContinents, bindings.setContinents, continentRow)
-    label('Manage', 'GameFontNormal', 16, 124)
-    stopButton = button('Individual stops', 83, 118, 117, function() scope = 'stops'; rebuild() end)
-    zoneButton = button('Whole zones', 204, 118, 110, function() scope = 'zones'; rebuild() end)
-    label('Search', 'GameFontNormal', 16, 153)
+    checkbox('Expansion01', 'Outland', 83, 26, continentButtons, bindings.getContinents, bindings.setContinents, continentRow)
+    checkbox('Northrend', 'Northrend', 217, 26, continentButtons, bindings.getContinents, bindings.setContinents, continentRow)
+    label('Manage', 'GameFontNormal', 16, 148)
+    stopButton = button('Individual stops', 83, 142, 117, function() scope = 'stops'; rebuild() end)
+    zoneButton = button('Whole zones', 204, 142, 110, function() scope = 'zones'; rebuild() end)
+    label('Search', 'GameFontNormal', 16, 177)
     search = CreateFrame('EditBox', nil, panel, 'InputBoxTemplate')
-    search:SetPoint('TOPLEFT', panel, 'TOPLEFT', 90, -146)
-    search:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -17, -146)
+    search:SetPoint('TOPLEFT', panel, 'TOPLEFT', 90, -170)
+    search:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -17, -170)
     search:SetHeight(24)
     search:SetAutoFocus(false)
     search:SetScript('OnEnterPressed', function(self) self:ClearFocus() end)
     search:SetScript('OnEscapePressed', function(self) self:ClearFocus() end)
     for i = 1, perPage do rows[i] = buildRow(i) end
-    back = button('Previous', 16, 286, 77, function() changePage(-1) end)
-    more = button('Next', 97, 286, 60, function() changePage(1) end)
-    pageLabel = label('', 'GameFontHighlightSmall', 169, 292)
+    back = button('Previous', 16, 298, 77, function() changePage(-1) end)
+    more = button('Next', 97, 298, 60, function() changePage(1) end)
+    pageLabel = label('', 'GameFontHighlightSmall', 169, 304)
     detail = label('', 'GameFontHighlightSmall', 16, 323)
     detail:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -16, -323)
     actionButton('redo', 'Reset / redo', 16, 101, 'Queue the selection again, even if it already has achievement credit.')

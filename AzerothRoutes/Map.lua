@@ -7,8 +7,8 @@ local following = {}
 local targets, counts = {}, {}
 local nextButton
 
-local continents = { Kalimdor = 1, Azeroth = 2, Expansion01 = 3 }
-local displayNames = { Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms", Expansion01 = "Outland" }
+local continents = { Kalimdor = 1, Azeroth = 2, Expansion01 = 3, Northrend = 4 }
+local displayNames = pointer.ContinentNames
 local fileRoute, zoneRoute = {}, {}
 local playerRoute, lastKnownRoute, viewedRoute, settings
 local canvas, toolbar, visibility, previous, upcoming, overview, title, routeTexture
@@ -28,7 +28,7 @@ local function trackingSelected()
     local filter = settings.filter
     local expansions = settings.expansions
     local exploration = settings.continents
-    return (filter.exploration and (exploration.Azeroth or exploration.Kalimdor or exploration.Expansion01))
+    return (filter.exploration and (exploration.Azeroth or exploration.Kalimdor or exploration.Expansion01 or exploration.Northrend))
         or ((filter.dungeons or filter.raids) and (expansions.classic or expansions.tbc or expansions.wrath))
 end
 local render
@@ -106,9 +106,9 @@ local function detectPlayer(mayChangeMap)
         if file == "ScarletEnclave" then return "Azeroth" end
         if file and fileRoute[file] then return fileRoute[file] end
         local index = GetCurrentMapContinent()
-        if index == 1 then return "Kalimdor" end
-        if index == 2 then return "Azeroth" end
-        if index == 3 then return "Expansion01" end
+        for routeKey, continentID in pairs(continents) do
+            if index == continentID then return routeKey end
+        end
     end
 end
 

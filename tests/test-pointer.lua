@@ -49,7 +49,7 @@ function SetMapToCurrentZone()
     repairs = repairs + 1
     mapFile, px, py = "ThunderBluff", .5, .5
 end
-local finished = {Kalimdor = {}, Azeroth = {}, Expansion01 = {}}
+local finished = {Kalimdor = {}, Azeroth = {}, Expansion01 = {}, Northrend = {}}
 AzerothRouteProgress = {
     Status = function(key, number) return finished[key][number] and "done" or "open" end,
 }
@@ -178,14 +178,17 @@ print('Passed geographically colocated expansion filters and nearest targeting a
 
 -- v3.6 stored only two continent flags. Extend a previous all selection on
 -- upgrade and respect both narrower selections and a later explicit opt-out.
-local function checkContinents(saved, eastern, kalimdor, outland)
+local function checkContinents(saved, eastern, kalimdor, outland, north)
     local flags = pointer:NormalizeContinents(saved)
-    assert(flags.Azeroth == eastern and flags.Kalimdor == kalimdor and flags.Expansion01 == outland)
+    assert(flags.Azeroth == eastern and flags.Kalimdor == kalimdor and flags.Expansion01 == outland and flags.Northrend == north)
 end
-checkContinents(nil, true, true, true)
-checkContinents({Azeroth = true, Kalimdor = true}, true, true, true)
-checkContinents({Azeroth = true}, true, false, false)
-checkContinents({Kalimdor = true}, false, true, false)
-checkContinents({}, false, false, false)
-checkContinents({Azeroth = true, Kalimdor = true, Expansion01 = false}, true, true, false)
-checkContinents(pointer:NormalizeContinents("outland"), false, false, true)
+checkContinents(nil, true, true, true, true)
+checkContinents({Azeroth = true, Kalimdor = true}, true, true, true, true)
+checkContinents({Azeroth = true}, true, false, false, false)
+checkContinents({Kalimdor = true}, false, true, false, false)
+checkContinents({}, false, false, false, false)
+checkContinents({Azeroth = true, Kalimdor = true, Expansion01 = false}, true, true, false, false)
+checkContinents({Azeroth = true, Kalimdor = true, Expansion01 = true}, true, true, true, true)
+checkContinents({Azeroth = true, Kalimdor = true, Expansion01 = true, Northrend = false}, true, true, true, false)
+checkContinents(pointer:NormalizeContinents("outland"), false, false, true, false)
+checkContinents(pointer:NormalizeContinents("northrend"), false, false, false, true)

@@ -4,7 +4,8 @@ local pointer = AzerothRoutePointer
 local frame, heading, detail, arrow, settings, openTarget
 local routeKey, target, status, lastDetail, activeFilter
 local elapsedSinceUpdate = 0
-local continentNames = {Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms", Expansion01 = "Outland"}
+local continentNames = {Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms", Expansion01 = "Outland", Northrend = "Northrend"}
+pointer.ContinentNames = continentNames
 local pi = math.pi
 
 local function regionAt(map, x, y)
@@ -43,6 +44,13 @@ local function mapPosition(key)
     local map = AzerothRoutePointerMaps[key]
     local file = GetMapInfo()
     local bounds = map.zones[file]
+    local floors = map.floors and map.floors[file]
+    if floors then
+        -- The streets and sewers of Dalaran have separate map projections.
+        local floor = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel()
+        bounds = floors[floor]
+        if not bounds then return end
+    end
     if not bounds and file ~= key then return end
     local x, y = GetPlayerMapPosition("player")
     if not x or not y or (x == 0 and y == 0) or x < 0 or x > 1 or y < 0 or y > 1 then return end
@@ -51,7 +59,18 @@ local function mapPosition(key)
     else
         x, y = x * 100, y * 100
     end
-    local physical = physicalZoneBounds(key, GetRealZoneText and GetRealZoneText())
+    local zone = GetRealZoneText and GetRealZoneText()
+    local physical = physicalZoneBounds(key, zone)
+    if floors and physical ~= map.zones[file] then
+        -- Dalaran is inside Crystalsong Forest's map rectangle. A city map
+        -- inspected from the forest cannot establish the player's position.
+        if physical then return end
+        local zoneIndex = GetCurrentMapZone and GetCurrentMapZone()
+        if not zone or not zoneIndex or zoneIndex < 1 or not GetMapZones or not GetCurrentMapContinent
+           or select(zoneIndex, GetMapZones(GetCurrentMapContinent())) ~= zone then return end
+        cachedBounds = map.zones[file] -- Wrath supplies zone names in the client locale.
+        physical = cachedBounds
+    end
     if physical and physical ~= bounds then
         -- A browsed map can overlap a different landmass in continent artwork.
         -- Accept projected coordinates only on the character's actual terrain.
@@ -95,6 +114,7 @@ local tbcZones = {
 
 function pointer:Expansion(key, point)
     if point[14] then return point[14] end
+    if key == "Northrend" then return "wrath" end
     if key == "Expansion01" or tbcZones[point[2]] then return "tbc" end
     return "classic"
 end
@@ -110,15 +130,17 @@ end
 function pointer:NormalizeContinents(value)
     if type(value) == "table" then
         local eastern, kalimdor = value.Azeroth == true, value.Kalimdor == true
-        -- In v3.6, selecting both continents meant all exploration. Keep that
-        -- intent on upgrade and preserve an explicit Outland choice on reload.
+        -- Missing flags mean the continent was added after this save. Expand
+        -- an old "all" selection while preserving custom choices and opt-outs.
         local outland = value.Expansion01
         if outland == nil then outland = eastern and kalimdor end
-        return {Azeroth = eastern, Kalimdor = kalimdor, Expansion01 = outland == true}
+        local north = value.Northrend
+        if north == nil then north = eastern and kalimdor and outland end
+        return {Azeroth = eastern, Kalimdor = kalimdor, Expansion01 = outland == true, Northrend = north == true}
     end
     local all = value == nil or value == "all"
     return {Azeroth = all or value == "ek", Kalimdor = all or value == "kalimdor",
-            Expansion01 = all or value == "outland"}
+            Expansion01 = all or value == "outland", Northrend = all or value == "northrend"}
 end
 
 function pointer:Matches(key, point, activities, expansions, continents)
@@ -359,7 +381,7 @@ function pointer:Update(key, number, newStatus, enabled, filter)
             detail:SetText(continentNames[key])
             arrow:Hide()
         elseif status == "complete" then
-            local label = completionLabel(filter)
+            local label = key == "Northrend" and "exploration" or completionLabel(filter)
             heading:SetText(continentNames[key] .. " " .. label .. " complete")
             detail:SetText("All objectives in this selection are complete.")
             arrow:Hide()

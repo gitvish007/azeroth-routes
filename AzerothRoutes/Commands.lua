@@ -1,7 +1,7 @@
 local commands = {}
 AzerothRouteCommands = commands
 local bindings
-local continents = {ek = "Azeroth", kalimdor = "Kalimdor", outland = "Expansion01"}
+local continents = {ek = "Azeroth", kalimdor = "Kalimdor", outland = "Expansion01", northrend = "Northrend"}
 local actions = {redo = true, done = true, auto = true}
 -- The client and players use several names for the same entrance.
 commands.NameAliases = {
@@ -25,12 +25,13 @@ local function help()
     say("• /aroute ek — Open the Eastern Kingdoms map.")
     say("• /aroute kalimdor — Open the Kalimdor map.")
     say("• /aroute outland — Open the Outland map.")
+    say("• /aroute northrend — Open the Northrend map.")
     say("• /aroute ek next — Add next or a pin number after any continent to open that stop.")
     say("• /aroute 42 — Open pin 42 on your continent.")
     say("• /aroute options — Open settings and combine filters.")
     say("• /aroute filter <preset> — Track dungeons, raids, exploration, all or none.")
     say("• /aroute expansion <preset> — Select classic, tbc, wrath, all or none for instances.")
-    say("• /aroute continent <preset> — Select ek, kalimdor, outland, all or none for exploration.")
+    say("• /aroute continent <preset> — Select ek, kalimdor, outland, northrend, all or none for exploration.")
     say('• /aroute redo "name" — Reopen a stop, e.g. "Ragefire Chasm".')
     say('• /aroute done "name" — Mark a stop complete.')
     say('• /aroute auto "name" — Restore achievement tracking for a stop.')
@@ -179,7 +180,7 @@ SlashCmdList.AZEROTHROUTES = function(input)
     local n = value:match("^%d+$") and tonumber(value)
     if not n and value ~= "" and value ~= "next" then help(); return end
     key = key or bindings.getContinent()
-    if not key then say("Use /aroute ek, /aroute kalimdor or /aroute outland to browse from here."); return end
+    if not key then say("Choose a continent after /aroute (ek, kalimdor, outland or northrend)."); return end
     if n and (n < 1 or n > AzerothRouteData[key].numbered) then help(); return end
     if n and AzerothRouteData[key].stops[n][4] == "deferred" then say("This dungeon is skipped in this version."); return end
     bindings.browse(key, n, value == "next")

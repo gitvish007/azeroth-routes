@@ -44,9 +44,9 @@ function SetMapZoom(n) mapFile=assert(files[n]) end
 function SetMapToCurrentZone() mapFile=here end
 function GetCurrentMapContinent()
   for key,route in pairs(AzerothRouteData) do
-    if mapFile==key or route.zones[mapFile] then return ({Kalimdor=1,Azeroth=2,Expansion01=3})[key] end
+    if mapFile==key or route.zones[mapFile] then return ({Kalimdor=1,Azeroth=2,Expansion01=3,Northrend=4})[key] end
   end
-  return mapFile=='Expansion01' and 3 or 4
+  return 0
 end
 function SetMapByID(n)
   for _,route in pairs(AzerothRouteData) do
@@ -57,6 +57,7 @@ function IsInInstance() return instanceType~=nil,instanceType or 'none' end
 function GetMapZones(n)
     if n==1 then return 'Durotar','Azuremyst Isle','Bloodmyst Isle','Orgrimmar' end
     if n==3 then return 'Hellfire Peninsula', "Blade's Edge Mountains", 'Nagrand', 'Shattrath City' end
+    if n==4 then return 'Dalaran', 'Drachenöde', 'Borean Tundra' end
     return 'Silvermoon City','Eversong Woods','Ghostlands',"Isle of Quel'Danas",'Unterstadt'
 end
 function GetRealZoneText() return currentZone end
@@ -177,7 +178,7 @@ command('ek 63'); assert(mapFile=='Hellfire', 'Classic dungeon pin hidden under 
 command('expansion classic'); command('outland next')
 assert(mapFile=='Expansion01' and AzerothRoutesSettings.expansions.classic and not AzerothRoutesSettings.expansions.tbc)
 command('expansion all'); command('filter all'); command('ek 279'); assert(mapFile=='Stormwind' and tracker:IsShown())
-setLocation('Dalaran','Dalaran');fire('PLAYER_ENTERING_WORLD');assert(not tracker:IsShown())
+setLocation('Dalaran','Dalaran');fire('PLAYER_ENTERING_WORLD');assert(tracker:IsShown())
 -- Combat-log listening is scoped to actual instance type and active repeat.
 setLocation('Ragefire','Ragefire Chasm','party','Ragefire Chasm');fire('PLAYER_ENTERING_WORLD')
 assert(not tracker:IsShown() and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
@@ -205,8 +206,8 @@ command('show')
 local current=AzerothRouteCredit.Azeroth[4][1];unavailable[current]=true;fire('CRITERIA_UPDATE');tick(.3);pointerIs('Verify #4');unavailable[current]=nil
 allDone=true;tick(21);pointerIs('Eastern Kingdoms route complete');command('next');assert(mapFile=='Azeroth' and AzerothRouteProgress.Next('Azeroth')==nil)
 setLocation('Ogrimmar','Orgrimmar');fire('ZONE_CHANGED_NEW_AREA');pointerIs('Kalimdor route complete')
-for _,key in ipairs({'Azeroth','Kalimdor','Expansion01'}) do
-    local route=AzerothRouteData[key];local word=({Azeroth='ek',Kalimdor='kalimdor',Expansion01='outland'})[key]
+for _,key in ipairs({'Azeroth','Kalimdor','Expansion01','Northrend'}) do
+    local route=AzerothRouteData[key];local word=({Azeroth='ek',Kalimdor='kalimdor',Expansion01='outland',Northrend='northrend'})[key]
     command(word)
     local overlayPath = [[Interface\AddOns\AzerothRoutes\Route]] .. key
     local found = false
@@ -268,3 +269,45 @@ assert(AzerothRouteData.Expansion01.stops[nextOutland][3] == 'Thrallmar')
 assert(tracker:IsShown() and arrow.visible, 'Outland-only exploration activates the HUD')
 command('done "Thrallmar"')
 assert(tracker:IsShown() and not arrow.visible, 'all selected discoveries complete')
+
+-- Localized continent detection while the player is browsing an unrelated map.
+command('outland')
+setLocation('Dragonblight','Drachenöde')
+fire('ZONE_CHANGED_NEW_AREA')
+command('')
+assert(mapFile == 'Northrend', 'localized zone name still selects the physical continent')
+command('continent northrend')
+WorldMapFrame:Hide()
+setLocation('Dragonblight','Dragonblight')
+fire('ZONE_CHANGED_NEW_AREA')
+local north = AzerothRouteData.Northrend
+local n, rule
+for number, stop in ipairs(north.stops) do
+    if stop[3] == 'Wyrmrest Temple' then n, rule = number, AzerothRouteCredit.Northrend[number] end
+end
+assert(rule and rule[2])
+for _, criterion in ipairs(children[rule[1]]) do criterionDone[criterion] = criterion ~= rule[2] end
+local achievementInfo = GetAchievementInfo
+function GetAchievementInfo(id)
+    if id == rule[1] then return id, 'Dragonblight', 10, false end
+    return achievementInfo(id)
+end
+fire('CRITERIA_UPDATE'); tick(.3)
+assert(tracker:IsShown() and arrow.visible and AzerothRoutesSettings.indices.Northrend == n)
+command('next'); assert(mapFile == 'Dragonblight')
+criterionDone[rule[2]] = true
+fire('MAP_EXPLORATION_UPDATED'); tick(.3)
+assert(not arrow.visible)
+local function trackerText(text)
+    for _, item in ipairs(objects) do
+        if item.parent == tracker and item.textValue == text then return true end
+    end
+end
+command('filter all'); command('expansion all')
+assert(trackerText('Northrend exploration complete'))
+for _, kind in ipairs({'dungeons', 'raids'}) do
+    command('filter '..kind)
+    assert(trackerText('No objectives match your filters here.') and not arrow.visible)
+    command('northrend next'); assert(mapFile == 'Northrend')
+end
+print('Passed Northrend map browsing, localized detection, live navigation, discovery credit and exploration-only tracking.')

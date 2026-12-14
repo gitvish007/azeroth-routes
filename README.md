@@ -1,6 +1,6 @@
 # Azeroth Routes
 
-A World of Warcraft 3.3.5a add-on for following dungeon, raid and exploration routes in Kalimdor, the Eastern Kingdoms and Outland. It detects your character’s continent, reads Wrath achievement credit, and points to the nearest unfinished objective on your continent. Kalimdor starts at Orgrimmar. Eastern Kingdoms starts at Silvermoon. Outland’s numbered tour begins at Hellfire Citadel.
+A World of Warcraft 3.3.5a add-on that points to the nearest unfinished exploration area in Kalimdor, the Eastern Kingdoms, Outland and Northrend. Kalimdor, the Eastern Kingdoms and Outland also have dungeon and raid routes. The add-on detects your continent and reads your character’s Wrath achievement credit.
 
 ## Install
 
@@ -21,14 +21,14 @@ The add-on reads earned dungeon, raid and exploration achievements from WoW when
 Open **Interface → AddOns → Azeroth Routes**, or type `/aroute options`. Check any combination of **Dungeons**, **Raids**, and **Exploration**.
 
 - **Dungeons or Raids** shows **Expansion**. Choose any combination of Classic, Burning Crusade and Wrath for instance entrances.
-- **Exploration** shows **Continent**. Choose any combination of Eastern Kingdoms, Kalimdor and Outland.
+- **Exploration** shows **Continent**. Choose any combination of Eastern Kingdoms, Kalimdor, Outland and Northrend.
 - **Mixed activities** show both filters. To explore Eastern Kingdoms while running Classic dungeons, check **Dungeons** and **Exploration**, then select only **Classic** under Expansion and only **Eastern Kingdoms** under Continent.
 
-Map pins, the progress count and the tracker use this character’s selections. New characters start with all three continents enabled. On upgrade from v3.6, Outland is included if both previous continents were selected. To change progress, search for a stop or choose **Whole zones**, select an item and use **Reset / redo**, **Mark done**, or **Use achievement**.
+Map pins, the progress count and the tracker use this character’s selections. New characters start with all four continents enabled. On upgrade, a character tracking all previous continents gains Northrend automatically. A character with a narrower selection can add Northrend in settings. To change progress, search for a stop or choose **Whole zones**, select an item and use **Reset / redo**, **Mark done**, or **Use achievement**.
 
 ## Follow the navigation window
 
-The tracker checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Map numbers identify the original route order.
+The tracker checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Map numbers identify the route order. The numbered tours start at Orgrimmar in Kalimdor, Silvermoon in the Eastern Kingdoms, Hellfire Citadel in Outland, and Warsong Hold in Northrend.
 
 The arrow gives a compass bearing across zones on your continent. From Eversong Woods it can point toward Stratholme or Zul’Mashar in Eastern Plaguelands. Straight-line yardage appears when you and the target share the same terrain. Across separate travel regions, follow the bearing and consult the pin’s travel notes for the crossing.
 
@@ -63,6 +63,12 @@ Each waypoint was checked against the outdoor terrain area IDs accepted by its W
 
 The expansion filter uses each instance’s original expansion. Onyxia appears under Classic and The Culling of Stratholme appears under Wrath.
 
+## Explore Northrend
+
+In `/aroute options`, select **Exploration** and **Continent → Northrend**. To track Northrend exploration alone, enter `/aroute filter exploration`, then `/aroute continent northrend`. Open the numbered overview with `/aroute northrend`, or click the tracker to see your nearest unfinished area on its zone map.
+
+The 131 pins cover the nine zone achievements for **Explore Northrend**. The arrow skips areas your character has discovered and advances when WoW awards the next criterion. Named landmarks such as Utgarde Keep, Ulduar and Icecrown Citadel use outdoor exploration credit. [Explore Northrend](https://www.wowhead.com/wotlk/achievement=45/explore-northrend)
+
 ## Repeat a dungeon or raid
 
 Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options. Killing Taragaman the Hungerer on the repeat completes the objective. The tracker shows the next stop when you leave the instance. First clears use the character’s earned achievement or wing criteria. Repeats use fresh encounter credit seen by the add-on. Use `"Scarlet Monastery"` for all four wings or `"Scarlet Monastery Library"` for just the Library.
@@ -72,7 +78,7 @@ Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options.
 | `/aroute help` | Print one bullet per command in chat. |
 | `/aroute next` | Open the map at the current target. |
 | `/aroute expansion tbc` | Select Burning Crusade instances. Other presets are `classic`, `wrath`, `all`, and `none`. |
-| `/aroute continent outland` | Select Outland exploration. Other presets are `ek`, `kalimdor`, `all`, and `none`. |
+| `/aroute continent northrend` | Select Northrend exploration. Other presets are `ek`, `kalimdor`, `outland`, `all`, and `none`. |
 | `/aroute filter raids` | Track only raids. Other presets are `dungeons`, `exploration`, `all`, and `none`. Use the checkboxes for a mix. |
 | `/aroute redo "Molten Core"` | Queue a repeat. Your group’s Ragnaros kill completes it. |
 | `/aroute redo "Ragefire Chasm"` | Reopen a dungeon, even with an earned achievement. |
@@ -80,7 +86,7 @@ Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options.
 | `/aroute auto "Ragefire Chasm"` | Remove the override and use earned achievement credit. |
 | `/aroute redo zone "Durotar"` | Reopen the zone’s exploration stops. The same syntax accepts `done` and `auto`. |
 
-Names work across all three continents. You can also right-click a numbered map pin to reopen or finish it, or Shift-right-click to restore achievement tracking. For a revisit to an already discovered area, use **Mark done** after visiting.
+Names work across all four continents. You can also right-click a numbered map pin to reopen or finish it, or Shift-right-click to restore achievement tracking. For a revisit to an already discovered area, use **Mark done** after visiting.
 
 ## Build and test
 
@@ -90,4 +96,4 @@ Run `python3 tools/package.py` from the repository to create an installable ZIP 
 for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 ```
 
-The routes track 806 objectives across 748 exploration stops, 43 dungeon entrances and 15 raid entrances. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. Expanded map controls, dungeon wing rules, and travel instructions are in [the in-game add-on guide](AzerothRoutes/README.txt).
+The routes track 937 objectives across 879 exploration stops, 43 dungeon entrances and 15 raid entrances. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. Expanded map controls, dungeon wing rules, and travel instructions are in [the in-game add-on guide](AzerothRoutes/README.txt).

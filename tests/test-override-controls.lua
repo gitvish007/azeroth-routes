@@ -45,14 +45,14 @@ local shiftDown = false
 local here, zoneName = 'Ogrimmar', 'Orgrimmar'
 function GetMapInfo() return viewedMap end
 function SetMapToCurrentZone() viewedMap = here end
-function GetMapZones(continent) return ({'Orgrimmar', 'Silvermoon City', 'Hellfire Peninsula'})[continent] end
+function GetMapZones(continent) return ({'Orgrimmar', 'Silvermoon City', 'Hellfire Peninsula', 'Dragonblight'})[continent] end
 function GetRealZoneText() return zoneName end
 function GetZoneText() return zoneName end
 function IsInInstance() return false, 'none' end
 function IsShiftKeyDown() return shiftDown end
 function GetLFGDungeonInfo() return nil end
 function GetAchievementInfo(id) return id, 'Earned achievement', 10, true end
-function SetMapZoom(continent) viewedMap = ({[1]='Kalimdor', [2]='Azeroth', [3]='Expansion01'})[continent] end
+function SetMapZoom(continent) viewedMap = ({'Kalimdor', 'Azeroth', 'Expansion01', 'Northrend'})[continent] end
 function SetMapByID(id)
     for _, route in pairs(AzerothRouteData) do
         for file, info in pairs(route.zones) do
@@ -167,7 +167,7 @@ for i = 2, #messages do
     assert(not help[usage], 'duplicate help entry: '..usage)
     help[usage] = description
 end
-for _, usage in ipairs({'', ' next', ' ek', ' kalimdor', ' outland', ' ek next', ' 42', ' redo "name"', ' done "name"', ' auto "name"',
+for _, usage in ipairs({'', ' next', ' ek', ' kalimdor', ' outland', ' northrend', ' ek next', ' 42', ' redo "name"', ' done "name"', ' auto "name"',
     ' redo zone "name"', ' done zone "name"', ' auto zone "name"', ' filter <preset>', ' options',
     ' expansion <preset>', ' continent <preset>', ' show', ' hide', ' toggle', ' lock', ' unlock', ' reset', ' help'}) do
     assert(help['/aroute'..usage], 'missing command bullet for /aroute'..usage)
