@@ -68,7 +68,7 @@ dofile(addon .. 'Options.lua')
 local p = AzerothRouteProgress
 local filter = {dungeons = true, raids = true, exploration = true}
 local expansions = {classic = true, tbc = true, wrath = true}
-local continents = {Azeroth = true, Kalimdor = true}
+local continents = {Azeroth = true, Kalimdor = true, Expansion01 = true}
 local locked, resets = true, 0
 local changes = {}
 p.BindOverrides({})
@@ -123,7 +123,13 @@ for _, w in ipairs(widgets) do
 end
 assert(#rows == 5 and buttons.Dungeons.checked and buttons.Raids.checked and buttons.Exploration.checked)
 local ek = buttons['Eastern Kingdoms']
-assert(ek:IsVisible() and ek.checked and buttons.Kalimdor.checked and buttons.Classic:IsVisible())
+assert(ek:IsVisible() and ek.checked and buttons.Kalimdor.checked and buttons.Outland.checked and buttons.Classic:IsVisible())
+local function checkboxRight(control)
+    return control.anchors.TOPLEFT[2] + control.width - control.hitRight
+end
+assert(checkboxRight(ek) < buttons.Kalimdor.anchors.TOPLEFT[2])
+assert(checkboxRight(buttons.Kalimdor) < buttons.Outland.anchors.TOPLEFT[2])
+assert(checkboxRight(buttons.Outland) <= buttons.Outland.parent.width)
 assert(not buttons.Previous.enabled and buttons.Next.enabled)
 assert(not buttons['Mark done'].enabled)
 assert(buttons['Lock position'].checked)
@@ -252,14 +258,25 @@ assert(visibleRow('Lake Elrendar'), 'individual Eversong discovery ignores Class
 ek:click()
 assert(not visibleRow('Lake Elrendar'))
 buttons.Kalimdor:click()
+search:SetText('thrallmar')
+assert(visibleRow('Thrallmar').item.key == 'Expansion01', 'Outland exploration can be the only enabled continent')
+buttons['Whole zones']:click()
+search:SetText('hellfire peninsula')
+local hellfireZone = assert(visibleRow('Hellfire Peninsula'))
+hellfireZone:click(); buttons['Reset / redo']:click()
+last = changes[#changes]
+assert(last[1] == 'Expansion01' and last[2] == 'Hellfire Peninsula' and last[3] == 'redo')
+buttons.Outland:click()
+assert(not visibleRow('Hellfire Peninsula'), 'Outland whole zones follow its continent checkbox')
+buttons['Individual stops']:click()
 search:SetText('molten core')
-assert(visibleRow('Molten Core'), 'instances remain listed with both exploration continents off')
+assert(visibleRow('Molten Core'), 'instances remain listed with all exploration continents off')
 filter.exploration = false
 AzerothRouteOptions.Refresh()
 assert(buttons.Raids.checked and not buttons.Exploration.checked)
 assert(not ek:IsVisible() and expansions.classic and not expansions.tbc)
 buttons.Exploration:click()
-assert(not ek.checked and not buttons.Kalimdor.checked, 'hidden continent selection survives switching activities')
+assert(not ek.checked and not buttons.Kalimdor.checked and not buttons.Outland.checked, 'hidden continent selection survives switching activities')
 ek:click()
 buttons.Raids:click()
 assert(not buttons.Classic:IsVisible() and visibleRow('Molten Core') == nil)

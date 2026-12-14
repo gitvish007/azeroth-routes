@@ -30,7 +30,7 @@ local function help()
     say("• /aroute options — Open settings and combine filters.")
     say("• /aroute filter <preset> — Track dungeons, raids, exploration, all or none.")
     say("• /aroute expansion <preset> — Select classic, tbc, wrath, all or none for instances.")
-    say("• /aroute continent <preset> — Select ek, kalimdor, all or none for exploration.")
+    say("• /aroute continent <preset> — Select ek, kalimdor, outland, all or none for exploration.")
     say('• /aroute redo "name" — Reopen a stop, e.g. "Ragefire Chasm".')
     say('• /aroute done "name" — Mark a stop complete.')
     say('• /aroute auto "name" — Restore achievement tracking for a stop.')
@@ -51,7 +51,8 @@ local function normalize(name)
 end
 
 local function namedStop(key, query, action)
-    query = aliasTargets[query] or query
+    -- Tempest Keep is both a raid alias and an Outland exploration criterion.
+    local instanceName = aliasTargets[query] or query
     local full, base, places = {}, {}, {}
     for routeKey, route in pairs(AzerothRouteData) do
         if not key or key == routeKey then
@@ -61,9 +62,9 @@ local function namedStop(key, query, action)
                 local bucket
                 if point[4] == "portal" or point[4] == "raid" then
                     local dungeon = normalize(point[3]:match("^(.-) · ") or point[3])
-                    if query == label then bucket = full
-                    elseif query == dungeon or query == dungeon:gsub("^the ", "")
-                        or (query == "dire maul" and dungeon:match("^dire maul ")) then bucket = base end
+                    if instanceName == label then bucket = full
+                    elseif instanceName == dungeon or instanceName == dungeon:gsub("^the ", "")
+                        or (instanceName == "dire maul" and dungeon:match("^dire maul ")) then bucket = base end
                 elseif point[4] == "explore" and query == label then
                     bucket = places
                 end
@@ -151,7 +152,7 @@ SlashCmdList.AZEROTHROUTES = function(input)
     end
 
     local continent = arg:match("^continent%s+(%a+)$")
-    if continent == "all" or continent == "none" or continent == "ek" or continent == "kalimdor" then
+    if continent == "all" or continent == "none" or continents[continent] then
         bindings.setContinents(continent)
         return
     end

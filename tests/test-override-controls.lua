@@ -216,9 +216,18 @@ assert(AzerothRoutesSettings.continents.Kalimdor and not AzerothRoutesSettings.c
 command('redo "Karazhan"'); override(east, 362, 'redo'); override(east, 310, nil)
 command('auto "Karazhan"'); override(east, 362, nil)
 command('continent none')
+assert(not AzerothRoutesSettings.continents.Expansion01)
+command('continent outland')
+local outlandOnly = AzerothRoutesSettings.continents
+assert(outlandOnly.Expansion01 and not outlandOnly.Azeroth and not outlandOnly.Kalimdor)
+command('expansion none')
+local tempestDiscovery = findNumber('Tempest Keep')
+command('redo "Tempest Keep"'); override('Expansion01', tempestDiscovery, 'redo'); override('Expansion01', eye, nil)
+command('auto "Tempest Keep"'); override('Expansion01', tempestDiscovery, nil)
 command('redo "Razor Hill"'); override(kal, 6, 'redo') -- explicitly named, even when hidden
 command('auto "Razor Hill"'); override(kal, 6, nil)
 command('continent all'); command('expansion all')
+assert(AzerothRoutesSettings.continents.Expansion01 and AzerothRoutesSettings.continents.Azeroth and AzerothRoutesSettings.continents.Kalimdor)
 
 -- Sample the character in Thunder Bluff with multiple unfinished objectives.
 -- Simulate Wrath returning 0,0 while a different local map is selected.

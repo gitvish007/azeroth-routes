@@ -1,4 +1,4 @@
-Azeroth Routes v3.6 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.7 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -22,8 +22,9 @@ hide objectives. Each activity shows the filters that apply to it.
 
 • Dungeons and Raids show Expansion. Choose Classic, Burning Crusade, Wrath
   or a combination to select instance entrances.
-• Exploration shows Continent. Choose Eastern Kingdoms, Kalimdor or both.
-  Both start enabled. Outland currently covers dungeon and raid entrances only.
+• Exploration shows Continent. Choose any combination of Eastern Kingdoms,
+  Kalimdor and Outland. All three start enabled. On upgrade from v3.6,
+  selecting both previous continents also enables Outland.
 • Mixed activities show both rows. For Classic dungeons and Eastern Kingdoms
   exploration, check Dungeons and Exploration. Select only Classic under
   Expansion and only Eastern Kingdoms under Continent. Eversong Woods,
@@ -64,9 +65,18 @@ Onyxia uses the level 80 encounter in 3.3.5a; a previously earned level 60
 achievement also counts. Onyxia is listed under Classic. The Culling of
 Stratholme is listed under Wrath.
 
+Explore Outland
+In Interface Options, select Exploration and select Outland under Continent.
+For only Outland exploration, enter /aroute filter exploration followed by
+/aroute continent outland. The arrow points to the nearest missing discovery
+while you are outdoors in Outland. It advances on the client’s exploration
+credit, including individual areas of partially completed zone achievements.
+Shattrath City counts toward Explore Terokkar Forest.
+
 Burning Crusade dungeon and raid entrances
 Outland has 13 dungeons and five raids. The tour begins at Hellfire Citadel.
-The overview's dotted links show the order of the entrances. Check each pin
+Pins 1–18 are the entrances. Pins 19–155 mark the exploration areas in all
+seven zones. The full overview connects the numbered stops. Check each pin
 for local directions, especially in Coilfang Reservoir and Tempest Keep.
 Old Hillsbrad Foothills (Kalimdor #269), The Black Morass (Kalimdor #270),
 and Magisters' Terrace (Eastern Kingdoms #3) use their original pin numbers.
@@ -104,7 +114,7 @@ Commands
 /aroute help                       Show one bullet per command in chat
 /aroute options                    Open the in-game settings
 /aroute expansion tbc              Track Burning Crusade instances
-/aroute continent ek               Track exploration in the Eastern Kingdoms
+/aroute continent outland          Track exploration in Outland
 /aroute outland                    Browse Outland on the world map
 /aroute filter raids               Raids only; use settings for mixed categories
 /aroute filter all                  All categories; none clears the selection
@@ -125,7 +135,7 @@ Commands
 /aroute reset                      Show the tracker in its default position
 
 The expansion presets are classic, tbc, wrath, all and none. The continent
-presets are ek, kalimdor, all and none. The zone command also accepts done and
+presets are ek, kalimdor, outland, all and none. The zone command also accepts done and
 auto. Numbered pins still work with /aroute. Browsing another continent keeps
 the tracker on the character’s physical continent.
 

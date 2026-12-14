@@ -165,7 +165,8 @@ relog({overrides = {["Azeroth|Sunwell|portal|Magisters’ Terrace"] = 'redo'}})
 check(session.HasInstanceRepeats('party'), true, 'restored Magisters’ Terrace repeat from older save')
 check(session.Override(east,3), 'redo', 'stable restored entrance key')
 set(east, 3, 'auto')
-totals(outland, 18, 18, 0)
+local outlandTotal = AzerothRouteData[outland].numbered
+totals(outland, outlandTotal, outlandTotal, 0)
 for _, entry in ipairs({{kal,287,689}, {kal,288,687}, {east,359,686}, {east,360,685}, {east,361,688}}) do
     local key, n, achievement = unpack(entry)
     record[achievement] = 'open'

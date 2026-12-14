@@ -28,7 +28,7 @@ local function trackingSelected()
     local filter = settings.filter
     local expansions = settings.expansions
     local exploration = settings.continents
-    return (filter.exploration and (exploration.Azeroth or exploration.Kalimdor))
+    return (filter.exploration and (exploration.Azeroth or exploration.Kalimdor or exploration.Expansion01))
         or ((filter.dungeons or filter.raids) and (expansions.classic or expansions.tbc or expansions.wrath))
 end
 local render

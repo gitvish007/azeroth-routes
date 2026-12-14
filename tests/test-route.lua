@@ -171,11 +171,12 @@ assert(not tracker:IsShown() and not AzerothRoutesSettings.filter.dungeons, 'res
 assert(AzerothRouteProgress.Override('Kalimdor',2) == 'done', 'reset preserves route progress')
 command('filter all')
 setLocation('ShattrathCity','Shattrath City');fire('PLAYER_ENTERING_WORLD');assert(tracker:IsShown())
+command('filter dungeons')
 command('expansion tbc'); command('outland next'); pointerIs('Next #1'); assert(mapFile=='Hellfire')
 command('ek 63'); assert(mapFile=='Hellfire', 'Classic dungeon pin hidden under Burning Crusade')
 command('expansion classic'); command('outland next')
 assert(mapFile=='Expansion01' and AzerothRoutesSettings.expansions.classic and not AzerothRoutesSettings.expansions.tbc)
-command('expansion all'); command('ek 279'); assert(mapFile=='Stormwind' and tracker:IsShown())
+command('expansion all'); command('filter all'); command('ek 279'); assert(mapFile=='Stormwind' and tracker:IsShown())
 setLocation('Dalaran','Dalaran');fire('PLAYER_ENTERING_WORLD');assert(not tracker:IsShown())
 -- Combat-log listening is scoped to actual instance type and active repeat.
 setLocation('Ragefire','Ragefire Chasm','party','Ragefire Chasm');fire('PLAYER_ENTERING_WORLD')
@@ -257,3 +258,13 @@ checkArrow(4) -- a TBC-introduced zone with Classic selected for instances
 command('continent kalimdor')
 assert(not arrow:IsShown(), 'the EK arrow disappears when only Kalimdor exploration is selected')
 print('Passed Eversong navigation to Stratholme and Zul\'Mashar, scoped filters, and TBC starter-zone exploration.')
+
+-- Only Outland exploration is active, so all three expansion checkboxes may be off.
+command('continent outland'); command('expansion none')
+setLocation('Hellfire', 'Hellfire Peninsula'); fire('ZONE_CHANGED_NEW_AREA')
+command('redo "Thrallmar"')
+local nextOutland = AzerothRoutesSettings.indices.Expansion01
+assert(AzerothRouteData.Expansion01.stops[nextOutland][3] == 'Thrallmar')
+assert(tracker:IsShown() and arrow.visible, 'Outland-only exploration activates the HUD')
+command('done "Thrallmar"')
+assert(tracker:IsShown() and not arrow.visible, 'all selected discoveries complete')

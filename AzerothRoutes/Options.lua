@@ -102,7 +102,7 @@ local function draw()
     else
         local instances = scope ~= 'zones' and (listedFilter.dungeons or listedFilter.raids)
         local expansions = listedExpansions.classic or listedExpansions.tbc or listedExpansions.wrath
-        local regions = listedContinents.Azeroth or listedContinents.Kalimdor
+        local regions = listedContinents.Azeroth or listedContinents.Kalimdor or listedContinents.Expansion01
         if (instances and expansions) or (listedFilter.exploration and regions) then
             pageLabel:SetText('No matches')
         elseif instances and listedFilter.exploration then
@@ -274,7 +274,7 @@ end
 local function filterRow(title, hint)
     local row = CreateFrame('Frame', nil, panel)
     row:SetPoint('TOPLEFT', panel, 'TOPLEFT', 0, -64)
-    row:SetWidth(350)
+    row:SetWidth(370)
     row:SetHeight(26)
     row.hint = hint
     label(title, 'GameFontNormal', 16, 8, row)
@@ -309,6 +309,7 @@ local function buildWidgets()
     continentRow = filterRow('Continent', 'Applies to exploration stops and whole zones.')
     checkbox('Azeroth', 'Eastern Kingdoms', 83, 0, continentButtons, bindings.getContinents, bindings.setContinents, continentRow)
     checkbox('Kalimdor', 'Kalimdor', 217, 0, continentButtons, bindings.getContinents, bindings.setContinents, continentRow)
+    checkbox('Expansion01', 'Outland', 292, 0, continentButtons, bindings.getContinents, bindings.setContinents, continentRow)
     label('Manage', 'GameFontNormal', 16, 124)
     stopButton = button('Individual stops', 83, 118, 117, function() scope = 'stops'; rebuild() end)
     zoneButton = button('Whole zones', 204, 118, 110, function() scope = 'zones'; rebuild() end)

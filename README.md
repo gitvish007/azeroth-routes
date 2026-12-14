@@ -21,10 +21,10 @@ The add-on reads earned dungeon, raid and exploration achievements from WoW when
 Open **Interface → AddOns → Azeroth Routes**, or type `/aroute options`. Check any combination of **Dungeons**, **Raids**, and **Exploration**.
 
 - **Dungeons or Raids** shows **Expansion**. Choose any combination of Classic, Burning Crusade and Wrath for instance entrances.
-- **Exploration** shows **Continent**. Choose Eastern Kingdoms, Kalimdor or both. Eastern Kingdoms includes Eversong Woods and Ghostlands. Outland currently offers dungeon and raid entrances only.
+- **Exploration** shows **Continent**. Choose any combination of Eastern Kingdoms, Kalimdor and Outland.
 - **Mixed activities** show both filters. To explore Eastern Kingdoms while running Classic dungeons, check **Dungeons** and **Exploration**, then select only **Classic** under Expansion and only **Eastern Kingdoms** under Continent.
 
-Map pins, the progress count and the tracker use this character’s selections. Both exploration continents start enabled. To change progress, search for a stop or choose **Whole zones**, select an item and use **Reset / redo**, **Mark done**, or **Use achievement**.
+Map pins, the progress count and the tracker use this character’s selections. New characters start with all three continents enabled. On upgrade from v3.6, Outland is included if both previous continents were selected. To change progress, search for a stop or choose **Whole zones**, select an item and use **Reset / redo**, **Mark done**, or **Use achievement**.
 
 ## Follow the navigation window
 
@@ -53,7 +53,13 @@ Onyxia’s original raid location hosts the level 80 encounter in Wrath. The tra
 | Kalimdor | Old Hillsbrad Foothills (#269), The Black Morass (#270) | The Battle for Mount Hyjal |
 | Eastern Kingdoms | Magisters’ Terrace (#3) | Karazhan, Zul’Aman, Sunwell Plateau |
 
-Type `/aroute outland` to browse all 18 Outland entrances, or `/aroute outland next` to open the nearest unfinished entrance matching your filters when you are in Outland. Dotted links on its overview show direct connections between entrances. Hover a pin for directions through underwater passages, raised platforms, or separate wings.
+### Explore Outland
+
+In `/aroute options`, select **Exploration** and **Continent → Outland**. To track only Outland exploration from chat, enter `/aroute filter exploration` followed by `/aroute continent outland`. While outdoors in Outland, the arrow points to the nearest area your character still needs. When WoW grants exploration credit, the tracker advances. A completed zone achievement clears all its stops.
+
+Outland includes 137 exploration areas across Hellfire Peninsula, Zangarmarsh, Terokkar Forest, Nagrand, Blade’s Edge Mountains, Netherstorm and Shadowmoon Valley. Shattrath City counts toward Explore Terokkar Forest. Pins **1–18** identify the original dungeon and raid entrances. Pins **19–155** identify exploration stops. Type `/aroute outland` for the continent overview or `/aroute next` for your target’s zone map.
+
+Each waypoint was checked against the outdoor terrain area IDs accepted by its Wrath exploration criterion. [Build 12340 terrain data](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/maps)
 
 The expansion filter uses each instance’s original expansion. Onyxia appears under Classic and The Culling of Stratholme appears under Wrath.
 
@@ -66,7 +72,7 @@ Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options.
 | `/aroute help` | Print one bullet per command in chat. |
 | `/aroute next` | Open the map at the current target. |
 | `/aroute expansion tbc` | Select Burning Crusade instances. Other presets are `classic`, `wrath`, `all`, and `none`. |
-| `/aroute continent ek` | Select Eastern Kingdoms exploration. Other presets are `kalimdor`, `all`, and `none`. |
+| `/aroute continent outland` | Select Outland exploration. Other presets are `ek`, `kalimdor`, `all`, and `none`. |
 | `/aroute filter raids` | Track only raids. Other presets are `dungeons`, `exploration`, `all`, and `none`. Use the checkboxes for a mix. |
 | `/aroute redo "Molten Core"` | Queue a repeat. Your group’s Ragnaros kill completes it. |
 | `/aroute redo "Ragefire Chasm"` | Reopen a dungeon, even with an earned achievement. |
@@ -84,4 +90,4 @@ Run `python3 tools/package.py` from the repository to create an installable ZIP 
 for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 ```
 
-The routes track 669 objectives across 611 exploration stops, 43 dungeon entrances and 15 raid entrances. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. Expanded map controls, dungeon wing rules, and travel instructions are in [the in-game add-on guide](AzerothRoutes/README.txt).
+The routes track 806 objectives across 748 exploration stops, 43 dungeon entrances and 15 raid entrances. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. Expanded map controls, dungeon wing rules, and travel instructions are in [the in-game add-on guide](AzerothRoutes/README.txt).

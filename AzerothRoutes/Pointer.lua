@@ -109,10 +109,16 @@ end
 
 function pointer:NormalizeContinents(value)
     if type(value) == "table" then
-        return {Azeroth = value.Azeroth == true, Kalimdor = value.Kalimdor == true}
+        local eastern, kalimdor = value.Azeroth == true, value.Kalimdor == true
+        -- In v3.6, selecting both continents meant all exploration. Keep that
+        -- intent on upgrade and preserve an explicit Outland choice on reload.
+        local outland = value.Expansion01
+        if outland == nil then outland = eastern and kalimdor end
+        return {Azeroth = eastern, Kalimdor = kalimdor, Expansion01 = outland == true}
     end
     local all = value == nil or value == "all"
-    return {Azeroth = all or value == "ek", Kalimdor = all or value == "kalimdor"}
+    return {Azeroth = all or value == "ek", Kalimdor = all or value == "kalimdor",
+            Expansion01 = all or value == "outland"}
 end
 
 function pointer:Matches(key, point, activities, expansions, continents)

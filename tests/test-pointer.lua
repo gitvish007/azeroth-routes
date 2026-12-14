@@ -164,12 +164,28 @@ assert(pointer:Nearest("Kalimdor","dungeons", tbc) == 269)
 assert(pointer:Nearest("Kalimdor","dungeons", wrath) == 271)
 assert(pointer:Nearest("Kalimdor","raids", tbc) == 289)
 local out = AzerothRouteData.Expansion01
-for n = 1, out.numbered do
+local instances = {dungeons = true, raids = true}
+for n = 1, 18 do
     local stop = out.stops[n]
+    assert(stop[4] == "portal" or stop[4] == "raid", "keep the original Outland entrance numbers")
     mapFile, actualZone = stop[2], out.zones[stop[2]][1]
     px, py = stop[5]/100, stop[6]/100
     pointer:SamplePosition("Expansion01",false)
-    assert(pointer:Nearest("Expansion01","all",tbc) == n, "nearest Outland portal "..n)
+    assert(pointer:Nearest("Expansion01",instances,tbc) == n, "nearest Outland portal "..n)
 end
-assert(pointer:Nearest("Expansion01","all",wrath) == nil)
+assert(pointer:Nearest("Expansion01",instances,wrath) == nil)
 print('Passed geographically colocated expansion filters and nearest targeting at every Outland entrance.')
+
+-- v3.6 stored only two continent flags. Extend a previous all selection on
+-- upgrade and respect both narrower selections and a later explicit opt-out.
+local function checkContinents(saved, eastern, kalimdor, outland)
+    local flags = pointer:NormalizeContinents(saved)
+    assert(flags.Azeroth == eastern and flags.Kalimdor == kalimdor and flags.Expansion01 == outland)
+end
+checkContinents(nil, true, true, true)
+checkContinents({Azeroth = true, Kalimdor = true}, true, true, true)
+checkContinents({Azeroth = true}, true, false, false)
+checkContinents({Kalimdor = true}, false, true, false)
+checkContinents({}, false, false, false)
+checkContinents({Azeroth = true, Kalimdor = true, Expansion01 = false}, true, true, false)
+checkContinents(pointer:NormalizeContinents("outland"), false, false, true)
