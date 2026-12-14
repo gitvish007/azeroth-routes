@@ -6,7 +6,7 @@ A World of Warcraft 3.3.5a add-on for following dungeon, raid and exploration ro
 
 Download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gvishaal7/wow-dungeon-routes/releases/latest).
 
-Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection. Click the tracker or type `/aroute next` to open your next stop’s zone map. Existing `/kroute` commands and macros also work.
+Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection. Click the tracker or type `/aroute next` to open your next stop’s zone map. Starting with v3.6, replace `/kroute` with `/aroute` in existing macros.
 
 ### Upgrading from KalimdorRoute (v3.1 or earlier)
 
@@ -18,9 +18,23 @@ The add-on reads earned dungeon, raid and exploration achievements from WoW when
 
 ## Pick what to track
 
-Open **Interface → AddOns → Azeroth Routes**, or type `/aroute options`. Check any combination of **Dungeons**, **Raids**, and **Exploration**. Choose one or more expansions in the second row: **Classic**, **Burning Crusade**, or **Wrath**. For a TBC raid run, check **Raids** and **Burning Crusade** only. The expansion settings start with all three checked on upgrade. Your selection applies to the map pins, progress count, and navigation arrow for this character. Search for a raid, dungeon, exploration stop, or whole exploration zone. Select it and use **Reset / redo**, **Mark done**, or **Use achievement**.
+Open **Interface → AddOns → Azeroth Routes**, or type `/aroute options`. Check any combination of **Dungeons**, **Raids**, and **Exploration**.
 
-The tracker updates as you move. It compares entrance and exploration coordinates in yards and prefers objectives on your current landmass. For example, in Thunder Bluff with both dungeons unfinished, **Dungeons** points to Wailing Caverns before Ragefire Chasm. The numbers on the map still identify the original route order. Entering a dungeon or raid puts navigation in standby. The map overlay and arrow disappear, position polling and full achievement scans stop, and the add-on releases its active route texture. A lightweight combat listener can record queued repeats of the current instance type. On exit the add-on refreshes credit and resumes your saved visibility and categories.
+- **Dungeons or Raids** shows **Expansion**. Choose any combination of Classic, Burning Crusade and Wrath for instance entrances.
+- **Exploration** shows **Continent**. Choose Eastern Kingdoms, Kalimdor or both. Eastern Kingdoms includes Eversong Woods and Ghostlands. Outland currently offers dungeon and raid entrances only.
+- **Mixed activities** show both filters. To explore Eastern Kingdoms while running Classic dungeons, check **Dungeons** and **Exploration**, then select only **Classic** under Expansion and only **Eastern Kingdoms** under Continent.
+
+Map pins, the progress count and the tracker use this character’s selections. Both exploration continents start enabled. To change progress, search for a stop or choose **Whole zones**, select an item and use **Reset / redo**, **Mark done**, or **Use achievement**.
+
+## Follow the navigation window
+
+The tracker checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Map numbers identify the original route order.
+
+The arrow gives a compass bearing across zones on your continent. From Eversong Woods it can point toward Stratholme or Zul’Mashar in Eastern Plaguelands. Straight-line yardage appears when you and the target share the same terrain. Across separate travel regions, follow the bearing and consult the pin’s travel notes for the crossing.
+
+The window starts locked and still opens the target map when clicked. To move it, type `/aroute unlock`, drag it into place and type `/aroute lock`. **Reset position** in settings or `/aroute reset` enables tracking and restores the window near the top center of the screen. Your filters and completion progress are preserved.
+
+Entering a dungeon or raid puts navigation in standby. The map overlay and arrow disappear, position polling and full achievement scans stop, and the add-on releases its active route texture. A lightweight combat listener can record queued repeats of the current instance type. On exit the add-on refreshes credit and resumes your saved visibility and categories.
 
 ## Classic raids
 
@@ -41,7 +55,7 @@ Onyxia’s original raid location hosts the level 80 encounter in Wrath. The tra
 
 Type `/aroute outland` to browse all 18 Outland entrances, or `/aroute outland next` to open the nearest unfinished entrance matching your filters when you are in Outland. Dotted links on its overview show direct connections between entrances. Hover a pin for directions through underwater passages, raised platforms, or separate wings.
 
-The expansion filter uses each instance’s original expansion. Onyxia stays in the Classic selection and The Culling of Stratholme is in Wrath. Existing exploration pins use the expansion of their zone, including the blood elf and draenei starting areas and Quel’Danas. Outland currently covers instance entrances.
+The expansion filter uses each instance’s original expansion. Onyxia appears under Classic and The Culling of Stratholme appears under Wrath.
 
 ## Repeat a dungeon or raid
 
@@ -49,9 +63,10 @@ Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options.
 
 | Command | What it does |
 | --- | --- |
-| `/aroute help` | List commands in chat. |
+| `/aroute help` | Print one bullet per command in chat. |
 | `/aroute next` | Open the map at the current target. |
-| `/aroute expansion tbc` | Select Burning Crusade. Other presets are `classic`, `wrath`, `all`, and `none`. Combine expansions in the options panel. |
+| `/aroute expansion tbc` | Select Burning Crusade instances. Other presets are `classic`, `wrath`, `all`, and `none`. |
+| `/aroute continent ek` | Select Eastern Kingdoms exploration. Other presets are `kalimdor`, `all`, and `none`. |
 | `/aroute filter raids` | Track only raids. Other presets are `dungeons`, `exploration`, `all`, and `none`. Use the checkboxes for a mix. |
 | `/aroute redo "Molten Core"` | Queue a repeat. Your group’s Ragnaros kill completes it. |
 | `/aroute redo "Ragefire Chasm"` | Reopen a dungeon, even with an earned achievement. |

@@ -27,7 +27,9 @@ end
 local function trackingSelected()
     local filter = settings.filter
     local expansions = settings.expansions
-    return (filter.dungeons or filter.raids or filter.exploration) and (expansions.classic or expansions.tbc or expansions.wrath)
+    local exploration = settings.continents
+    return (filter.exploration and (exploration.Azeroth or exploration.Kalimdor))
+        or ((filter.dungeons or filter.raids) and (expansions.classic or expansions.tbc or expansions.wrath))
 end
 local render
 local function updatePointer()
@@ -142,7 +144,7 @@ local function selectStop(key, index, zoom)
 end
 
 local function visibleStop(key, point)
-    return pointer:Matches(key, point, settings.filter, settings.expansions)
+    return pointer:Matches(key, point, settings.filter, settings.expansions, settings.continents)
 end
 
 local function adjacent(key, index, step)
@@ -157,7 +159,7 @@ local function updateTargets()
     pointer:SamplePosition(playerRoute, not WorldMapFrame:IsShown())
     local changed = false
     for key, route in pairs(routes) do
-        local target = pointer:Nearest(key, settings.filter, settings.expansions)
+        local target = pointer:Nearest(key, settings.filter, settings.expansions, settings.continents)
         if targets[key] ~= target then changed = true end
         targets[key] = target
         local index = settings.indices[key]
@@ -217,6 +219,11 @@ end
 
 local function setExpansions(value)
     settings.expansions = pointer:NormalizeExpansions(value)
+    filtersChanged()
+end
+
+local function setContinents(value)
+    settings.continents = pointer:NormalizeContinents(value)
     filtersChanged()
 end
 
@@ -445,7 +452,7 @@ render = function()
         upcoming:Hide()
         overview:Hide()
         nextButton:Hide()
-        title:SetText(trackingSelected() and "No matching objectives here" or "No tracking categories selected")
+        title:SetText(trackingSelected() and "No matching objectives here" or "Choose tracking filters in /aroute options")
         return
     end
     local prefix = 'Viewing'
@@ -495,9 +502,11 @@ local function initializeSettings()
     settings = AzerothRoutesSettings
     progress.BindOverrides(settings)
     settings.enabled = settings.enabled ~= false
+    settings.pointerLocked = settings.pointerLocked ~= false
     settings.filter = pointer:NormalizeFilter(settings.filter)
     if type(settings.indices) ~= "table" then settings.indices = {} end
     settings.expansions = pointer:NormalizeExpansions(settings.expansions)
+    settings.continents = pointer:NormalizeContinents(settings.continents)
     settings.indices.Kalimdor = settings.indices.Kalimdor or settings.index
     for key in pairs(routes) do
         following[key] = true
@@ -546,18 +555,34 @@ end
 
 local function bindControls()
     local function getContinent() return playerRoute end
+    local function setLocked(value)
+        settings.pointerLocked = value
+        pointer:SetLocked(value)
+        AzerothRouteOptions.Refresh()
+    end
+    local function resetPosition()
+        settings.pointerPosition = nil
+        pointer:ResetPosition()
+        settings.enabled = true
+        syncProgress(true)
+    end
     AzerothRouteOptions.Initialize({
         getFilter = function() return settings.filter end,
         setFilter = setFilter,
         getExpansions = function() return settings.expansions end, setExpansions = setExpansions,
+        getContinents = function() return settings.continents end, setContinents = setContinents,
         setStop = changeOverride,
         setZone = changeZoneOverride,
         getContinent = getContinent,
+        getLocked = function() return settings.pointerLocked end,
+        setLocked = setLocked, resetPosition = resetPosition,
     })
     AzerothRouteCommands.Bind({
         getContinent = getContinent, setStop = changeOverride, setZone = changeZoneOverride, setDungeon = changeDungeon,
+        setLocked = setLocked, resetPosition = resetPosition,
         setFilter = setFilter,
         getExpansions = function() return settings.expansions end, setExpansions = setExpansions,
+        getContinents = function() return settings.continents end, setContinents = setContinents,
         visibility = function(mode)
             settings.enabled = mode == "show" or (mode == "toggle" and not settings.enabled)
             if settings.enabled then syncProgress(true) else updatePointer(); render() end
@@ -568,7 +593,7 @@ local function bindControls()
                 return
             end
             if number and not visibleStop(key, routes[key].stops[number]) then
-                DEFAULT_CHAT_FRAME:AddMessage("This stop is hidden by your filters. Use /aroute options to select its activity and expansion.")
+                DEFAULT_CHAT_FRAME:AddMessage("This stop is hidden by your filters. Type /aroute options to change your selection.")
                 return
             end
             settings.enabled = true

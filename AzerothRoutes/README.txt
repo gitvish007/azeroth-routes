@@ -1,10 +1,10 @@
-Azeroth Routes v3.5 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.6 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
 Interface/AddOns/. Check for Interface/AddOns/AzerothRoutes/AzerothRoutes.toc.
 Enable Azeroth Routes at character selection. Type /aroute next to open the
-map for your next stop. Existing /kroute commands and macros also work.
+map for your next stop. Replace /kroute with /aroute in existing macros.
 
 Upgrading from KalimdorRoute (v3.1 or earlier)
 With WoW closed, move the old KalimdorRoute add-on folder out of Interface/AddOns/
@@ -17,14 +17,21 @@ WoW supplies earned achievement credit even when you start with fresh settings.
 
 Choose what to track
 Open Interface > AddOns > Azeroth Routes, or type /aroute options.
-Check any combination of Dungeons, Raids and Exploration. Clear all three
-to hide objectives. The map, tracker and completion count use your selection. Search for an individual stop or choose Whole zones to manage
-a zone’s exploration. Select an item and click Reset / redo, Mark done or
-Use achievement. Changes apply immediately and are saved for this character.
+Check any combination of Dungeons, Raids and Exploration. Clear all three to
+hide objectives. Each activity shows the filters that apply to it.
 
-Choose Classic, Burning Crusade or Wrath in the Expansion row. You can check
-multiple expansions. For TBC raids only, select Raids and Burning Crusade.
-Each character starts with all expansions enabled and keeps its activity settings.
+• Dungeons and Raids show Expansion. Choose Classic, Burning Crusade, Wrath
+  or a combination to select instance entrances.
+• Exploration shows Continent. Choose Eastern Kingdoms, Kalimdor or both.
+  Both start enabled. Outland currently covers dungeon and raid entrances only.
+• Mixed activities show both rows. For Classic dungeons and Eastern Kingdoms
+  exploration, check Dungeons and Exploration. Select only Classic under
+  Expansion and only Eastern Kingdoms under Continent. Eversong Woods,
+  Ghostlands and Eastern Plaguelands all qualify for exploration.
+
+The map, tracker and completion count use this character’s selections. Search
+for an individual stop or choose Whole zones to manage a zone’s exploration.
+Select an item and click Reset / redo, Mark done or Use achievement.
 
 Find the nearest unfinished objective
 The tracker compares your position to unfinished entrance and discovery
@@ -33,14 +40,22 @@ From Thunder Bluff, Wailing Caverns is closer than Ragefire Chasm when both are
 unfinished. Inside dungeons and raids, navigation pauses automatically.
 While browsing another map outdoors, the tracker can use your last fix or
 zone center. Without a usable location it falls back to numbered route order.
-Distances are straight-line yards. Follow the roads and use the travel notes
-on the pin when terrain, boats or portals intervene.
+With an outdoor position and facing, the arrow gives a compass bearing to a
+target anywhere on your continent. From Eversong Woods it can point toward
+Stratholme or Zul’Mashar in Eastern Plaguelands. Straight-line yardage appears
+when the player and target share terrain. Use the pin’s travel notes for
+crossings between separate regions.
 
-Click the tracker or type /aroute next to open the target’s zone map. Drag the
-tracker to move it. The gold map number identifies the current target. Hover
-a number for its status, coordinates and travel notes. Alternate entrances
-marked + are optional. The bearing arrow resumes when the client supplies
-comparable outdoor coordinates and a facing direction.
+Click the tracker or type /aroute next to open the target’s zone map. The gold
+map number identifies the current target. Hover a number for its status,
+coordinates and travel notes. Alternate entrances marked + are optional.
+
+Move or recover the navigation window
+The tracker starts locked. Clear Lock position in settings or type
+/aroute unlock, drag the window into place, then use /aroute lock. Clicking a locked
+tracker still opens the target map. Reset position in settings or /aroute reset
+enables tracking and restores its default location near the top center of the
+screen. It preserves the character’s lock setting, filters and progress.
 
 Classic raid entrances
 Kalimdor: Onyxia's Lair, Ruins of Ahn'Qiraj (AQ20), Temple of Ahn'Qiraj (AQ40).
@@ -56,8 +71,7 @@ for local directions, especially in Coilfang Reservoir and Tempest Keep.
 Old Hillsbrad Foothills (Kalimdor #269), The Black Morass (Kalimdor #270),
 and Magisters' Terrace (Eastern Kingdoms #3) use their original pin numbers.
 The four additional raids in Azeroth are The Battle for Mount Hyjal, Karazhan,
-Zul'Aman, and Sunwell Plateau. Existing exploration stops use their zone's
-expansion; Outland currently tracks dungeons and raids.
+Zul'Aman, and Sunwell Plateau.
 
 Inside dungeons and raids
 The add-on hides the map pins and tracker, releases the active route overlay,
@@ -87,9 +101,10 @@ also be marked done there. Right-click a completed pin to reopen it or an open
 pin to mark it done. Shift-right-click restores achievement tracking.
 
 Commands
-/aroute help                       List commands and their functions
+/aroute help                       Show one bullet per command in chat
 /aroute options                    Open the in-game settings
-/aroute expansion tbc              Burning Crusade only; classic/wrath/all/none also work
+/aroute expansion tbc              Track Burning Crusade instances
+/aroute continent ek               Track exploration in the Eastern Kingdoms
 /aroute outland                    Browse Outland on the world map
 /aroute filter raids               Raids only; use settings for mixed categories
 /aroute filter all                  All categories; none clears the selection
@@ -102,11 +117,17 @@ Commands
 /aroute ek                         Browse the Eastern Kingdoms
 /aroute kalimdor next              Open the current Kalimdor target
 /aroute ek 279                     Inspect numbered pin 279
-/aroute show / hide / toggle       Control tracker and pin visibility
+/aroute show                       Show tracking
+/aroute hide                       Hide tracking
+/aroute toggle                     Switch tracking on or off
+/aroute lock                       Lock the tracker in place
+/aroute unlock                     Allow dragging the tracker
+/aroute reset                      Show the tracker in its default position
 
-The zone command also accepts done and auto. The previous numbered commands
-and /kroute alias continue to work. Browsing another continent keeps the
-tracker on the character’s physical continent.
+The expansion presets are classic, tbc, wrath, all and none. The continent
+presets are ek, kalimdor, all and none. The zone command also accepts done and
+auto. Numbered pins still work with /aroute. Browsing another continent keeps
+the tracker on the character’s physical continent.
 
 The route uses build 12340 WorldMapArea, WorldMapTransforms, AreaTrigger,
 Achievement and Achievement_Criteria records. It matches dungeon portals to

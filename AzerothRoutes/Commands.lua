@@ -19,13 +19,31 @@ local function say(text)
 end
 
 local function help()
-    say("Azeroth Routes — /aroute (or /kroute). No argument opens your continent map.")
-    say("next: open your next stop. [ek|kalimdor|outland] [next|#]: browse a continent or numbered pin.")
-    say('redo "name": reopen. done "name": mark complete. auto "name": use achievement credit.')
-    say('Example: /aroute redo "Ragefire Chasm". Use a wing name for one wing, or zone "Durotar" for exploration.')
-    say("filter all|none|dungeons|raids|exploration: choose a preset. options: combine categories.")
-    say("expansion all|none|classic|tbc|wrath: choose expansions to track. Use options to combine them.")
-    say("show / hide / toggle: show or hide tracking. help: show these commands.")
+    say("Azeroth Routes commands")
+    say("• /aroute — Open your continent map.")
+    say("• /aroute next — Open your next unfinished stop.")
+    say("• /aroute ek — Open the Eastern Kingdoms map.")
+    say("• /aroute kalimdor — Open the Kalimdor map.")
+    say("• /aroute outland — Open the Outland map.")
+    say("• /aroute ek next — Add next or a pin number after any continent to open that stop.")
+    say("• /aroute 42 — Open pin 42 on your continent.")
+    say("• /aroute options — Open settings and combine filters.")
+    say("• /aroute filter <preset> — Track dungeons, raids, exploration, all or none.")
+    say("• /aroute expansion <preset> — Select classic, tbc, wrath, all or none for instances.")
+    say("• /aroute continent <preset> — Select ek, kalimdor, all or none for exploration.")
+    say('• /aroute redo "name" — Reopen a stop, e.g. "Ragefire Chasm".')
+    say('• /aroute done "name" — Mark a stop complete.')
+    say('• /aroute auto "name" — Restore achievement tracking for a stop.')
+    say('• /aroute redo zone "name" — Reopen a zone’s exploration stops.')
+    say('• /aroute done zone "name" — Mark a zone’s exploration complete.')
+    say('• /aroute auto zone "name" — Use achievement credit for a zone.')
+    say("• /aroute show — Show tracking.")
+    say("• /aroute hide — Hide tracking.")
+    say("• /aroute toggle — Switch tracking on or off.")
+    say("• /aroute lock — Prevent dragging the tracker.")
+    say("• /aroute unlock — Allow dragging the tracker.")
+    say("• /aroute reset — Show the tracker at its default position.")
+    say("• /aroute help — List these commands.")
 end
 
 local function normalize(name)
@@ -53,16 +71,19 @@ local function namedStop(key, query, action)
             end
         end
     end
-    -- Prioritize the selected expansions when the same name occurs more than once.
-    -- An unambiguous explicit override also works while tracking a different expansion.
+    -- A place and its instance can share a name. Keep instance-name commands
+    -- usable across activity modes; disambiguate by expansion or continent.
     local expansions = bindings.getExpansions()
+    local explorationContinents = bindings.getContinents()
     local group = #full > 0 and full or (#base > 0 and base or places)
     local matches = group
     for _, bucket in ipairs({full, base, places}) do
         local eligible = {}
         for _, match in ipairs(bucket) do
             local point = AzerothRouteData[match[1]].stops[match[2]]
-            if expansions[AzerothRoutePointer:Expansion(match[1], point)] then eligible[#eligible + 1] = match end
+            if AzerothRoutePointer:Matches(match[1], point, "all", expansions, explorationContinents) then
+                eligible[#eligible + 1] = match
+            end
         end
         if #eligible > 0 then
             matches, group = eligible, bucket
@@ -113,18 +134,25 @@ function commands.Bind(callbacks)
 end
 
 SLASH_AZEROTHROUTES1 = "/aroute"
-SLASH_AZEROTHROUTES2 = "/kroute"
 SlashCmdList.AZEROTHROUTES = function(input)
     local arg = normalize(input or "")
     if arg == "help" or not bindings then help(); return end
     if arg == "options" then AzerothRouteOptions.Open(); return end
     if arg == "show" or arg == "hide" or arg == "toggle" then bindings.visibility(arg); return end
+    if arg == "lock" or arg == "unlock" then bindings.setLocked(arg == "lock"); return end
+    if arg == "reset" then bindings.resetPosition(); return end
     local filter = arg:match("^filter%s+(%a+)$")
     if filter == "all" or filter == "none" or filter == "dungeons" or filter == "raids" or filter == "exploration" then bindings.setFilter(filter); return end
 
     local expansion = arg:match("^expansion%s+(%a+)$")
     if expansion == "all" or expansion == "none" or expansion == "classic" or expansion == "tbc" or expansion == "wrath" then
         bindings.setExpansions(expansion)
+        return
+    end
+
+    local continent = arg:match("^continent%s+(%a+)$")
+    if continent == "all" or continent == "none" or continent == "ek" or continent == "kalimdor" then
+        bindings.setContinents(continent)
         return
     end
 

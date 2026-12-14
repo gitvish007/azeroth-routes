@@ -107,8 +107,21 @@ function pointer:NormalizeExpansions(value)
     return {classic = all or value == "classic", tbc = all or value == "tbc", wrath = all or value == "wrath"}
 end
 
-function pointer:Matches(key, point, activities, expansions)
-    return self:Includes(point[4], activities) and (not expansions or expansions[self:Expansion(key, point)])
+function pointer:NormalizeContinents(value)
+    if type(value) == "table" then
+        return {Azeroth = value.Azeroth == true, Kalimdor = value.Kalimdor == true}
+    end
+    local all = value == nil or value == "all"
+    return {Azeroth = all or value == "ek", Kalimdor = all or value == "kalimdor"}
+end
+
+function pointer:Matches(key, point, activities, expansions, continents)
+    local kind = point[4]
+    if not self:Includes(kind, activities) then return false end
+    if kind == "explore" or kind == "start" then
+        return not continents or continents[key]
+    end
+    return not expansions or expansions[self:Expansion(key, point)]
 end
 
 local function completionLabel(filter)
@@ -160,7 +173,7 @@ function pointer:SamplePosition(key, mayChangeMap)
     positionX, positionY, positionRegion = x, y, region
 end
 
-function pointer:Nearest(key, filter, expansions)
+function pointer:Nearest(key, filter, expansions, continents)
     local route = AzerothRouteData[key]
     if not route then return nil, "order" end
     local map = AzerothRoutePointerMaps[key]
@@ -168,7 +181,7 @@ function pointer:Nearest(key, filter, expansions)
     local best, bestTransfer, bestDistance
     for n = 1, route.numbered do
         local stop = route.stops[n]
-        if stop[4] ~= "start" and self:Matches(key, stop, filter, expansions) and AzerothRouteProgress.Status(key, n) ~= "done" then
+        if stop[4] ~= "start" and self:Matches(key, stop, filter, expansions, continents) and AzerothRouteProgress.Status(key, n) ~= "done" then
             if not located then return n, "order" end
             -- Islands and phased map regions can be close on the continent art
             -- but require a boat or portal. Exhaust reachable terrain first.
@@ -192,12 +205,15 @@ local function directionToStop()
     local x, y, region = mapPosition(routeKey)
     if not x then return end
     local destination = map.zones[target[2]]
-    if not destination or not region or region ~= destination[5] then return end
+    if not destination or not region then return end
     local east = (target[7] - x) * map.width / 100
     local south = (target[8] - y) * map.height / 100
-    local yards = math.sqrt(east * east + south * south)
+    local distance = math.sqrt(east * east + south * south)
+    -- Separate travel regions (e.g. Quel'Thalas and the Plaguelands) share
+    -- compass coordinates on the continent map. Report yards only on common terrain.
+    local yards = region == destination[5] and distance or nil
     local facing = GetPlayerFacing()
-    if yards < 10 or not facing then return nil, yards end
+    if distance < 10 or not facing then return nil, yards end
     -- Client facing increases counterclockwise from north; frames rotate clockwise.
     local clockwise = math.atan2(east, -south) + facing
     local index = math.floor(clockwise * 8 / pi + 0.5) % 16
@@ -222,11 +238,36 @@ end
 
 local function savePosition()
     frame:StopMovingOrSizing()
+    frame.moving = false
     local x, y = frame:GetCenter()
     local ux, uy = UIParent:GetCenter()
     if x and y and ux and uy then
         settings.pointerPosition = {(x - ux) / UIParent:GetWidth(), (y - uy) / UIParent:GetHeight()}
     end
+end
+
+local function placeFrame(position)
+    frame:ClearAllPoints()
+    if type(position) == "table" and type(position[1]) == "number" and type(position[2]) == "number" then
+        frame:SetPoint("CENTER", UIParent, "CENTER", position[1] * UIParent:GetWidth(), position[2] * UIParent:GetHeight())
+    else
+        frame:SetPoint("TOP", UIParent, "TOP", 0, -90)
+    end
+end
+
+function pointer:SetLocked(locked)
+    if not frame then return end
+    if locked and frame.moving then savePosition() end
+    frame:SetMovable(not locked)
+end
+
+function pointer:ResetPosition()
+    if not frame then return end
+    if frame.moving then
+        frame:StopMovingOrSizing()
+        frame.moving = false
+    end
+    placeFrame(nil)
 end
 
 function pointer:Initialize(savedSettings, onClick)
@@ -235,16 +276,11 @@ function pointer:Initialize(savedSettings, onClick)
     frame = CreateFrame("Button", nil, UIParent)
     frame:SetWidth(294); frame:SetHeight(48)
     frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
+    self:SetLocked(settings.pointerLocked ~= false)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
     frame:RegisterForClicks("LeftButtonUp")
-    local position = settings.pointerPosition
-    if type(position) == "table" and type(position[1]) == "number" and type(position[2]) == "number" then
-        frame:SetPoint("CENTER", UIParent, "CENTER", position[1] * UIParent:GetWidth(), position[2] * UIParent:GetHeight())
-    else
-        frame:SetPoint("TOP", UIParent, "TOP", 0, -90)
-    end
+    placeFrame(settings.pointerPosition)
     local background = frame:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints(frame)
     background:SetTexture(0.06, 0.05, 0.04, 0.78)
@@ -260,8 +296,13 @@ function pointer:Initialize(savedSettings, onClick)
     detail:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 39, 6)
     detail:SetWidth(249)
     detail:SetJustifyH("LEFT"); detail:SetHeight(14)
-    frame:SetScript("OnDragStart", function(self) self.dragging = true; self:StartMoving() end)
-    frame:SetScript("OnDragStop", function(self) savePosition() end)
+    frame:SetScript("OnDragStart", function(self)
+        if settings.pointerLocked ~= false then return end
+        self.dragging, self.moving = true, true
+        self:StartMoving()
+    end)
+    frame:SetScript("OnDragStop", function(self) if self.moving then savePosition() end end)
+    frame:SetScript("OnHide", function(self) if self.moving then savePosition() end end)
     frame:SetScript("OnMouseDown", function(self) self.dragging = false end)
     frame:SetScript("OnClick", function(self) if not self.dragging and openTarget then openTarget() end end)
     frame:SetScript("OnEnter", function(self)
@@ -274,9 +315,11 @@ function pointer:Initialize(savedSettings, onClick)
                     or "Mark this exploration repeat done in Interface Options or on the map pin."
                 GameTooltip:AddLine(hint, 1, 0.87, 0.58, true)
             end
-            GameTooltip:AddLine("Arrow and yards show the direct bearing to the waypoint.", 0.86, 0.84, 0.76, true)
+            GameTooltip:AddLine("Arrow points directly to the waypoint. Yards appear on shared terrain.", 0.86, 0.84, 0.76, true)
         end
-        GameTooltip:AddLine("Click to open the route. Drag to move.", 0.86, 0.84, 0.76, true)
+        local hint = settings.pointerLocked ~= false and "Click to open the route. Position locked."
+            or "Click to open the route. Drag to move."
+        GameTooltip:AddLine(hint, 0.86, 0.84, 0.76, true)
         GameTooltip:Show()
     end)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)

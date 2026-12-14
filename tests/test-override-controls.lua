@@ -116,7 +116,7 @@ end
 WorldMapFrame:Hide()
 events.PLAYER_LOGIN.scripts.OnEvent(events.PLAYER_LOGIN, 'PLAYER_LOGIN')
 equal(SLASH_AZEROTHROUTES1, '/aroute', 'primary slash command')
-equal(SLASH_AZEROTHROUTES2, '/kroute', 'v3.1 command alias')
+equal(SLASH_AZEROTHROUTES2, nil, 'register only /aroute')
 equal(AzerothRoutesSettings.pointerPosition[1], 0.1, 'existing tracker position')
 override(kal, 2, nil)
 command(''); equal(viewedMap, kal, 'physical continent'); nextNumber(kal, nil)
@@ -160,10 +160,19 @@ command('redo "Missing dungeon"'); assert(messages[#messages]:find('No objective
 command('redo zone "Durotar"'); checkExplorationIn('Durotar', 'redo')
 command('auto zone "Durotar"'); checkExplorationIn('Durotar', nil)
 messages = {}; command('help')
-local help = table.concat(messages, ' ')
-for _, word in ipairs({'redo', 'done', 'auto', 'zone', 'filter', 'options', 'next', 'show', 'hide', 'toggle', 'help', 'kalimdor', 'ek', 'outland', 'expansion', 'tbc', 'classic', 'wrath'}) do
-    assert(help:find(word, 1, true), 'missing command help for '..word)
+local help = {}
+for i = 2, #messages do
+    local usage, description = messages[i]:match('^• (/aroute.-) — (.+)$')
+    assert(usage and description, 'one bullet and explanation per command: '..messages[i])
+    assert(not help[usage], 'duplicate help entry: '..usage)
+    help[usage] = description
 end
+for _, usage in ipairs({'', ' next', ' ek', ' kalimdor', ' outland', ' ek next', ' 42', ' redo "name"', ' done "name"', ' auto "name"',
+    ' redo zone "name"', ' done zone "name"', ' auto zone "name"', ' filter <preset>', ' options',
+    ' expansion <preset>', ' continent <preset>', ' show', ' hide', ' toggle', ' lock', ' unlock', ' reset', ' help'}) do
+    assert(help['/aroute'..usage], 'missing command bullet for /aroute'..usage)
+end
+assert(not table.concat(messages):find('/kroute', 1, true))
 
 -- Slash expansion presets preserve the independent category settings. Browsing
 -- Outland works from Azeroth and respects a filter that hides all its objectives.
@@ -193,6 +202,23 @@ command('outland '..ramparts); equal(viewedMap, 'Expansion01', 'never show exclu
 command('expansion none'); assert(not AzerothRoutesSettings.expansions.tbc)
 command('expansion wrath'); assert(AzerothRoutesSettings.expansions.wrath and not AzerothRoutesSettings.expansions.tbc)
 command('expansion all'); command('filter all')
+
+-- Karazhan is both a TBC raid and a discovery in Deadwind Pass.
+command('expansion none')
+command('continent ek')
+assert(AzerothRoutesSettings.continents.Azeroth and not AzerothRoutesSettings.continents.Kalimdor)
+assert(not AzerothRoutesSettings.expansions.classic and not AzerothRoutesSettings.expansions.tbc)
+command('redo "Karazhan"'); override(east, 310, 'redo'); override(east, 362, nil)
+command('auto "Karazhan"'); override(east, 310, nil)
+command('continent kalimdor')
+command('expansion tbc')
+assert(AzerothRoutesSettings.continents.Kalimdor and not AzerothRoutesSettings.continents.Azeroth)
+command('redo "Karazhan"'); override(east, 362, 'redo'); override(east, 310, nil)
+command('auto "Karazhan"'); override(east, 362, nil)
+command('continent none')
+command('redo "Razor Hill"'); override(kal, 6, 'redo') -- explicitly named, even when hidden
+command('auto "Razor Hill"'); override(kal, 6, nil)
+command('continent all'); command('expansion all')
 
 -- Sample the character in Thunder Bluff with multiple unfinished objectives.
 -- Simulate Wrath returning 0,0 while a different local map is selected.

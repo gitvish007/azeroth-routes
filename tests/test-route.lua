@@ -11,6 +11,13 @@ function methods:SetHeight(h) self.height=h end
 function methods:SetFrameLevel(n) self.level=n end
 function methods:GetWidth() return self.width or 1002 end
 function methods:GetHeight() return self.height or 668 end
+function methods:GetCenter() return self.centerX or 501, self.centerY or 334 end
+function methods:SetPoint(anchor, relative, relativeAnchor, x, y) self.lastAnchor = {anchor, relative, relativeAnchor, x, y} end
+function methods:ClearAllPoints() self.lastAnchor = nil end
+function methods:SetMovable(value) self.movable = value end
+function methods:SetClampedToScreen(value) self.clamped = value end
+function methods:StartMoving() assert(self.movable); self.inMotion = true end
+function methods:StopMovingOrSizing() self.inMotion = false end
 function methods:GetFrameLevel() return self.level or 1 end
 function methods:Hide() self.visible=false end
 function methods:Show() self.visible=true end
@@ -117,6 +124,9 @@ fire('PLAYER_LOGIN')
 assert(scans == 0 and not handlers.WORLD_MAP_UPDATE and not handlers.CRITERIA_UPDATE)
 assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
 assert(#objects == beforeLogin, 'standby created navigation UI')
+assert(AzerothRoutesSettings.pointerLocked, 'upgraded tracker locks without losing saved position')
+command('unlock'); assert(AzerothRoutesSettings.pointerLocked == false)
+command('lock'); assert(AzerothRoutesSettings.pointerLocked)
 command('kalimdor 2'); command('show'); tick(60)
 assert(mapFile == nil and scans == 0 and #objects == beforeLogin)
 setLocation('Ogrimmar','Orgrimmar');complete[629]=true
@@ -138,9 +148,31 @@ setLocation('SilvermoonCity','Silvermoon City');fire('ZONE_CHANGED_NEW_AREA');ti
 complete[868]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #3');assert(mapFile=='Sunwell')
 complete[661]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #4');assert(mapFile=='EversongWoods')
 command('hide');local _,tracker=widgetHeading();assert(not tracker:IsShown());command('show');assert(tracker:IsShown());pointerIs('Next #4')
+assert(tracker.clamped and not tracker.movable and tracker.lastAnchor[1] == 'CENTER')
+tracker.scripts.OnMouseDown(tracker); tracker.scripts.OnDragStart(tracker)
+assert(not tracker.inMotion and AzerothRoutesSettings.pointerPosition[1] == .2)
+command('unlock')
+tracker.scripts.OnDragStart(tracker)
+assert(tracker.movable and tracker.inMotion)
+tracker.centerX, tracker.centerY = 601, 234
+tracker.scripts.OnDragStop(tracker)
+assert(not tracker.inMotion and AzerothRoutesSettings.pointerPosition[1] == 100/1002)
+assert(AzerothRoutesSettings.pointerPosition[2] == -100/668)
+command('hide')
+command('reset')
+assert(tracker:IsShown() and tracker.lastAnchor[1] == 'TOP' and tracker.lastAnchor[5] == -90)
+assert(AzerothRoutesSettings.pointerPosition == nil and tracker.movable, 'reset preserved unlocked setting')
+tracker.scripts.OnDragStart(tracker); command('lock')
+assert(not tracker.movable and not tracker.inMotion and AzerothRoutesSettings.pointerPosition)
+command('reset'); tracker.scripts.OnDragStop(tracker)
+assert(not tracker.movable and AzerothRoutesSettings.pointerPosition == nil, 'late drag stop cannot undo reset')
+command('filter none'); command('reset')
+assert(not tracker:IsShown() and not AzerothRoutesSettings.filter.dungeons, 'reset leaves activity filters alone')
+assert(AzerothRouteProgress.Override('Kalimdor',2) == 'done', 'reset preserves route progress')
+command('filter all')
 setLocation('ShattrathCity','Shattrath City');fire('PLAYER_ENTERING_WORLD');assert(tracker:IsShown())
 command('expansion tbc'); command('outland next'); pointerIs('Next #1'); assert(mapFile=='Hellfire')
-command('ek 279'); assert(mapFile=='Hellfire', 'hidden Classic pin blocked')
+command('ek 63'); assert(mapFile=='Hellfire', 'Classic dungeon pin hidden under Burning Crusade')
 command('expansion classic'); command('outland next')
 assert(mapFile=='Expansion01' and AzerothRoutesSettings.expansions.classic and not AzerothRoutesSettings.expansions.tbc)
 command('expansion all'); command('ek 279'); assert(mapFile=='Stormwind' and tracker:IsShown())
@@ -152,6 +184,8 @@ assert(not handlers.CRITERIA_UPDATE and not handlers.WORLD_MAP_UPDATE and not ha
 local beforeStandby = scans
 command('ek 4'); command('show'); fire('ACHIEVEMENT_EARNED',629); tick(200)
 assert(mapFile == 'Stormwind' and scans == beforeStandby and not tracker:IsShown())
+command('hide'); command('reset')
+assert(AzerothRoutesSettings.enabled and not tracker:IsShown() and scans == beforeStandby, 'reset respects instance standby')
 command('redo "Ragefire Chasm"')
 assert(handlers.COMBAT_LOG_EVENT_UNFILTERED and not tracker:IsShown(), 'redo in standby did not arm listener')
 local beforeKill = scans
@@ -185,3 +219,41 @@ for _,key in ipairs({'Azeroth','Kalimdor','Expansion01'}) do
     end
 end
 print('Passed route loading, active numbered map lookups, progress events, raid/dungeon standby, repeat credit while suspended, and automatic resume with per-character visibility.')
+
+-- Reproduce the reported selections through the normal map events and slash commands.
+WorldMapFrame:Hide()
+setLocation('EversongWoods', 'Eversong Woods')
+function GetPlayerMapPosition() return .5, .5 end
+function GetPlayerFacing() return 0 end
+fire('ZONE_CHANGED_NEW_AREA')
+command('expansion classic')
+command('continent ek')
+command('filter exploration')
+command([[redo "Zul'Mashar"]])
+local arrow
+for _, object in ipairs(objects) do
+    if object.parent == tracker and object.textureFile == [[Interface\AddOns\AzerothRoutes\Pointer]] then
+        arrow = object
+    end
+end
+local function checkArrow(expectedNumber)
+    assert(mapFile == 'EversongWoods' and AzerothRoutesSettings.indices.Azeroth == expectedNumber)
+    assert(tracker:IsShown() and arrow and arrow.visible, 'missing arrow to EK pin '..expectedNumber)
+end
+checkArrow(52)
+command('expansion none')
+checkArrow(52)
+command('filter dungeons')
+assert(not tracker:IsShown(), 'dungeons need an expansion')
+command('expansion classic')
+command('continent none')
+command([[redo "Stratholme main gate (west arch)"]])
+checkArrow(63)
+command('filter exploration')
+assert(not tracker:IsShown(), 'exploration needs a continent')
+command('continent ek')
+command([[redo "Stillwhisper Pond"]])
+checkArrow(4) -- a TBC-introduced zone with Classic selected for instances
+command('continent kalimdor')
+assert(not arrow:IsShown(), 'the EK arrow disappears when only Kalimdor exploration is selected')
+print('Passed Eversong navigation to Stratholme and Zul\'Mashar, scoped filters, and TBC starter-zone exploration.')

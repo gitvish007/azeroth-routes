@@ -8,6 +8,7 @@ local function widget(kind)
 end
 function CreateFrame(kind, name, parent, template)
     local w = widget(kind)
+    w.parent = parent
     if kind == 'CheckButton' then
         assert(template == 'UICheckButtonTemplate')
         w.caption = widget('FontString')
@@ -37,7 +38,7 @@ function methods:Disable() self.enabled = false end
 function methods:Enable() self.enabled = true end
 function methods:Show() self.hidden = false; if self.scripts.OnShow then self.scripts.OnShow(self) end end
 function methods:Hide() self.hidden = true; if self.scripts.OnHide then self.scripts.OnHide(self) end end
-function methods:IsVisible() return not self.hidden end
+function methods:IsVisible() return not self.hidden and (not self.parent or self.parent:IsVisible()) end
 function methods:IsShown() return not self.hidden end
 function methods:click()
     assert(self.enabled and self:IsVisible(), self.text)
@@ -67,11 +68,16 @@ dofile(addon .. 'Options.lua')
 local p = AzerothRouteProgress
 local filter = {dungeons = true, raids = true, exploration = true}
 local expansions = {classic = true, tbc = true, wrath = true}
+local continents = {Azeroth = true, Kalimdor = true}
+local locked, resets = true, 0
 local changes = {}
 p.BindOverrides({})
 p.Refresh()
 local widgetCount = #widgets
 AzerothRouteOptions.Initialize({
+    getLocked = function() return locked end,
+    setLocked = function(value) locked = value end,
+    resetPosition = function() resets = resets + 1 end,
     getFilter = function() return filter end,
     setFilter = function(value)
         assert(value ~= filter, 'send a new selection table')
@@ -82,6 +88,12 @@ AzerothRouteOptions.Initialize({
     setExpansions = function(value)
         assert(value ~= expansions, 'send a fresh expansion selection table')
         expansions = value
+        AzerothRouteOptions.Refresh()
+    end,
+    getContinents = function() return continents end,
+    setContinents = function(value)
+        assert(value ~= continents, 'send a fresh continent selection table')
+        continents = value
         AzerothRouteOptions.Refresh()
     end,
     setStop = function(key, n, mode)
@@ -110,8 +122,18 @@ for _, w in ipairs(widgets) do
     end
 end
 assert(#rows == 5 and buttons.Dungeons.checked and buttons.Raids.checked and buttons.Exploration.checked)
+local ek = buttons['Eastern Kingdoms']
+assert(ek:IsVisible() and ek.checked and buttons.Kalimdor.checked and buttons.Classic:IsVisible())
 assert(not buttons.Previous.enabled and buttons.Next.enabled)
 assert(not buttons['Mark done'].enabled)
+assert(buttons['Lock position'].checked)
+buttons['Lock position']:click()
+assert(locked == false)
+locked = true
+AzerothRouteOptions.Refresh()
+assert(buttons['Lock position'].checked, 'reflect lock changes from slash commands')
+buttons['Reset position']:click()
+assert(resets == 1 and locked, 'resetting the window is separate from unlocking it')
 local function visibleRow(name)
     for _, row in ipairs(rows) do
         if row:IsVisible() and row.title.text == name then return row end
@@ -132,6 +154,7 @@ buttons.Exploration:click()
 assert(originalFilter.raids and originalFilter.exploration, 'saved selection was not mutated')
 assert(filter.dungeons and not filter.raids and not filter.exploration)
 assert(buttons.Dungeons.checked and not buttons['Whole zones'].enabled)
+assert(not ek:IsVisible() and buttons.Classic:IsVisible(), 'only Expansion appears for instances')
 search:SetText('ragefire')
 local ragefire = assert(visibleRow('Ragefire Chasm'))
 assert(not buttons.Next.enabled and not rows[2]:IsVisible())
@@ -186,26 +209,62 @@ assert(visibleRow('Molten Core') and filter.raids and not filter.dungeons)
 buttons.Raids:click()
 assert(not (filter.dungeons or filter.raids or filter.exploration))
 assert(not rows[1]:IsVisible() and not buttons['Mark done'].enabled and not buttons['Whole zones'].enabled)
+assert(not ek:IsVisible() and not buttons.Classic:IsVisible(), 'no secondary controls without activities')
 search:SetText('valley of trials')
 assert(not rows[1]:IsVisible())
 buttons.Exploration:click()
 assert(filter.exploration and visibleRow('Valley of Trials'))
+assert(ek:IsVisible() and not buttons.Classic:IsVisible(), 'only Continent appears for exploration')
+local originalContinents = continents
+ek:click()
+assert(originalContinents.Azeroth and not continents.Azeroth and continents.Kalimdor)
 buttons.Raids:click()
 assert(filter.raids and filter.exploration and not filter.dungeons)
+assert(ek:IsVisible() and buttons.Classic:IsVisible(), 'both controls appear in mixed mode')
+search:SetText('molten core')
+assert(visibleRow('Molten Core'), 'an Eastern Kingdoms raid ignores the exploration continent selection')
+buttons.Classic:click()
+buttons['Burning Crusade']:click()
+buttons.Wrath:click()
+assert(not visibleRow('Molten Core'), 'instances respect the empty expansion selection')
 buttons['Whole zones']:click()
 search:SetText('durotar')
-assert(visibleRow('Durotar').item.numbers)
-buttons.Classic:click()
-assert(not rows[1]:IsVisible(), 'whole zones respect expansion checks')
-buttons.Classic:click()
-assert(visibleRow('Durotar'))
+assert(visibleRow('Durotar').item.numbers, 'whole zones remain visible without any expansions')
+buttons.Kalimdor:click()
+assert(not rows[1]:IsVisible(), 'whole zones respect continent checks')
+buttons.Kalimdor:click()
 visibleRow('Durotar'):click()
 buttons['Mark done']:click()
 local last = changes[#changes]
 assert(last[1] == 'Kalimdor' and last[2] == 'Durotar' and last[3] == 'done')
+ek:click()
+buttons.Classic:click()
+search:SetText('eversong')
+local eversong = assert(visibleRow('Eversong Woods'), 'a TBC exploration zone appears with Classic instances selected')
+local subzones = {}
+for _, n in ipairs(eversong.item.numbers) do subzones[n] = true end
+for n, stop in ipairs(AzerothRouteData.Azeroth.stops) do
+    if stop[2] == 'EversongWoods' and stop[4] == 'explore' then assert(subzones[n], 'all discoveries in a bulk zone') end
+end
+buttons['Individual stops']:click()
+search:SetText('lake elrendar')
+assert(visibleRow('Lake Elrendar'), 'individual Eversong discovery ignores Classic instance filter')
+ek:click()
+assert(not visibleRow('Lake Elrendar'))
+buttons.Kalimdor:click()
+search:SetText('molten core')
+assert(visibleRow('Molten Core'), 'instances remain listed with both exploration continents off')
 filter.exploration = false
 AzerothRouteOptions.Refresh()
 assert(buttons.Raids.checked and not buttons.Exploration.checked)
+assert(not ek:IsVisible() and expansions.classic and not expansions.tbc)
+buttons.Exploration:click()
+assert(not ek.checked and not buttons.Kalimdor.checked, 'hidden continent selection survives switching activities')
+ek:click()
+buttons.Raids:click()
+assert(not buttons.Classic:IsVisible() and visibleRow('Molten Core') == nil)
+buttons.Raids:click()
+assert(buttons.Classic.checked and not buttons.Wrath.checked, 'hidden expansion selection is preserved')
 assert(buttons['Individual stops'].highlighted and not buttons['Mark done'].enabled)
 category:Hide()
 for _, row in ipairs(rows) do assert(not row.item, 'release catalog references on close') end
@@ -213,4 +272,4 @@ filter = {dungeons = true, raids = true, exploration = true}
 AzerothRouteOptions.Open()
 search:SetText('ragefire')
 assert(visibleRow('Ragefire Chasm'), 'reopen and rebuild the catalog')
-print('Passed lightweight Interface Options registration, native category checkboxes and mixed selections, raid actions, zone management and activity/expansion intersections on all three continents.')
+print('Passed Interface Options visibility, tracker controls, mixed activity filters, dungeon/raid expansions and continent-based exploration and zone management.')

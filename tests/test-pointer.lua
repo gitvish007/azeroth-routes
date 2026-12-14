@@ -33,7 +33,10 @@ pointer:Update('Kalimdor',3,'open',true);assert(arrow.visible and arrow.index==0
 facing=math.pi/2;panel.scripts.OnUpdate(panel,0.25);assert(arrow.index==4,'target north is right when facing west');facing=math.pi;panel.scripts.OnUpdate(panel,0.25);assert(arrow.index==8)
 facing=0;py=(p[8]-area[2])/area[4];px=(p[7]-area[1]-10000/AzerothRoutePointerMaps.Kalimdor.width)/area[3];panel.scripts.OnUpdate(panel,0.25);assert(arrow.index==4,'east is right when facing north')
 mapFile='Kalimdor';px=(p[7]-10000/AzerothRoutePointerMaps.Kalimdor.width)/100;py=p[8]/100;panel.scripts.OnUpdate(panel,0.25);assert(arrow.visible and arrow.index==4 and detail.text:match('100 yd'))
-pointer:Update('Kalimdor',114,'open',true);assert(not arrow.visible,'island transfer should suppress bearing');mapFile='Durotar';pointer:Update('Kalimdor',114,'unknown',true);assert(not arrow.visible and title.text:match('Verify #114'))
+pointer:Update('Kalimdor',114,'open',true)
+assert(arrow.visible and not detail.text:match(' yd'), 'an island target has a continent bearing')
+mapFile='Durotar';pointer:Update('Kalimdor',114,'unknown',true)
+assert(arrow.visible and title.text:match('Verify #114'))
 pointer:Update('Kalimdor',3,'open',true);inside=true;panel.scripts.OnUpdate(panel,0.25);assert(not arrow.visible);inside=false;px,py=0,0;panel.scripts.OnUpdate(panel,.25);assert(not arrow.visible)
 panel.scripts.OnClick(panel);assert(clicked==1);pointer:Update('Azeroth',nil,'complete',true);assert(panel.visible and title.text=='Eastern Kingdoms route complete');pointer:Update(nil,nil,nil,true);assert(not panel.visible);pointer:Update('Kalimdor',3,'open',false);assert(not panel.visible)
 print('Pointer tests passed: north/east/west and facing-relative bearings, 100-yard distance, continent and zone map transforms, cross-water travel, missing positions, dungeon interiors, unknown/complete/hidden states, click target.')
@@ -107,6 +110,33 @@ actualZone, mapFile, px, py = "Ghostlands", "EasternPlaguelands", .28, .01
 pointer:SamplePosition("Azeroth", false)
 local selected, source = pointer:Nearest("Azeroth", "exploration")
 assert(source == "zone" and AzerothRouteData.Azeroth.stops[selected][2] == "Ghostlands")
+pointer:Update("Azeroth", 52, "open", true, "exploration")
+assert(not arrow.visible, "a browsed zone on different terrain cannot place the player")
+
+-- A verified outdoor location in Quel'Thalas can point to Classic Eastern Kingdoms targets.
+for _, start in ipairs({{"Eversong Woods", "EversongWoods"}, {"Silvermoon City", "SilvermoonCity"}}) do
+    actualZone, mapFile, px, py = start[1], start[2], .5, .5
+    pointer:SamplePosition("Azeroth", false)
+    pointer:Update("Azeroth", 63, "open", true, "dungeons")
+    assert(arrow.visible and arrow.index == 9 and title.text:find("Stratholme"))
+    assert(not detail.text:match(" yd"), "distances across separate terrain are not travel distances")
+    pointer:Update("Azeroth", 52, "open", true, "exploration")
+    assert(arrow.visible and arrow.index == 8 and title.text:find("Zul'Mashar"))
+    facing = math.pi / 2
+    panel.scripts.OnUpdate(panel, .25)
+    assert(arrow.index == 12, "a cross-region bearing responds to player facing")
+    facing = 0
+end
+mapFile, px, py = "Azeroth", .559, .141
+panel.scripts.OnUpdate(panel, .25)
+assert(arrow.visible and arrow.index == 8, "the Eastern Kingdoms overview also gives the bearing")
+mapFile, px, py = "Expansion01", .5, .5
+panel.scripts.OnUpdate(panel, .25)
+assert(not arrow.visible, "an Outland map position cannot be used for an Eastern Kingdoms target")
+
+actualZone, mapFile, px, py = "Eastern Plaguelands", "EasternPlaguelands", .67, .09
+pointer:Update("Azeroth", 12, "open", true, "exploration")
+assert(arrow.visible and arrow.index == 0, "the reverse bearing points north into Eversong")
 actualZone, mapFile, px, py = "Eastern Plaguelands", "EasternPlaguelands", .266, .116
 pointer:SamplePosition("Azeroth", false)
 nearest("Azeroth", "dungeons", 63, "live")
