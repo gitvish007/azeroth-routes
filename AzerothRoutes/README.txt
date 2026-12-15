@@ -1,4 +1,4 @@
-Azeroth Routes v3.9 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.10 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -10,8 +10,9 @@ In game, type /aroute to open your continent map. Click the tracker or type
 full command list.
 
 Choose what to track
-Open Interface > AddOns > Azeroth Routes, or type /aroute options.
-Choose the Exploration, Dungeons or Raids tab. Its Track checkbox enables
+Click the Azeroth Routes icon on the lower-left edge of the minimap or type
+/aroute options. Choose the Exploration, Dungeons or Raids tab. Each list
+shows up to 14 entries per page. Use the tab’s Track checkbox to enable
 that activity for navigation. Switching tabs preserves your tracking choices.
 
 • Dungeons and Raids each have a searchable list. They share the Expansion
@@ -24,6 +25,17 @@ that activity for navigation. Switching tabs preserves your tracking choices.
 Map pins, the tracker and completion counts follow this character’s tracking
 choices. Completed entries remain in settings. Select an entry and click
 Reset / redo, Mark done or Use achievement to change its progress.
+
+Choose your current destination
+Select an unfinished area, dungeon or raid and click Make current. Click the
+tracker or type /aroute next to see its pin. This destination stays selected
+across logins and takes priority over your tracking filters. If it is on
+another continent, the tracker names that continent until you get there.
+
+Earning the discovery or instance credit resumes nearest-stop navigation.
+Click Reset to default to resume it early. To revisit an already discovered
+area, click Reset / redo and then Make current. Reaching its waypoint within
+25 yards completes that exploration repeat.
 
 Find the nearest unfinished objective
 The tracker compares your position to unfinished entrance and discovery
@@ -59,7 +71,7 @@ achievement also counts. Onyxia is listed under Classic. The Culling of
 Stratholme is listed under Wrath.
 
 Explore Outland
-In Interface Options, select Exploration and select Outland under Continent.
+Open the route window, choose Exploration and select Outland under Continent.
 For only Outland exploration, enter /aroute filter exploration followed by
 /aroute continent outland. The arrow points to the nearest missing discovery
 while you are outdoors in Outland. It advances on the client’s exploration
@@ -114,7 +126,7 @@ stop back on the map, use Reset / redo in its tab or /aroute redo "name".
 
 Commands
 /aroute help                       Show one bullet per command in chat
-/aroute options                    Open the in-game settings
+/aroute options                    Open the route window
 /aroute expansion tbc              Track Burning Crusade instances
 /aroute continent outland          Track exploration in Outland
 /aroute outland                    Browse Outland on the world map

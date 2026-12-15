@@ -11,6 +11,7 @@ local continents = { Kalimdor = 1, Azeroth = 2, Expansion01 = 3, Northrend = 4 }
 local displayNames = pointer.ContinentNames
 local fileRoute, zoneRoute = {}, {}
 local playerRoute, lastKnownRoute, viewedRoute, settings
+local currentKey, currentNumber
 local canvas, toolbar, visibility, previous, upcoming, overview, title, routeTexture
 local drawn = {}
 local events = CreateFrame("Frame")
@@ -25,6 +26,7 @@ local function updateCombatListener()
 end
 
 local function trackingSelected()
+    if currentKey then return true end
     local filter = settings.filter
     local expansions = settings.expansions
     local exploration = settings.continents
@@ -34,15 +36,17 @@ end
 local render
 local function updatePointer()
     if not settings then return end
-    local n = playerRoute and targets[playerRoute]
-    local state = n and progress.Status(playerRoute, n) or 'complete'
-    local count = counts[playerRoute]
+    local key = currentKey or playerRoute
+    local n = currentNumber or targets[key]
+    local state = n and progress.Status(key, n) or 'complete'
+    local count = counts[key]
     if not n and count then
         if count[2] == 0 then state = 'empty'
         elseif not count.fullRoute then state = 'selectionComplete' end
     end
-    if n and progress.Override(playerRoute, n) == 'redo' then state = 'redo' end
-    pointer:Update(playerRoute, n, state, settings.enabled and not suspended and trackingSelected(), settings.filter)
+    if n and progress.Override(key, n) == 'redo' then state = 'redo' end
+    pointer:Update(key, n, state, settings.enabled and not suspended and trackingSelected(), settings.filter,
+                   currentKey ~= nil, key ~= playerRoute)
 end
 
 local shades = {
@@ -145,11 +149,15 @@ local function matchesFilters(key, point)
     return pointer:Matches(key, point, settings.filter, settings.expansions, settings.continents)
 end
 
+local function tracked(key, point)
+    return (key == currentKey and point[1] == currentNumber) or matchesFilters(key, point)
+end
+
 local function pendingStop(key, point)
     -- Optional doors share the numbered entrance's filters and progress.
     local number = point.parent or point[1]
     local objective = routes[key].stops[number]
-    return objective and objective[4] ~= "start" and matchesFilters(key, objective)
+    return objective and objective[4] ~= "start" and tracked(key, objective)
         and progress.Status(key, number) ~= "done"
 end
 
@@ -165,7 +173,7 @@ local function updateTargets()
     pointer:SamplePosition(playerRoute, not WorldMapFrame:IsShown())
     local changed = false
     for key, route in pairs(routes) do
-        local target = pointer:Nearest(key, settings.filter, settings.expansions, settings.continents)
+        local target = key == currentKey and currentNumber or pointer:Nearest(key, settings.filter, settings.expansions, settings.continents)
         if targets[key] ~= target then changed = true end
         targets[key] = target
         local index = settings.indices[key]
@@ -186,19 +194,52 @@ local function updateTargets()
     return changed
 end
 
+local function clearCurrent()
+    if currentKey then following[currentKey] = true end
+    settings.currentObjective = nil
+    currentKey, currentNumber = nil, nil
+end
+
+local function isExplorationRepeat()
+    return currentKey and routes[currentKey].stops[currentNumber][4] == 'explore'
+        and progress.Override(currentKey, currentNumber) == 'redo'
+end
+
+local function reconcileCurrent()
+    if not currentKey then return end
+    if isExplorationRepeat() then
+        local earned = progress.HasEarnedCredit(currentKey, currentNumber)
+        if earned == false then
+            settings.currentObjective.awaitingDiscovery = true
+        elseif earned and settings.currentObjective.awaitingDiscovery then
+            -- Fresh discovery credit satisfies a repeat of a previously unearned area.
+            progress.SetOverride(currentKey, currentNumber, 'auto')
+            progress.Refresh()
+        end
+    else
+        settings.currentObjective.awaitingDiscovery = nil
+    end
+    if progress.Status(currentKey, currentNumber) == 'done' then
+        clearCurrent()
+        return true
+    end
+end
+
 local function syncProgress(forceRender)
     if suspended then
+        if currentKey and progress.Override(currentKey, currentNumber) == 'done' then clearCurrent() end
         updateCombatListener()
         AzerothRouteOptions.Refresh()
         return
     end
     local changed = progress.Refresh()
+    if reconcileCurrent() then changed = true end
     if changed or forceRender or not counts.Kalimdor then
         for key, route in pairs(routes) do
             local done, total = 0, 0
             for n = 1, route.numbered do
                 local kind = route.stops[n][4]
-                if kind ~= "start" and matchesFilters(key, route.stops[n]) then
+                if kind ~= "start" and tracked(key, route.stops[n]) then
                     total = total + 1
                     if progress.Status(key, n) == "done" then done = done + 1 end
                 end
@@ -209,6 +250,18 @@ local function syncProgress(forceRender)
         AzerothRouteOptions.Refresh()
     end
     if updateTargets() or changed or forceRender then render() end
+end
+
+local function setCurrent(key, number)
+    local id = progress.ObjectiveKey(key, number)
+    if not id then return false end
+    local override = progress.Override(key, number)
+    if override == 'done' or (override ~= 'redo' and progress.Status(key, number) == 'done') then return false end
+    currentKey, currentNumber = key, number
+    settings.currentObjective = {key = key, id = id}
+    settings.enabled, following[key] = true, true
+    syncProgress(true)
+    return true
 end
 
 local function filtersChanged()
@@ -284,8 +337,14 @@ local function changeZoneOverride(key, name, mode, includeUntracked)
 end
 
 local function followNext(key, zoom)
-    following[key] = true
     syncProgress()
+    -- A fresh scan can complete a destination just as the player clicks it.
+    key = key or currentKey or playerRoute
+    if not key then
+        DEFAULT_CHAT_FRAME:AddMessage("Choose a continent after /aroute (ek, kalimdor, outland or northrend).")
+        return
+    end
+    following[key] = true
     local target = targets[key]
     if target then settings.indices[key] = target end
     if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
@@ -446,13 +505,14 @@ render = function()
     local index = settings.indices[key]
     local current = route.stops[index]
     local target = targets[key]
+    nextButton:SetText(currentKey and 'Current stop' or 'Next unfinished')
     if done == total then
         canvas:Hide()
         for _, pin in ipairs(drawn) do hidePin(pin) end
         previous:Hide()
         upcoming:Hide()
         overview:Hide()
-        nextButton:Hide()
+        if currentKey then nextButton:Enable() else nextButton:Hide() end
         if total > 0 then
             local heading = count.fullRoute and displayNames[key]..' complete' or 'Selected objectives complete'
             title:SetText(heading..'  ('..done..'/'..total..')')
@@ -462,10 +522,11 @@ render = function()
         return
     end
     local prefix = 'Viewing'
-    if target == index then prefix = progress.Status(key, index)=='unknown' and 'Verify' or 'Next' end
+    if key == currentKey and currentNumber == index then prefix = 'Current'
+    elseif target == index then prefix = progress.Status(key, index)=='unknown' and 'Verify' or 'Next' end
     local heading = prefix..' #'..index..' '..current[3]
     title:SetText(heading..'  ('..done..'/'..total..')')
-    if target then nextButton:Enable() else nextButton:Disable() end
+    if currentKey or target then nextButton:Enable() else nextButton:Disable() end
     if adjacent(key, index, -1) then previous:Enable() else previous:Disable() end
     if adjacent(key, index, 1) then upcoming:Enable() else upcoming:Disable() end
     overview:SetText(continent and "Zoom to stop" or "Continent")
@@ -504,6 +565,18 @@ local function initializeSettings()
     end
     settings = AzerothRoutesSettings
     progress.BindOverrides(settings)
+    local saved = settings.currentObjective
+    currentKey, currentNumber = nil, nil
+    if type(saved) == 'table' and routes[saved.key] and type(saved.id) == 'string' then
+        -- Re-resolve the objective's identity if a later release changes its pin number.
+        for n = 1, routes[saved.key].numbered do
+            if progress.ObjectiveKey(saved.key, n) == saved.id then
+                currentKey, currentNumber = saved.key, n
+                break
+            end
+        end
+    end
+    if not currentKey then settings.currentObjective = nil end
     settings.enabled = settings.enabled ~= false
     settings.pointerLocked = settings.pointerLocked ~= false
     settings.filter = pointer:NormalizeFilter(settings.filter)
@@ -543,14 +616,15 @@ local function createNavigation()
         render()
     end)
     nextButton = button('Next unfinished', 108, 240, function()
-        if viewedRoute then followNext(viewedRoute, true) end
+        if currentKey then followNext(nil, true)
+        elseif viewedRoute then followNext(viewedRoute, true) end
     end)
     title = toolbar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     title:SetPoint("LEFT", nextButton, "RIGHT", 5, 0)
     title:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
     title:SetTextColor(1, 0.88, 0.61)
     pointer:Initialize(settings, function()
-        if playerRoute then followNext(playerRoute, true) end
+        followNext(nil, true)
     end)
     WorldMapFrame:HookScript("OnShow", render)
     WorldMapButton:HookScript("OnSizeChanged", render)
@@ -577,6 +651,9 @@ local function bindControls()
         setStop = changeOverride,
         setZone = function(key, name, mode) changeZoneOverride(key, name, mode, true) end,
         getContinent = getContinent,
+        getCurrent = function() return currentKey, currentNumber end,
+        setCurrent = setCurrent,
+        resetCurrent = function() clearCurrent(); syncProgress(true) end,
         getLocked = function() return settings.pointerLocked end,
         setLocked = setLocked, resetPosition = resetPosition,
     })
@@ -627,6 +704,11 @@ local function onUpdate(_, elapsed)
     elseif settings.enabled and trackingSelected() and sincePosition >= 1 then
         sincePosition = 0
         if updateTargets() then render() end
+        if currentKey == playerRoute and isExplorationRepeat() and progress.HasEarnedCredit(currentKey, currentNumber)
+           and pointer:AtExplorationWaypoint(currentKey, currentNumber) then
+            -- Earned discoveries cannot fire a second achievement event on a revisit.
+            changeOverride(currentKey, currentNumber, 'auto')
+        end
     end
 end
 
@@ -690,8 +772,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         changeLocation()
     elseif event == 'COMBAT_LOG_EVENT_UNFILTERED' then
         if combatListening and AzerothRouteDungeonRuns.CombatLog(...) then
-            updateCombatListener()
-            AzerothRouteOptions.Refresh()
+            syncProgress()
         end
     elseif not suspended then
         if event == 'WORLD_MAP_UPDATE' then render() else queueRefresh() end

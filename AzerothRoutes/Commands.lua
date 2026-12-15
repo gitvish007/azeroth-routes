@@ -21,14 +21,14 @@ end
 local function help()
     say("Azeroth Routes commands")
     say("• /aroute — Open your continent map.")
-    say("• /aroute next — Open your next unfinished stop.")
+    say("• /aroute next — Open your current destination on the map.")
     say("• /aroute ek — Open the Eastern Kingdoms map.")
     say("• /aroute kalimdor — Open the Kalimdor map.")
     say("• /aroute outland — Open the Outland map.")
     say("• /aroute northrend — Open the Northrend map.")
     say("• /aroute ek next — Add next or a pin number after any continent to open that stop.")
     say("• /aroute 42 — Open pin 42 if it is tracked and unfinished.")
-    say("• /aroute options — Browse activities and change tracking or progress.")
+    say("• /aroute options — Open the route window to choose a destination or change tracking.")
     say("• /aroute filter <preset> — Track dungeons, raids, exploration, all or none.")
     say("• /aroute expansion <preset> — Select classic, tbc, wrath, all or none for instances.")
     say("• /aroute continent <preset> — Select ek, kalimdor, outland, northrend, all or none for exploration.")
@@ -179,6 +179,7 @@ SlashCmdList.AZEROTHROUTES = function(input)
     end
     local n = value:match("^%d+$") and tonumber(value)
     if not n and value ~= "" and value ~= "next" then help(); return end
+    if not key and value == "next" then bindings.browse(nil, nil, true); return end
     key = key or bindings.getContinent()
     if not key then say("Choose a continent after /aroute (ek, kalimdor, outland or northrend)."); return end
     if n and (n < 1 or n > AzerothRouteData[key].numbered) then help(); return end

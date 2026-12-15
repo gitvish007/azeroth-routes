@@ -79,6 +79,7 @@ check(session.Next(kal), nil, 'automatic complete')
 
 -- A dungeon and a region can be queued together. Order comes from the route.
 set(kal, 3, 'redo')
+check(session.HasEarnedCredit(kal, 3), true, 'exploration redo retains historical credit')
 set(kal, 2, 'redo')
 set(east, 63, 'redo')
 totals(kal, 286, 288, 0)
@@ -121,6 +122,7 @@ unearned[region[2]] = true
 session.Refresh()
 check(session.Status(kal, 3), 'open', 'one incomplete exploration criterion')
 set(kal, 3, 'done')
+check(session.HasEarnedCredit(kal, 3), false, 'marking an unearned discovery done grants no character credit')
 totals(kal, 288, 288, 0)
 set(kal, 3, 'auto')
 check(session.Status(kal, 3), 'open', 'automatic mode restores incomplete region')
@@ -145,6 +147,7 @@ record[629] = 'missing'
 session.Refresh()
 set(kal, 2, 'auto')
 check(session.Status(kal, 2), 'unknown', 'manual clear does not manufacture achievement history')
+check(session.HasEarnedCredit(kal, 2), nil, 'missing achievement data leaves character credit unknown')
 totals(kal, 287, 288, 1)
 check(session.Next(kal), 2, 'unverified stop goes back into the route')
 

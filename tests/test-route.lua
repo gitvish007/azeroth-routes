@@ -85,9 +85,16 @@ end
 KalimdorRouteSettings = {
     index = 77, enabled = true, pointerPosition = {0.2, -0.3},
     overrides = {['Kalimdor|Ogrimmar|portal|Ragefire Chasm'] = 'done'},
+    currentObjective = {key = 'Kalimdor', id = 'Kalimdor|Durotar|explore|Valley of Trials'},
 }
 for line in io.lines(parent..'AzerothRoutes.toc') do
     if line:match('%.lua$') then dofile(parent..line) end
+end
+local controls
+local initializeOptions = AzerothRouteOptions.Initialize
+function AzerothRouteOptions.Initialize(api)
+    controls = api
+    initializeOptions(api)
 end
 local function addCriterion(rule)
     if rule[2] then
@@ -115,14 +122,14 @@ end
 local function command(s) SlashCmdList.AZEROTHROUTES(s) end
 local function widgetHeading()
     for _,o in ipairs(objects) do
-        if o.parent and o.parent.scripts.OnDragStart and o.textValue and (o.textValue:match('^Next #') or o.textValue:match('^Verify #') or o.textValue:match('route complete$')) then return o.textValue,o.parent end
+        if o.parent and o.parent.scripts.OnDragStart and o.textValue and (o.textValue:match('^Next #') or o.textValue:match('^Verify #') or o.textValue:match('^Current #') or o.textValue:match('route complete$')) then return o.textValue,o.parent end
     end
 end
 local function pointerIs(s)
     local value=widgetHeading();assert(value and value:find(s,1,true),(value or 'no heading')..' expected '..s)
 end
 local function clickPointer()
-    local _,p=widgetHeading();p.scripts.OnClick(p)
+    local _,p=widgetHeading();p.scripts.OnMouseDown(p);p.scripts.OnClick(p)
 end
 -- Login inside a raid must bind saved credit and commands without constructing
 -- navigation frames, allocating pins, querying achievements, or ticking every frame.
@@ -130,6 +137,9 @@ WorldMapFrame:Hide()
 setLocation('MoltenCore','Molten Core','raid','Molten Core')
 local beforeLogin = #objects
 fire('PLAYER_LOGIN')
+local restoredKey, restoredNumber = controls.getCurrent()
+assert(restoredKey == 'Kalimdor' and restoredNumber == 8, 'resolve saved objective identity at login')
+controls.resetCurrent()
 assert(scans == 0 and not handlers.WORLD_MAP_UPDATE and not handlers.CRITERIA_UPDATE)
 assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
 assert(#objects == beforeLogin, 'standby created navigation UI')
@@ -198,10 +208,12 @@ command('hide'); command('reset')
 assert(AzerothRoutesSettings.enabled and not tracker:IsShown() and scans == beforeStandby, 'reset respects instance standby')
 command('redo "Ragefire Chasm"')
 assert(handlers.COMBAT_LOG_EVENT_UNFILTERED and not tracker:IsShown(), 'redo in standby did not arm listener')
+assert(controls.setCurrent('Kalimdor', 2) and not tracker:IsShown(), 'choose an active repeat in standby')
 local beforeKill = scans
 fire('COMBAT_LOG_EVENT_UNFILTERED', 1, 'PARTY_KILL', '0x0000000000000001', 'Player', 1,
      '0xF130002D00000001', 'Taragaman', 0)
 assert(AzerothRouteProgress.Override('Kalimdor',2) == 'done')
+assert(not controls.getCurrent(), 'the repeat kill releases the current objective inside the instance')
 assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not tracker:IsShown() and scans==beforeKill)
 setLocation('SilvermoonCity','Silvermoon City');fire('PLAYER_ENTERING_WORLD')
 assert(tracker:IsShown() and AzerothRoutesSettings.enabled and handlers.PLAYER_LOGIN.scripts.OnUpdate)
@@ -366,3 +378,72 @@ for _, kind in ipairs({'dungeons', 'raids'}) do
     command('northrend next'); assert(mapFile == 'Northrend')
 end
 print('Passed Northrend map browsing, localized detection, live navigation, discovery credit and exploration-only tracking.')
+
+-- Explicitly choosing a stop is independent of ordinary map browsing and the
+-- saved tracking mix, even when a transfer to another continent is required.
+GetAchievementInfo = achievementInfo
+allDone, complete, criterionDone, unavailable = false, {}, {}, {}
+command('filter none'); command('continent none'); command('expansion none'); command('hide')
+assert(controls.setCurrent('Azeroth', 359))
+assert(not controls.setCurrent('Kalimdor', 1) and not controls.setCurrent('bad', 2))
+assert(controls.getCurrent() == 'Azeroth' and tracker:IsShown() and not arrow:IsShown())
+pointerIs('Current #359')
+assert(trackerText('Travel to Eastern Kingdoms'))
+local raidFile = AzerothRouteData.Azeroth.stops[359][2]
+clickPointer()
+assert(mapFile == raidFile and pinShown('Azeroth', 359), 'map includes the manually tracked raid')
+tick(2); assert(not arrow:IsShown(), 'viewing the destination map must not imply arrival')
+command('kalimdor'); assert(mapFile == 'Kalimdor'); pointerIs('Current #359')
+local currentButton
+for _, item in ipairs(objects) do
+    if item.textValue == 'Current stop' and item.scripts.OnClick then currentButton = item end
+end
+assert(currentButton and currentButton:IsShown(), 'remote current can be opened from an empty continent map')
+currentButton.scripts.OnClick(currentButton); assert(mapFile == raidFile)
+command('next'); assert(mapFile == raidFile)
+command('outland next'); assert(mapFile == 'Expansion01', 'explicit continent lookup is still local to its map')
+setLocation('EversongWoods', 'Eversong Woods'); WorldMapFrame:Hide()
+fire('ZONE_CHANGED_NEW_AREA'); tick(.3)
+assert(arrow:IsShown(), 'bearing resumes on the destination continent')
+complete[686] = true
+fire('ACHIEVEMENT_EARNED', 686); tick(.3)
+assert(not controls.getCurrent() and not controls.setCurrent('Azeroth', 359))
+assert(not tracker:IsShown() and not AzerothRoutesSettings.filter.raids, 'default empty selection restored')
+
+command('expansion classic'); command('filter dungeons')
+local expectedHeading = widgetHeading()
+assert(controls.setCurrent('Kalimdor', 2))
+controls.resetCurrent()
+assert(AzerothRoutesSettings.currentObjective == nil and widgetHeading() == expectedHeading)
+assert(AzerothRouteProgress.Status('Kalimdor', 2) ~= 'done', 'reset preserves dungeon progress')
+assert(controls.setCurrent('Kalimdor', 2))
+controls.setStop('Kalimdor', 2, 'done')
+assert(not controls.getCurrent() and widgetHeading() == expectedHeading)
+assert(controls.setCurrent('Expansion01', 17)) -- The Eye, unearned and outside the dungeon filter.
+complete[696] = true
+command('next') -- No achievement event delivered yet; the navigation request scans credit.
+assert(not controls.getCurrent() and AzerothRouteData.Azeroth.zones[mapFile], 'next immediately returns to the physical continent')
+
+WorldMapFrame:Hide(); setLocation('Dragonblight', 'Dragonblight'); fire('ZONE_CHANGED_NEW_AREA')
+command('filter none')
+local discovery = north.stops[n]
+local x, y = discovery[5] / 100, discovery[6] / 100
+function GetPlayerMapPosition() return x, y end
+unavailable[rule[1]] = true
+fire('CRITERIA_UPDATE'); tick(.3)
+assert(AzerothRouteProgress.Status('Northrend', n) == 'unknown' and controls.setCurrent('Northrend', n))
+tick(2); assert(controls.getCurrent() == 'Northrend', 'arrival alone cannot finish an unverified area')
+unavailable[rule[1]] = nil
+command('redo "Wyrmrest Temple"')
+tick(2); assert(controls.getCurrent() == 'Northrend', 'first discovery requires game credit')
+criterionDone[rule[2]] = true
+fire('MAP_EXPLORATION_UPDATED'); tick(.3)
+assert(not controls.getCurrent() and AzerothRouteProgress.Override('Northrend', n) == nil)
+command('redo "Wyrmrest Temple"')
+x, y = .2, .2
+assert(controls.setCurrent('Northrend', n))
+tick(2); assert(controls.getCurrent() == 'Northrend', 'historical credit does not finish the revisit')
+x, y = discovery[5] / 100, discovery[6] / 100
+tick(2)
+assert(not controls.getCurrent() and AzerothRouteProgress.Status('Northrend', n) == 'done')
+print('Passed current destination, cross-continent travel, reset, repeat encounters and exploration revisits.')

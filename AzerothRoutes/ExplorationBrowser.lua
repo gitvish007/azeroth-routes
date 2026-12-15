@@ -2,7 +2,6 @@
 local browser = {}
 AzerothRouteExplorationBrowser = browser
 
-local pageSize = 4
 local empty = {}
 local function normalized(text)
     return text:lower():gsub('’', "'"):match('^%s*(.-)%s*$')
@@ -106,6 +105,7 @@ end
 
 local function drawColumn(column)
     local size = #column.items
+    local pageSize = #column.rows
     local pages = math.max(1, math.ceil(size / pageSize))
     column.page = math.min(column.page, pages)
     for i, row in ipairs(column.rows) do
@@ -135,7 +135,7 @@ local function drawColumn(column)
     end
 end
 
-local function buildColumn(parent, title, previous, click)
+local function buildColumn(parent, title, previous, pageSize, click)
     local frame = CreateFrame('Frame', 'AzerothRoutesExplore' .. title .. 'Column', parent)
     if previous then
         frame:SetPoint('TOPLEFT', previous.frame, 'TOPRIGHT', 4, 0)
@@ -147,8 +147,8 @@ local function buildColumn(parent, title, previous, click)
     else
         frame:SetPoint('TOPLEFT', parent, 'TOPLEFT', 0, 0)
     end
-    frame:SetHeight(123)
-    text(frame, 'GameFontNormalSmall', 2, 1):SetText(title)
+    frame:SetHeight(parent:GetHeight())
+    text(frame, 'GameFontNormal', 4, 1):SetText(title)
     local column = {frame = frame, rows = {}, items = empty, page = 1}
     local function move(delta)
         local page = math.max(1, math.min(math.ceil(#column.items / pageSize), column.page + delta))
@@ -159,12 +159,12 @@ local function buildColumn(parent, title, previous, click)
     frame:SetScript('OnMouseWheel', wheel)
     for i = 1, pageSize do
         local row = CreateFrame('Button', nil, frame)
-        local top = -18 - (i - 1) * 20
+        local top = -24 - (i - 1) * 20
         row:SetPoint('TOPLEFT', frame, 'TOPLEFT', 0, top)
         row:SetPoint('TOPRIGHT', frame, 'TOPRIGHT', 0, top)
         row:SetHeight(19)
         row:SetHighlightTexture('Interface\\QuestFrame\\UI-QuestTitleHighlight')
-        row.title = row:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightSmall')
+        row.title = row:CreateFontString(nil, 'ARTWORK', 'GameFontHighlight')
         row.title:SetPoint('LEFT', row, 'LEFT', 2, 0)
         row.title:SetHeight(15)
         row.title:SetJustifyH('LEFT')
@@ -193,7 +193,7 @@ local function buildColumn(parent, title, previous, click)
     return column
 end
 
-function browser.Create(parent, onSelection)
+function browser.Create(parent, onSelection, pageSize)
     local continent, region, area
     local catalog, query, roots, children
     local selected, noMatches
@@ -208,17 +208,17 @@ function browser.Create(parent, onSelection)
         noMatches:SetText(#continent.items == 0 and 'No matches' or '')
         onSelection(selected)
     end
-    continent = buildColumn(parent, 'Continent', nil, function(item)
+    continent = buildColumn(parent, 'Continent', nil, math.min(4, pageSize), function(item)
         continent.selected, region.selected, area.selected, selected = item, nil, nil, nil
         region.page, area.page = 1, 1
         update()
     end)
-    region = buildColumn(parent, 'Region', continent, function(item)
+    region = buildColumn(parent, 'Region', continent, pageSize, function(item)
         region.selected, area.selected, selected = item, nil, item
         area.page = 1
         update()
     end)
-    area = buildColumn(parent, 'Area', region, function(item)
+    area = buildColumn(parent, 'Area', region, pageSize, function(item)
         area.selected, selected = item, item
         update()
     end)
@@ -226,8 +226,8 @@ function browser.Create(parent, onSelection)
     area.frame:SetPoint('TOPRIGHT', parent, 'TOPRIGHT', 0, 0)
     local function resize(_, width)
         if width and width > 8 then
-            continent.frame:SetWidth(math.floor((width - 8) * 0.28))
-            region.frame:SetWidth(math.floor((width - 8) * 0.30))
+            continent.frame:SetWidth(math.floor((width - 8) * 0.23))
+            region.frame:SetWidth(math.floor((width - 8) * 0.34))
         end
     end
     parent:SetScript('OnSizeChanged', resize)

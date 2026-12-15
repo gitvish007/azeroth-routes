@@ -1,5 +1,5 @@
--- Exercise the Wrath Interface Options entry point, its widgets and real route catalog.
-local widgets, category = {}, nil
+-- Exercise the standalone Wrath window through its minimap and chat entry points.
+local widgets = {}
 local methods = {}
 local function widget(kind)
     local w = setmetatable({kind = kind, scripts = {}, anchors = {}, enabled = true}, {__index = methods})
@@ -8,34 +8,61 @@ local function widget(kind)
 end
 function CreateFrame(kind, name, parent, template)
     local w = widget(kind)
-    w.parent = parent
+    w.parent, w.name = parent, name
     if name then _G[name] = w end
     if kind == 'CheckButton' then
         assert(template == 'UICheckButtonTemplate')
         w.caption = widget('FontString')
         _G[name .. 'Text'] = w.caption
+    elseif template == 'UIPanelCloseButton' then
+        w.scripts.OnClick = function() parent:Hide() end
     end
     return w
 end
 function methods:SetScript(event, callback) self.scripts[event] = callback end
+function methods:HookScript(event, callback)
+    local previous = self.scripts[event]
+    self.scripts[event] = function(...)
+        if previous then previous(...) end
+        callback(...)
+    end
+end
 function methods:SetText(text) self.text = text; if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self) end end
 function methods:GetText() return self.text end
 function methods:SetPoint(anchor, relative, relativeAnchor, x, y) self.anchors[anchor] = {relativeAnchor, x, y} end
 function methods:SetHeight(value) self.height = value end
 function methods:SetWidth(value) self.width = value end
+function methods:GetHeight() return self.height or self.parent:GetHeight() end
+function methods:SetScale(value) self.scale = value end
+function methods:GetEffectiveScale() return (self.scale or 1) * (self.parent and self.parent:GetEffectiveScale() or 1) end
 function methods:SetChecked(value) self.checked = not not value end
 function methods:GetChecked() return self.checked and 1 or nil end
 function methods:GetWidth()
     if self.width then return self.width end
     local left, right = self.anchors.TOPLEFT, self.anchors.TOPRIGHT
     if left and right then return self.parent:GetWidth() - left[2] + right[2] end
-    return self.parent and self.parent:GetWidth() or 405
+    return self.parent:GetWidth()
 end
 function methods:GetStringWidth() return #self.text * 6 end
 function methods:SetHitRectInsets(_, right) self.hitRight = right end
 function methods:CreateFontString() return CreateFrame('FontString', nil, self) end
 function methods:CreateTexture() return CreateFrame('Texture', nil, self) end
-function methods:SetTexture() end
+function methods:SetTexture(texture) self.texture = texture end
+function methods:SetTexCoord() end
+function methods:SetAllPoints() end
+function methods:SetFrameStrata(strata) self.strata = strata end
+function methods:SetFrameLevel(level) self.level = level end
+function methods:GetFrameLevel() return self.level or 0 end
+function methods:SetBackdrop(backdrop) self.backdrop = backdrop end
+function methods:SetBackdropColor() end
+function methods:EnableMouse(value) self.mouseEnabled = value end
+function methods:SetMovable(value) self.movable = value end
+function methods:SetClampedToScreen(value) self.clamped = value end
+function methods:RegisterForClicks(...) self.clickButtons = {...} end
+function methods:RegisterForDrag(...) self.dragButtons = {...} end
+function methods:StartMoving() assert(self.movable); self.moving = true end
+function methods:StopMovingOrSizing() self.moving = false end
+function methods:Raise() end
 function PanelTemplates_TabResize(tab, _, width) tab:SetWidth(width) end
 function PanelTemplates_SelectTab(tab) tab.selected = true; tab:Disable() end
 function PanelTemplates_DeselectTab(tab) tab.selected = false; tab:Enable() end
@@ -48,26 +75,31 @@ function methods:LockHighlight() self.highlighted = true end
 function methods:UnlockHighlight() self.highlighted = false end
 function methods:Disable() self.enabled = false end
 function methods:Enable() self.enabled = true end
-function methods:Show() self.hidden = false; if self.scripts.OnShow then self.scripts.OnShow(self) end end
-function methods:Hide() self.hidden = true; if self.scripts.OnHide then self.scripts.OnHide(self) end end
+function methods:Show()
+    if not self.hidden then return end
+    self.hidden = false
+    if self.scripts.OnShow then self.scripts.OnShow(self) end
+end
+function methods:Hide()
+    if self.hidden then return end
+    self.hidden = true
+    if self.scripts.OnHide then self.scripts.OnHide(self) end
+end
 function methods:IsVisible() return not self.hidden and (not self.parent or self.parent:IsVisible()) end
 function methods:IsShown() return not self.hidden end
 function methods:click()
     assert(self.enabled and self:IsVisible(), self.text)
     if self.kind == 'CheckButton' then self.checked = not self.checked end
-    self.scripts.OnClick(self)
+    self.scripts.OnClick(self, 'LeftButton')
 end
 UIParent = widget('Frame')
-InterfaceOptionsFrame = widget('Frame')
-InterfaceOptionsFrame:Hide()
-function InterfaceOptionsFrame_Show() InterfaceOptionsFrame:Show() end
-local offscreen = false
-function InterfaceOptionsFrame_OpenToCategory(p)
-    assert(p == category and InterfaceOptionsFrame:IsShown())
-    if not offscreen then p:Show() end
-end
-function InterfaceOptionsList_DisplayPanel(p) assert(offscreen and p == category); p:Show() end
-function InterfaceOptions_AddCategory(p) category = p end
+UIParent:SetWidth(1280)
+UIParent:SetHeight(800)
+Minimap = CreateFrame('Frame', 'Minimap', UIParent)
+Minimap:SetWidth(140)
+Minimap:SetHeight(140)
+UISpecialFrames = {}
+function InterfaceOptions_AddCategory() error('standalone window registered with Interface Options') end
 
 local addon = 'AzerothRoutes/'
 dofile(addon .. 'Data.lua')
@@ -84,11 +116,21 @@ local expansions = {classic = true, tbc = true, wrath = true}
 local continents = {Azeroth = true, Kalimdor = true, Expansion01 = true, Northrend = true}
 local locked, resets = true, 0
 local changes = {}
+local currentKey, currentNumber
 function GetAchievementInfo(id) return id, 'Achievement', 10, id == 629 end -- Ragefire Chasm earned
 p.BindOverrides({})
 p.Refresh()
-local widgetCount = #widgets
 AzerothRouteOptions.Initialize({
+    getCurrent = function() return currentKey, currentNumber end,
+    setCurrent = function(key, number)
+        assert(p.Status(key, number) ~= 'done')
+        currentKey, currentNumber = key, number
+        AzerothRouteOptions.Refresh()
+    end,
+    resetCurrent = function()
+        currentKey, currentNumber = nil, nil
+        AzerothRouteOptions.Refresh()
+    end,
     getLocked = function() return locked end,
     setLocked = function(value) locked = value end,
     resetPosition = function() resets = resets + 1 end,
@@ -117,13 +159,29 @@ AzerothRouteOptions.Initialize({
     end,
     setZone = function(key, name, mode) table.insert(changes, {key, name, mode}) end,
 })
-assert(#widgets == widgetCount + 1, 'registration creates only the category frame')
-assert(category.name == 'Azeroth Routes' and not category:IsVisible())
-AzerothRouteOptions.Open()
-category:Hide()
-offscreen = true
-AzerothRouteOptions.Open()
-assert(category:IsVisible())
+AzerothRouteCommands.Bind({})
+local launcher = assert(AzerothRoutesMinimapButton)
+assert(launcher.parent == Minimap and launcher:IsVisible())
+assert(launcher.clickButtons[1] == 'LeftButtonUp')
+local hasIcon = false
+for _, element in ipairs(widgets) do
+    if element.parent == launcher and element.kind == 'Texture' and element.texture then hasIcon = true end
+end
+assert(hasIcon, 'minimap launcher displays an icon')
+assert(not AzerothRoutesOptionsPanel and not AzerothRoutesExploreAreaColumn, 'catalog allocated before opening')
+launcher:click()
+local window = assert(AzerothRoutesOptionsPanel)
+assert(window.parent == UIParent and window:IsVisible() and window.clamped and window.movable)
+window.scripts.OnDragStart(window)
+assert(window.moving)
+window.scripts.OnDragStop(window)
+assert(not window.moving)
+assert(window:GetWidth() >= 700 and window:GetHeight() >= 560, 'enlarge the catalog on a normal display')
+assert(#UISpecialFrames == 1 and UISpecialFrames[1] == 'AzerothRoutesOptionsPanel', 'Escape closes the new window')
+launcher:click()
+assert(not window:IsVisible())
+SlashCmdList.AZEROTHROUTES('options')
+assert(window:IsVisible(), '/aroute options opens the same frame')
 
 local tabs = {exploration = AzerothRoutesTabExploration, dungeons = AzerothRoutesTabDungeons, raids = AzerothRoutesTabRaids}
 local search = AzerothRoutesSearch
@@ -147,6 +205,23 @@ local function row(parent, name)
     end
 end
 
+local function countVisibleRows(parent)
+    local count = 0
+    for _, w in ipairs(widgets) do
+        if w.parent == parent and w.item and w:IsVisible() then count = count + 1 end
+    end
+    return count
+end
+
+local function visibleTextIncludes(value)
+    for _, w in ipairs(widgets) do
+        if w.kind == 'FontString' and w:IsVisible() and w.text and w.text:find(value, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
 local function findPaged(parent, name)
     while not row(parent, name) do
         local advance = button('>', parent)
@@ -162,6 +237,7 @@ local function expectChange(key, objective, mode)
 end
 
 local done, redo, auto = button('Mark done'), button('Reset / redo'), button('Use achievement')
+local makeCurrent, resetCurrent = button('Make current'), button('Reset to default')
 local classic, tbc, wrath = button('Classic'), button('Burning Crusade'), button('Wrath')
 local outland = button('Outland')
 local trackDungeons, trackExplore, trackRaids = button('Track dungeons'), button('Track exploration'), button('Track raids')
@@ -169,9 +245,11 @@ local startingFilters, startingExpansions, startingContinents = filter, expansio
 local builtCount = #widgets
 assert(tabs.exploration.selected and not instances:IsVisible() and not done.enabled)
 assert(continentsColumn:IsVisible() and outland:IsVisible() and not classic:IsVisible())
+assert(not makeCurrent.enabled and not resetCurrent.enabled)
 
 -- Visiting each tab must not silently change the character's tracking mix.
 tabs.dungeons:click()
+assert(countVisibleRows(instances) >= 12, 'show more instances per page')
 assert(trackDungeons:IsVisible() and not trackExplore:IsVisible() and not trackRaids:IsVisible())
 assert(tabs.dungeons.selected and classic:IsVisible() and not continentsColumn:IsVisible())
 tabs.raids:click()
@@ -203,14 +281,17 @@ local function visitPages(column, visit)
     end
 end
 local seen = {}
+local maxRegions, maxAreas = 0, 0
 visitPages(continentsColumn, function(continent)
     local key = continent.item.key
     local route = AzerothRouteData[key]
     seen[key] = {}
     continent:click()
+    maxRegions = math.max(maxRegions, countVisibleRows(regionsColumn))
     visitPages(regionsColumn, function(region)
         local zone = region.item.name
         region:click()
+        maxAreas = math.max(maxAreas, countVisibleRows(areasColumn))
         visitPages(areasColumn, function(area)
             local item = area.item
             local stop = route.stops[item.number]
@@ -220,6 +301,7 @@ visitPages(continentsColumn, function(continent)
         end)
     end)
 end)
+assert(maxRegions >= 12 and maxAreas >= 12, 'show more regions and areas per page')
 for key, route in pairs(AzerothRouteData) do
     for n, stop in ipairs(route.stops) do
         if stop[4] == 'explore' then assert(seen[key][n], 'inaccessible discovery '..stop[3]) end
@@ -232,9 +314,10 @@ outland:click()
 assert(startingFilters.exploration and startingContinents.Expansion01)
 assert(not filter.exploration and filter.raids and filter.dungeons and not continents.Expansion01)
 row(continentsColumn, 'Outland'):click()
-assert(not done.enabled)
+assert(not done.enabled and not makeCurrent.enabled)
 local hellfire = findPaged(regionsColumn, 'Hellfire Peninsula')
 hellfire:click()
+assert(not makeCurrent.enabled, 'a whole region has no single destination')
 local areas = hellfire.item.numbers
 local expectedAreas = {}
 for n, stop in ipairs(AzerothRouteData.Expansion01.stops) do
@@ -250,11 +333,18 @@ local thrallmar = findPaged(areasColumn, 'Thrallmar')
 assert(thrallmar.item.key == 'Expansion01')
 thrallmar:click()
 local thrallmarNumber = thrallmar.item.number
+assert(makeCurrent.enabled and not resetCurrent.enabled)
+makeCurrent:click()
+assert(currentKey == 'Expansion01' and currentNumber == thrallmarNumber)
+assert(not filter.exploration and not continents.Expansion01, 'setting a destination preserves tracking choices')
+assert(resetCurrent.enabled, 'return to automatic routing is available')
+resetCurrent:click()
+assert(not currentKey and makeCurrent.enabled and not resetCurrent.enabled and not p.Override('Expansion01', thrallmarNumber))
 done:click()
 expectChange('Expansion01', thrallmarNumber, 'done')
-assert(thrallmar.state.text == 'Done')
+assert(thrallmar.state.text == 'Done' and not makeCurrent.enabled)
 redo:click()
-assert(thrallmar.state.text == 'Redo')
+assert(thrallmar.state.text == 'Redo' and makeCurrent.enabled)
 row(continentsColumn, 'Northrend'):click()
 assert(not done.enabled and not row(areasColumn, 'Thrallmar'), 'changing continent clears the old selection')
 findPaged(regionsColumn, 'Dragonblight'):click()
@@ -284,9 +374,14 @@ search:SetText('ragefire')
 local ragefire = assert(row(instances, 'Ragefire Chasm'))
 assert(ragefire.state.text == 'Complete' and not filter.dungeons, 'completed instances stay manageable')
 ragefire:click()
+assert(not makeCurrent.enabled, 'completed dungeons require a repeat first')
 redo:click()
 expectChange('Kalimdor', 2, 'redo')
 assert(ragefire.state.text == 'Redo')
+makeCurrent:click()
+assert(currentKey == 'Kalimdor' and currentNumber == 2)
+resetCurrent:click()
+assert(not currentKey and ragefire.state.text == 'Redo', 'clearing a destination preserves its queued repeat')
 done:click()
 assert(ragefire.state.text == 'Marked done')
 auto:click()
@@ -309,11 +404,14 @@ assert(row(instances, 'Karazhan').item.key == 'Azeroth')
 search:SetText('tempest keep')
 local eye = assert(row(instances, 'The Eye'))
 eye:click()
+makeCurrent:click()
+assert(currentKey == 'Expansion01' and currentNumber == eye.item.number)
 redo:click()
 expectChange('Expansion01', eye.item.number, 'redo')
 assert(eye.state.text == 'Redo')
 tbc:click()
 assert(not firstRow:IsVisible() and not done.enabled, 'no expansion selected')
+assert(resetCurrent.enabled, 'reset is available even when the destination is filtered out')
 classic:click()
 search:SetText('molten core')
 local raid = assert(row(instances, 'Molten Core'))
@@ -326,11 +424,22 @@ assert(not firstRow:IsVisible(), 'dungeon hidden from raid catalog')
 tabs.dungeons:click()
 assert(search:GetText() == 'karazhan', 'each tab keeps its own search')
 tabs.exploration:click()
+assert(resetCurrent:IsVisible() and resetCurrent.enabled, 'current destination spans tabs and selections')
+assert(visibleTextIncludes('The Eye'), 'name the current destination even on another tab')
+-- The map binding clears the character's destination when credit arrives.
+currentKey, currentNumber = nil, nil
+AzerothRouteOptions.Refresh()
+assert(not resetCurrent.enabled, 'reflect restored automatic navigation immediately')
 assert(search:GetText() == 'nothing matches this' and not outland.checked and not trackExplore.checked)
 search:SetText('lake elrendar')
 assert(row(areasColumn, 'Lake Elrendar'), 'exploration is independent of instance expansions')
-category:Hide()
+AzerothRoutesOptionsClose:click()
+assert(not window:IsVisible())
 for _, w in ipairs(widgets) do assert(not w.item, 'release list entries when settings close') end
-AzerothRouteOptions.Open()
+UIParent:SetWidth(640)
+UIParent:SetHeight(480)
+SlashCmdList.AZEROTHROUTES('options')
+assert(window:GetWidth() * window:GetEffectiveScale() <= UIParent:GetWidth())
+assert(window:GetHeight() * window:GetEffectiveScale() <= UIParent:GetHeight())
 assert(row(areasColumn, 'Lake Elrendar') and #widgets == builtCount, 'reopen preferences and reuse controls')
-print('Passed separate activity tabs, independent tracking, continent/region/area browsing and progress controls.')
+print('Passed the minimap window, enlarged activity catalogs, tracking filters and manual destination controls.')

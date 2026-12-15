@@ -16,6 +16,7 @@ local function objectiveKey(key, number)
         return table.concat({key, point[2], point[4], point[3]}, '|')
     end
 end
+progress.ObjectiveKey = objectiveKey
 
 -- Only active instances participate, including when older saves still contain
 -- overrides for a deferred expansion dungeon.
@@ -135,7 +136,7 @@ function progress.Refresh()
                 local state = evaluate(cache, AzerothRouteCredit[key][n])
                 -- Only a real achievement clear survives a temporarily unavailable response.
                 if state == unknown and old and old.credited[n] then state = 'done' end
-                row.credited[n] = state == 'done'
+                if state ~= unknown then row.credited[n] = state == 'done' end
                 local choice = progress.Override(key, n)
                 if choice == 'redo' and instanceTypes[kind] then
                     local attempt = progress.DungeonAttempt(key, n)
@@ -169,6 +170,12 @@ function progress.Status(key, number)
     if number == 0 then return 'alternate' end
     local row = results[key]
     return row and row[number] or unknown
+end
+
+-- Character credit before manual overrides. An unavailable response stays unknown.
+function progress.HasEarnedCredit(key, number)
+    local row = results[key]
+    if row then return row.credited[number] end
 end
 
 function progress.Next(key)

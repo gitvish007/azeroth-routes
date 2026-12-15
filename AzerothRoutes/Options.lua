@@ -1,14 +1,17 @@
--- Wrath's Interface Options hosts all three activity tabs in this panel.
+-- Build the standalone settings window the first time a player opens it.
 local options = {}
 AzerothRouteOptions = options
 
 local panel, bindings, activeTab, search, detail, lockButton
 local expansionRow, continentRow, instanceBody, explorationBody, browser
 local back, more, pageLabel
+local currentLabel, makeCurrent, resetCurrent
 local tabs, trackingButtons, expansionButtons, continentButtons = {}, {}, {}, {}
 local actions, rows, queries = {}, {}, {}
 local catalog, matches, selected, page = nil, nil, nil, 1
-local perPage = 5
+local perPage = 14
+local windowWidth, windowHeight = 780, 620
+local listHeight = 24 + perPage * 20 + 24
 local activityTitles = {exploration = 'Exploration', dungeons = 'Dungeons', raids = 'Raids'}
 local instanceActivities = {portal = 'dungeons', raid = 'raids'}
 local kindLabels = {portal = 'Dungeon', raid = 'Raid'}
@@ -76,6 +79,21 @@ local function setSelection(item)
     for _, control in ipairs(actions) do
         if item then control:Enable() else control:Disable() end
     end
+    local key, number = bindings.getCurrent()
+    if key then
+        local point = AzerothRouteData[key].stops[number]
+        currentLabel:SetText('Current destination: '..point[3]..' • '..AzerothRoutePointer.ContinentNames[key])
+        resetCurrent:Enable()
+    else
+        currentLabel:SetText('Current destination: Nearest unfinished stop')
+        resetCurrent:Disable()
+    end
+    local canSelect = false
+    if item and item.number and (key ~= item.key or number ~= item.number) then
+        local mode = AzerothRouteProgress.Override(item.key, item.number)
+        canSelect = mode == 'redo' or (mode ~= 'done' and AzerothRouteProgress.Status(item.key, item.number) ~= 'done')
+    end
+    if canSelect then makeCurrent:Enable() else makeCurrent:Disable() end
 end
 
 local function drawInstances()
@@ -257,7 +275,7 @@ local function buildInstanceRow(i)
 end
 
 local function actionButton(mode, title, x, width, explanation)
-    local control = button(panel, title, x, 346, width, function()
+    local control = button(panel, title, x, 526, width, function()
         if not selected then return end
         if selected.numbers then
             bindings.setZone(selected.key, selected.name, mode)
@@ -272,64 +290,86 @@ local function actionButton(mode, title, x, width, explanation)
 end
 
 local function buildWidgets()
-    label(panel, panel.name, 'GameFontNormalLarge', 16, 12)
+    label(panel, 'Azeroth Routes', 'GameFontNormalLarge', 22, 18)
+    local close = CreateFrame('Button', 'AzerothRoutesOptionsClose', panel, 'UIPanelCloseButton')
+    close:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -5, -5)
+    close:SetScript('OnClick', function() panel:Hide() end)
     local tabWidth = 108
     local function sizeTab(tab) PanelTemplates_TabResize(tab, 0, tabWidth) end
     for i, key in ipairs({'exploration', 'dungeons', 'raids'}) do
         local title = activityTitles[key]
         local tab = CreateFrame('Button', 'AzerothRoutesTab'..title, panel, 'OptionsFrameTabButtonTemplate')
-        tab:SetPoint('TOPLEFT', panel, 'TOPLEFT', 16 + (i - 1) * tabWidth, -38)
+        tab:SetPoint('TOPLEFT', panel, 'TOPLEFT', 20 + (i - 1) * tabWidth, -45)
         tab:SetText(title)
-        -- The template sizes itself to its text each time Interface Options opens.
+        -- The Wrath tab template otherwise shrinks to its text when shown.
         tab:SetScript('OnShow', sizeTab)
         sizeTab(tab)
         tab:SetScript('OnClick', function() selectTab(key) end)
         tabs[key] = tab
-        checkbox(panel, key, 'Track '..key, 16, 70, trackingButtons, bindings.getFilter, bindings.setFilter)
+        checkbox(panel, key, 'Track '..key, 20, 83, trackingButtons, bindings.getFilter, bindings.setFilter)
     end
 
-    continentRow = body(0, 99, 52)
+    continentRow = body(0, 83, 26)
     continentRow.hint = 'Include this continent in exploration navigation.'
-    label(continentRow, 'Continent', 'GameFontNormal', 16, 8)
-    checkbox(continentRow, 'Azeroth', 'Eastern Kingdoms', 95, 0, continentButtons, bindings.getContinents, bindings.setContinents)
-    checkbox(continentRow, 'Kalimdor', 'Kalimdor', 230, 0, continentButtons, bindings.getContinents, bindings.setContinents)
-    checkbox(continentRow, 'Expansion01', 'Outland', 95, 26, continentButtons, bindings.getContinents, bindings.setContinents)
-    checkbox(continentRow, 'Northrend', 'Northrend', 230, 26, continentButtons, bindings.getContinents, bindings.setContinents)
-    expansionRow = body(0, 99, 26)
+    label(continentRow, 'Continent', 'GameFontNormal', 185, 8)
+    checkbox(continentRow, 'Azeroth', 'Eastern Kingdoms', 260, 0, continentButtons, bindings.getContinents, bindings.setContinents)
+    checkbox(continentRow, 'Kalimdor', 'Kalimdor', 416, 0, continentButtons, bindings.getContinents, bindings.setContinents)
+    checkbox(continentRow, 'Expansion01', 'Outland', 523, 0, continentButtons, bindings.getContinents, bindings.setContinents)
+    checkbox(continentRow, 'Northrend', 'Northrend', 625, 0, continentButtons, bindings.getContinents, bindings.setContinents)
+    expansionRow = body(0, 83, 26)
     expansionRow.hint = 'Shared expansion selection for dungeon and raid tracking and lists.'
-    label(expansionRow, 'Expansion', 'GameFontNormal', 16, 8)
-    checkbox(expansionRow, 'classic', 'Classic', 83, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
-    checkbox(expansionRow, 'tbc', 'Burning Crusade', 155, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
-    checkbox(expansionRow, 'wrath', 'Wrath', 287, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
+    label(expansionRow, 'Expansion', 'GameFontNormal', 185, 8)
+    checkbox(expansionRow, 'classic', 'Classic', 260, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
+    checkbox(expansionRow, 'tbc', 'Burning Crusade', 367, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
+    checkbox(expansionRow, 'wrath', 'Wrath', 523, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
 
-    label(panel, 'Search', 'GameFontNormal', 16, 168)
+    label(panel, 'Search', 'GameFontNormal', 22, 126)
     search = CreateFrame('EditBox', 'AzerothRoutesSearch', panel, 'InputBoxTemplate')
-    search:SetPoint('TOPLEFT', panel, 'TOPLEFT', 90, -160)
-    search:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -17, -160)
+    search:SetPoint('TOPLEFT', panel, 'TOPLEFT', 88, -119)
+    search:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -24, -119)
     search:SetHeight(24)
     search:SetAutoFocus(false)
     search:SetScript('OnEnterPressed', function(self) self:ClearFocus() end)
     search:SetScript('OnEscapePressed', function(self) self:ClearFocus() end)
 
-    explorationBody = body(16, 194, 123)
-    browser = AzerothRouteExplorationBrowser.Create(explorationBody, setSelection)
-    instanceBody = body(16, 194, 123)
+    explorationBody = body(22, 162, listHeight)
+    browser = AzerothRouteExplorationBrowser.Create(explorationBody, setSelection, perPage)
+    instanceBody = body(22, 162, listHeight)
     for i = 1, perPage do rows[i] = buildInstanceRow(i) end
-    back = button(instanceBody, 'Previous', 0, 101, 77, function() changePage(-1) end)
-    more = button(instanceBody, 'Next', 81, 101, 60, function() changePage(1) end)
-    pageLabel = label(instanceBody, '', 'GameFontHighlightSmall', 153, 107)
+    back = button(instanceBody, 'Previous', 0, listHeight - 22, 77, function() changePage(-1) end)
+    more = button(instanceBody, 'Next', 81, listHeight - 22, 60, function() changePage(1) end)
+    pageLabel = label(instanceBody, '', 'GameFontHighlightSmall', 153, listHeight - 16)
 
-    detail = label(panel, '', 'GameFontHighlightSmall', 16, 323)
-    detail:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -16, -323)
-    detail:SetHeight(18)
-    actionButton('redo', 'Reset / redo', 16, 101, 'Queue the selection again, even if it already has achievement credit.')
-    actionButton('done', 'Mark done', 121, 92, 'Count the selection as finished for this character.')
-    actionButton('auto', 'Use achievement', 217, 125, 'Clear the override and use your character’s achievement credit.')
-    label(panel, 'Navigation', 'GameFontNormal', 16, 380)
-    lockButton = createCheckbox(panel, 'Lock position', 83, 372, function(self)
+    detail = label(panel, '', 'GameFontHighlight', 22, 502)
+    detail:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -22, -502)
+    detail:SetHeight(20)
+    makeCurrent = button(panel, 'Make current', 22, 526, 116, function()
+        if selected and selected.number then bindings.setCurrent(selected.key, selected.number) end
+        options.Refresh()
+    end)
+    makeCurrent:SetScript('OnEnter', function(self)
+        tip(self, 'Make current', 'Follow this stop until it is finished, even if another stop is closer.')
+    end)
+    makeCurrent:SetScript('OnLeave', hideTip)
+    actionButton('redo', 'Reset / redo', 151, 101, 'Queue the selection again, even if it already has achievement credit.')
+    actionButton('done', 'Mark done', 258, 92, 'Count the selection as finished for this character.')
+    actionButton('auto', 'Use achievement', 356, 125, 'Clear the override and use your character’s achievement credit.')
+    currentLabel = label(panel, '', 'GameFontNormal', 22, 562)
+    currentLabel:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -162, -562)
+    currentLabel:SetHeight(18)
+    resetCurrent = button(panel, 'Reset to default', 628, 556, 130, function()
+        bindings.resetCurrent()
+        options.Refresh()
+    end)
+    resetCurrent:SetScript('OnEnter', function(self)
+        tip(self, 'Reset to default', 'Resume following the nearest unfinished stop in your tracking filters.')
+    end)
+    resetCurrent:SetScript('OnLeave', hideTip)
+    label(panel, 'Navigation window', 'GameFontNormal', 22, 592)
+    lockButton = createCheckbox(panel, 'Lock position', 165, 584, function(self)
         bindings.setLocked(not not self:GetChecked())
     end)
-    local reset = button(panel, 'Reset position', 217, 374, 125, bindings.resetPosition)
+    local reset = button(panel, 'Reset position', 301, 586, 125, bindings.resetPosition)
     reset:SetScript('OnEnter', function(self)
         tip(self, 'Reset position', 'Show navigation at the default position near the top of your screen.')
     end)
@@ -345,13 +385,37 @@ local function buildWidgets()
     end)
 end
 
-function options.Initialize(api)
-    if panel or type(InterfaceOptions_AddCategory) ~= 'function' then return end
-    bindings = api
+local function fitWindow()
+    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+    if width > 16 and height > 16 then
+        panel:SetScale(math.min(1, (width - 16) / windowWidth, (height - 16) / windowHeight))
+    end
+end
+
+local function createWindow()
     panel = CreateFrame('Frame', 'AzerothRoutesOptionsPanel', UIParent)
-    panel.name = 'Azeroth Routes'
     panel:Hide()
+    panel:SetWidth(windowWidth)
+    panel:SetHeight(windowHeight)
+    panel:SetPoint('CENTER', UIParent, 'CENTER', 0, 0)
+    panel:SetFrameStrata('DIALOG')
+    panel:SetClampedToScreen(true)
+    panel:SetMovable(true)
+    panel:EnableMouse(true)
+    panel:RegisterForDrag('LeftButton')
+    panel:SetScript('OnDragStart', function(self) self:StartMoving() end)
+    panel:SetScript('OnDragStop', function(self) self:StopMovingOrSizing() end)
+    panel:SetBackdrop({
+        bgFile = 'Interface\\DialogFrame\\UI-DialogBox-Background',
+        edgeFile = 'Interface\\DialogFrame\\UI-DialogBox-Border',
+        tile = true, tileSize = 32, edgeSize = 32,
+        insets = {left = 8, right = 8, top = 8, bottom = 8},
+    })
+    panel:SetBackdropColor(0.1, 0.1, 0.1, 1)
+    table.insert(UISpecialFrames, 'AzerothRoutesOptionsPanel')
+    UIParent:HookScript('OnSizeChanged', fitWindow)
     panel:SetScript('OnShow', function()
+        fitWindow()
         if not search then buildWidgets() end
         local track = bindings.getFilter()
         selectTab(activeTab or (track.exploration and 'exploration') or (track.dungeons and 'dungeons') or (track.raids and 'raids') or 'exploration')
@@ -362,15 +426,42 @@ function options.Initialize(api)
         catalog, matches, selected = nil, nil, nil
         for _, row in ipairs(rows) do row.item = nil end
     end)
-    panel.refresh = options.Refresh
-    InterfaceOptions_AddCategory(panel)
 end
 
 function options.Open()
-    if panel then
-        if InterfaceOptionsFrame and not InterfaceOptionsFrame:IsShown() then InterfaceOptionsFrame_Show() end
-        InterfaceOptionsFrame_OpenToCategory(panel)
-        -- Wrath's category helper only clicks sidebar buttons that are on screen.
-        if not panel:IsVisible() then InterfaceOptionsList_DisplayPanel(panel) end
-    end
+    if not bindings then return end
+    if not panel then createWindow() end
+    panel:Show()
+    panel:Raise()
+end
+
+function options.Initialize(api)
+    if bindings then return end
+    bindings = api
+    if not Minimap then return end
+    local launcher = CreateFrame('Button', 'AzerothRoutesMinimapButton', Minimap)
+    launcher:SetWidth(32)
+    launcher:SetHeight(32)
+    launcher:SetFrameLevel(Minimap:GetFrameLevel() + 5)
+    launcher:SetPoint('CENTER', Minimap, 'BOTTOMLEFT', 18, 20)
+    launcher:RegisterForClicks('LeftButtonUp')
+    local icon = launcher:CreateTexture(nil, 'ARTWORK')
+    icon:SetWidth(21)
+    icon:SetHeight(21)
+    icon:SetPoint('CENTER', launcher, 'CENTER', 0, 0)
+    icon:SetTexture('Interface\\Icons\\INV_Misc_Map_01')
+    icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+    local border = launcher:CreateTexture(nil, 'OVERLAY')
+    border:SetWidth(54)
+    border:SetHeight(54)
+    border:SetPoint('TOPLEFT', launcher, 'TOPLEFT', 0, 0)
+    border:SetTexture('Interface\\Minimap\\MiniMap-TrackingBorder')
+    launcher:SetHighlightTexture('Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight')
+    launcher:SetScript('OnEnter', function(self)
+        tip(self, 'Azeroth Routes', 'Click to open or close route settings.')
+    end)
+    launcher:SetScript('OnLeave', hideTip)
+    launcher:SetScript('OnClick', function()
+        if panel and panel:IsShown() then panel:Hide() else options.Open() end
+    end)
 end

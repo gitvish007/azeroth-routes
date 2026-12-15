@@ -75,6 +75,24 @@ pointer:SamplePosition("Kalimdor", true)
 assert(repairs == 1 and mapFile == "ThunderBluff")
 nearest("Kalimdor", "dungeons", 18, "live")
 
+-- Revisited discoveries require a fresh fix within 25 yards of the waypoint.
+actualZone, mapFile = "Durotar", "Durotar"
+px, py = (p[7] - area[1]) / area[3], (p[8] - area[2]) / area[4]
+pointer:SamplePosition("Kalimdor", false)
+assert(pointer:AtExplorationWaypoint("Kalimdor", 3))
+assert(not pointer:AtExplorationWaypoint("Kalimdor", 2), "an entrance cannot complete from arrival")
+assert(not pointer:AtExplorationWaypoint("Azeroth", 3), "require the player's continent")
+function UnitOnTaxi() return true end
+assert(not pointer:AtExplorationWaypoint("Kalimdor", 3))
+UnitOnTaxi = nil
+mapFile = "SilvermoonCity"
+pointer:SamplePosition("Kalimdor", false)
+assert(not pointer:AtExplorationWaypoint("Kalimdor", 3), "cached fixes cannot complete a revisit")
+mapFile = "Durotar"
+px = px + 26 * 100 / (AzerothRoutePointerMaps.Kalimdor.width * area[3])
+pointer:SamplePosition("Kalimdor", false)
+assert(not pointer:AtExplorationWaypoint("Kalimdor", 3))
+
 -- Movement retargets from new live coordinates. No bearing uses a fallback estimate.
 actualZone, mapFile, px, py = "Orgrimmar", "Ogrimmar", .532, .487
 pointer:SamplePosition("Kalimdor", false)

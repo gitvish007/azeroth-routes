@@ -3,6 +3,7 @@ AzerothRoutePointer = {}
 local pointer = AzerothRoutePointer
 local frame, heading, detail, arrow, settings, openTarget
 local routeKey, target, status, lastDetail, activeFilter
+local manualTarget, travelRequired
 local elapsedSinceUpdate = 0
 local continentNames = {Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms", Expansion01 = "Outland", Northrend = "Northrend"}
 pointer.ContinentNames = continentNames
@@ -201,6 +202,19 @@ function pointer:SamplePosition(key, mayChangeMap)
     positionX, positionY, positionRegion = x, y, region
 end
 
+-- An already credited discovery can be revisited without a second achievement
+-- event. Use only a live fix on the waypoint's terrain to confirm arrival.
+function pointer:AtExplorationWaypoint(key, number)
+    if positionKey ~= key or positionSource ~= "live" or not positionRegion
+       or (UnitOnTaxi and UnitOnTaxi("player")) then return false end
+    local stop = AzerothRouteData[key].stops[number]
+    local map = AzerothRoutePointerMaps[key]
+    if not stop or stop[4] ~= "explore" or map.zones[stop[2]][5] ~= positionRegion then return false end
+    local east = (stop[7] - positionX) * map.width / 100
+    local south = (stop[8] - positionY) * map.height / 100
+    return east * east + south * south <= 25 * 25
+end
+
 function pointer:Nearest(key, filter, expansions, continents)
     local route = AzerothRouteData[key]
     if not route then return nil, "order" end
@@ -250,6 +264,12 @@ end
 
 local function renderDirection()
     if not target then arrow:Hide(); return end
+    if travelRequired then
+        arrow:Hide()
+        local text = "Travel to " .. continentNames[routeKey]
+        if text ~= lastDetail then detail:SetText(text); lastDetail = text end
+        return
+    end
     local index, yards = directionToStop()
     if index then
         local col, row = index % 8, math.floor(index / 8)
@@ -340,7 +360,7 @@ function pointer:Initialize(savedSettings, onClick)
             if target[13] ~= "" then GameTooltip:AddLine(target[13], 1, 1, 1, true) end
             if status == "redo" then
                 local hint = (target[4] == "portal" or target[4] == "raid") and "Defeat the required boss or bosses to finish this repeat."
-                    or "Mark this exploration repeat done in Interface Options or on the map pin."
+                    or "Make this area current and visit its waypoint, or mark it done in Azeroth Routes."
                 GameTooltip:AddLine(hint, 1, 0.87, 0.58, true)
             end
             GameTooltip:AddLine("Arrow points directly to the waypoint. Yards appear on shared terrain.", 0.86, 0.84, 0.76, true)
@@ -358,18 +378,20 @@ function pointer:Initialize(savedSettings, onClick)
     frame:Hide()
 end
 
-function pointer:Update(key, number, newStatus, enabled, filter)
+function pointer:Update(key, number, newStatus, enabled, filter, manual, travel)
     if not frame then return end
     if not enabled or not AzerothRouteData[key] then
         frame:Hide(); routeKey, target, status = nil, nil, nil
         return
     end
     local newTarget = number and AzerothRouteData[key].stops[number]
-    if key ~= routeKey or newTarget ~= target or newStatus ~= status or filter ~= activeFilter then
+    if key ~= routeKey or newTarget ~= target or newStatus ~= status or filter ~= activeFilter
+       or manual ~= manualTarget or travel ~= travelRequired then
         routeKey, target, status, activeFilter = key, newTarget, newStatus, filter
+        manualTarget, travelRequired = manual, travel
         lastDetail = nil
         if target then
-            local verb = status == "unknown" and "Verify" or status == "redo" and "Redo" or "Next"
+            local verb = manual and "Current" or status == "unknown" and "Verify" or status == "redo" and "Redo" or "Next"
             heading:SetText(("%s #%d  %s"):format(verb, target[1], target[3]))
             renderDirection()
         elseif status == "empty" then

@@ -12,7 +12,7 @@ In game, type `/aroute` to open your continent map. Click the tracker or type `/
 
 ## Pick what to track
 
-Open **Interface → AddOns → Azeroth Routes**, or type `/aroute options`. Choose the **Exploration**, **Dungeons**, or **Raids** tab. Each tab has its own tracking checkbox. You can track several activities at once and switch tabs without changing what the arrow follows.
+Click the **Azeroth Routes icon on the lower-left edge of the minimap** or type `/aroute options` to open the route window. The **Exploration**, **Dungeons**, and **Raids** tabs each show up to 14 entries per list and have their own tracking checkbox. You can track several activities at once and switch tabs without changing what the arrow follows.
 
 - **Exploration** has three columns. Choose a continent, choose a region, then choose an area. For example, follow **Outland → Hellfire Peninsula → Thrallmar**. Select the region itself to change progress for every area in it. The continent checkboxes control navigation, so you can browse all four continents even when tracking only one.
 - **Dungeons** and **Raids** each have a searchable list. They share the **Expansion** filter. Choose Classic, Burning Crusade, Wrath, or a combination.
@@ -21,7 +21,11 @@ Completed entries stay in settings. Select one and choose **Reset / redo** to pu
 
 ## Follow the navigation window
 
-The tracker checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Zone and continent maps show the remaining tracked stops, including queued repeats. Pins keep their original numbers when nearby stops disappear. Alternate entrances follow their dungeon’s status.
+By default, the tracker checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Zone and continent maps show the remaining tracked stops, including queued repeats. Pins keep their original numbers when nearby stops disappear. Alternate entrances follow their dungeon’s status.
+
+To choose where to go next, select an unfinished **area, dungeon, or raid** and click **Make current**. The tracker follows that one stop across map changes and logins, even if your usual tracking filters exclude it. Click the tracker or type `/aroute next` to see its pin. For a destination on another continent, the tracker names the continent and starts giving a bearing once you arrive.
+
+When your character earns the discovery or instance credit, the tracker returns to the nearest unfinished stop under your filters. **Reset to default** switches back immediately. To revisit a finished area, choose **Reset / redo**, then **Make current**. Reaching its waypoint within 25 yards completes an already credited exploration repeat.
 
 The arrow gives a compass bearing across zones on your continent. From Eversong Woods it can point toward Stratholme or Zul’Mashar in Eastern Plaguelands. Straight-line yardage appears when you and the target share the same terrain. Across separate travel regions, follow the bearing and consult the pin’s travel notes for the crossing.
 
@@ -64,7 +68,7 @@ The 131 pins cover the nine zone achievements for **Explore Northrend**. The arr
 
 ## Repeat a dungeon or raid
 
-Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options. Killing Taragaman the Hungerer on the repeat completes the objective. The tracker shows the next stop when you leave the instance. First clears use the character’s earned achievement or wing criteria. Repeats use fresh encounter credit seen by the add-on. Use `"Scarlet Monastery"` for all four wings or `"Scarlet Monastery Library"` for just the Library.
+Type `/aroute redo "Ragefire Chasm"` or select the dungeon in the route window and click **Reset / redo**. Killing Taragaman the Hungerer on the repeat completes the objective. The tracker shows the next stop when you leave the instance. First clears use the character’s earned achievement or wing criteria. Repeats use fresh encounter credit seen by the add-on. Use `"Scarlet Monastery"` for all four wings or `"Scarlet Monastery Library"` for just the Library.
 
 | Command | What it does |
 | --- | --- |
@@ -79,7 +83,7 @@ Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options.
 | `/aroute auto "Ragefire Chasm"` | Remove the override and use earned achievement credit. |
 | `/aroute redo zone "Durotar"` | Reopen the zone’s exploration stops. The same syntax accepts `done` and `auto`. |
 
-Names work across all four continents. Right-click a visible numbered objective pin to finish it, or Shift-right-click to restore achievement tracking. Reopen a finished stop from its settings tab or with `/aroute redo "name"`. For a revisit to an already discovered area, use **Mark done** after visiting.
+Names work across all four continents. Right-click a visible numbered objective pin to finish it, or Shift-right-click to restore achievement tracking. Reopen a finished stop from its settings tab or with `/aroute redo "name"`.
 
 ## Build and test
 
