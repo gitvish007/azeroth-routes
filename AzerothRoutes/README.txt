@@ -3,17 +3,11 @@ Azeroth Routes v3.9 — World of Warcraft 3.3.5a (build 12340)
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
 Interface/AddOns/. Check for Interface/AddOns/AzerothRoutes/AzerothRoutes.toc.
-Enable Azeroth Routes at character selection. Type /aroute next to open the
-map for your next stop. Replace /kroute with /aroute in existing macros.
+Enable Azeroth Routes at character selection.
 
-Upgrading from KalimdorRoute (v3.1 or earlier)
-With WoW closed, move the old KalimdorRoute add-on folder out of Interface/AddOns/
-and install AzerothRoutes. To keep manual overrides and tracker settings,
-open WTF/Account/<account>/<realm>/<character>/SavedVariables/ for each
-character before the first v3.2 login. Copy KalimdorRoute.lua to AzerothRoutes.lua
-in that same directory. Keep the original as a backup. If AzerothRoutes.lua
-already exists, keep that file to retain the character’s current settings.
-WoW supplies earned achievement credit even when you start with fresh settings.
+In game, type /aroute to open your continent map. Click the tracker or type
+/aroute next to open your next stop’s zone map. Type /aroute help for the
+full command list.
 
 Choose what to track
 Open Interface > AddOns > Azeroth Routes, or type /aroute options.

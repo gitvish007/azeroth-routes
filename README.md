@@ -6,15 +6,9 @@ A World of Warcraft 3.3.5a add-on that points to the nearest unfinished explorat
 
 Download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gvishaal7/wow-dungeon-routes/releases/latest).
 
-Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection. Click the tracker or type `/aroute next` to open your next stop’s zone map. Starting with v3.6, replace `/kroute` with `/aroute` in existing macros.
+Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection.
 
-### Upgrading from KalimdorRoute (v3.1 or earlier)
-
-1. With WoW closed, move the old `KalimdorRoute` add-on folder out of `Interface/AddOns/` and install `AzerothRoutes` as described above.
-2. To keep manual route overrides and tracker settings, open `WTF/Account/<account>/<realm>/<character>/SavedVariables/` for each character before the first v3.2 login.
-3. Copy `KalimdorRoute.lua` to `AzerothRoutes.lua` in that same directory. Keep the original as a backup. If `AzerothRoutes.lua` already exists, keep that file to retain the character’s current settings.
-
-The add-on reads earned dungeon, raid and exploration achievements from WoW when navigation starts, even when you start with fresh settings.
+In game, type `/aroute` to open your continent map. Click the tracker or type `/aroute next` to open your next stop’s zone map. Type `/aroute help` for the full command list.
 
 ## Pick what to track
 
