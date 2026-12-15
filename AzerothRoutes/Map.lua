@@ -46,15 +46,13 @@ local function updatePointer()
 end
 
 local shades = {
-    start = {0.94, 0.77, 0.38},
     explore = {0.70, 0.93, 0.88},
     portal = {0.84, 0.66, 1},
     raid = {1, 0.49, 0.36},
     alternate = {0.81, 0.80, 0.76},
 }
-local captions = {start = "Start", explore = "Exploration", portal = "Dungeon entrance", raid = "Raid entrance", alternate = "Optional entrance"}
+local captions = {explore = "Exploration", portal = "Dungeon entrance", raid = "Raid entrance", alternate = "Optional entrance"}
 local selectedColor = {1, 0.79, 0.29}
-local doneColor = {0.55, 0.56, 0.55}
 
 local function canonicalName(name)
     if type(name) ~= "string" or name == "" then return nil end
@@ -143,14 +141,22 @@ local function selectStop(key, index, zoom)
     render()
 end
 
-local function visibleStop(key, point)
+local function matchesFilters(key, point)
     return pointer:Matches(key, point, settings.filter, settings.expansions, settings.continents)
+end
+
+local function pendingStop(key, point)
+    -- Optional doors share the numbered entrance's filters and progress.
+    local number = point.parent or point[1]
+    local objective = routes[key].stops[number]
+    return objective and objective[4] ~= "start" and matchesFilters(key, objective)
+        and progress.Status(key, number) ~= "done"
 end
 
 local function adjacent(key, index, step)
     local route = routes[key]
     for n = index + step, step > 0 and route.numbered or 1, step do
-        if visibleStop(key, route.stops[n]) then return n end
+        if pendingStop(key, route.stops[n]) then return n end
     end
 end
 
@@ -166,9 +172,7 @@ local function updateTargets()
         local old = route.stops[index]
         local nextIndex
         if following[key] then nextIndex = target end
-        if not nextIndex and not visibleStop(key, old) then
-            nextIndex = target or adjacent(key, 0, 1)
-        end
+        if not nextIndex and not pendingStop(key, old) then nextIndex = target end
         if nextIndex and nextIndex ~= index then
             settings.indices[key] = nextIndex
             if following[key] and settings.enabled and key == playerRoute and WorldMapFrame:IsShown()
@@ -194,7 +198,7 @@ local function syncProgress(forceRender)
             local done, total = 0, 0
             for n = 1, route.numbered do
                 local kind = route.stops[n][4]
-                if kind ~= "start" and visibleStop(key, route.stops[n]) then
+                if kind ~= "start" and matchesFilters(key, route.stops[n]) then
                     total = total + 1
                     if progress.Status(key, n) == "done" then done = done + 1 end
                 end
@@ -251,7 +255,7 @@ local function changeDungeon(matches, mode, name)
     DEFAULT_CHAT_FRAME:AddMessage(("%s — %s (%d dungeon entrances)."):format(name, overrideMessages[mode], #matches))
 end
 
-local function changeZoneOverride(key, name, mode)
+local function changeZoneOverride(key, name, mode, includeUntracked)
     local route = routes[key]
     local query = canonicalName(name:gsub("%s+", " "))
     local count, zoneName = 0, nil
@@ -260,7 +264,8 @@ local function changeZoneOverride(key, name, mode)
             zoneName = zone[1]
             for n = 1, route.numbered do
                 local point = route.stops[n]
-                if point[2] == file and point[4] == 'explore' and visibleStop(key, point) and progress.SetOverride(key, n, mode) then
+                if point[2] == file and point[4] == 'explore' and (includeUntracked or matchesFilters(key, point))
+                   and progress.SetOverride(key, n, mode) then
                     count = count + 1
                 end
             end
@@ -304,13 +309,12 @@ local function showTip(self)
     else tip:AddLine(p[3], 0.93, 0.85, 1) end
     tip:AddLine(string.format("%s   %.1f, %.1f", routes[self.routeKey].zones[p[2]][1], p[5], p[6]), 1, 1, 1)
     tip:AddLine(captions[p[4]], 0.75, 0.88, 0.87)
-    local state = progress.Status(self.routeKey, p[1])
-    local override = progress.Override(self.routeKey, p[1])
+    local number = p.parent or p[1]
+    if p.parent then tip:AddLine("Entrance for #"..number, 0.75, 0.88, 0.87) end
+    local state = progress.Status(self.routeKey, number)
+    local override = progress.Override(self.routeKey, number)
     if override then
         tip:AddLine(overrideMessages[override], 1, 0.89, 0.53)
-    elseif state == 'done' then
-        local text = p[4] == 'raid' and 'Raid cleared' or p[4] == 'portal' and 'Dungeon cleared' or 'Exploration credited'
-        tip:AddLine(text, 0.63, 0.88, 0.66)
     elseif state == 'open' then
         tip:AddLine('Unfinished', 1, 0.89, 0.53)
     elseif state == 'unknown' then
@@ -322,8 +326,7 @@ local function showTip(self)
     if p[13] ~= "" then tip:AddLine(p[13], 0.92, 0.89, 0.83, true) end
     if self.continent then tip:AddLine("Click for the zone map", 0.81, 0.79, 0.74) end
     if p[4] == 'explore' or p[4] == 'portal' or p[4] == 'raid' then
-        local action = state == 'done' and 'Right-click to repeat this stop.' or 'Right-click to mark this stop done.'
-        tip:AddLine(action, 0.81, 0.79, 0.74)
+        tip:AddLine('Right-click to mark this stop done.', 0.81, 0.79, 0.74)
         if override then tip:AddLine('Shift-right-click to use achievement credit again.', 0.81, 0.79, 0.74) end
     end
     tip:Show()
@@ -351,8 +354,7 @@ local function createPin()
         local p = self.point
         if mouseButton == "RightButton" then
             if p[4] ~= 'explore' and p[4] ~= 'portal' and p[4] ~= 'raid' then return end
-            local mode = progress.Status(self.routeKey, p[1]) == 'done' and 'redo' or 'done'
-            if IsShiftKeyDown() then mode = 'auto' end
+            local mode = IsShiftKeyDown() and 'auto' or 'done'
             changeOverride(self.routeKey, p[1], mode)
         elseif p[1] > 0 then selectStop(self.routeKey, p[1], self.continent)
         elseif self.continent then mapped(self.routeKey, p) end
@@ -383,8 +385,7 @@ local function showPin(position, p, key, continent, width, height)
     pin.point, pin.continent, pin.routeKey = p, continent, key
     local active = p[1] == settings.indices[key]
     local target = targets[key] == p[1]
-    local done = progress.Status(key, p[1]) == 'done'
-    local color = target and selectedColor or (done and doneColor or shades[p[4]])
+    local color = target and selectedColor or shades[p[4]]
     local a, b = continent and 7 or 5, continent and 9 or 11
     local x, y = p[a] * width / 100, p[a+1] * height / 100
     local labelX, labelY = p[b] * width / 100, p[b+1] * height / 100
@@ -429,8 +430,10 @@ render = function()
         return
     end
     canvas:Show()
-    -- The overview artwork includes the full route. A filtered map uses only its pins.
-    if continent and counts[key] and counts[key].fullRoute then
+    -- The artwork traces every stop. Use pins alone once any objective is hidden.
+    local count = counts[key] or {0, 0}
+    local done, total = count[1], count[2]
+    if continent and count.fullRoute and done == 0 then
         if key ~= textureKey then
             routeTexture:SetTexture("Interface\\AddOns\\AzerothRoutes\\Route"..key)
             textureKey = key
@@ -443,24 +446,24 @@ render = function()
     local index = settings.indices[key]
     local current = route.stops[index]
     local target = targets[key]
-    local count = counts[key] or {0, 0}
-    local done, total = count[1], count[2]
-    if total == 0 then
+    if done == total then
         canvas:Hide()
         for _, pin in ipairs(drawn) do hidePin(pin) end
         previous:Hide()
         upcoming:Hide()
         overview:Hide()
         nextButton:Hide()
-        title:SetText(trackingSelected() and "No matching objectives here" or "Choose tracking filters in /aroute options")
+        if total > 0 then
+            local heading = count.fullRoute and displayNames[key]..' complete' or 'Selected objectives complete'
+            title:SetText(heading..'  ('..done..'/'..total..')')
+        else
+            title:SetText(trackingSelected() and "No matching objectives here" or "Choose tracking filters in /aroute options")
+        end
         return
     end
     local prefix = 'Viewing'
     if target == index then prefix = progress.Status(key, index)=='unknown' and 'Verify' or 'Next' end
     local heading = prefix..' #'..index..' '..current[3]
-    if not target and following[key] then
-        heading = count.fullRoute and displayNames[key]..' complete' or 'Selected objectives complete'
-    end
     title:SetText(heading..'  ('..done..'/'..total..')')
     if target then nextButton:Enable() else nextButton:Disable() end
     if adjacent(key, index, -1) then previous:Enable() else previous:Disable() end
@@ -470,7 +473,7 @@ render = function()
     if width <= 0 or height <= 0 then return end
     local used = 0
     for _, point in ipairs(route.stops) do
-        if (continent or point[2] == file) and visibleStop(key, point) then
+        if (continent or point[2] == file) and pendingStop(key, point) then
             used = used + 1
             showPin(used, point, key, continent, width, height)
         end
@@ -572,7 +575,7 @@ local function bindControls()
         getExpansions = function() return settings.expansions end, setExpansions = setExpansions,
         getContinents = function() return settings.continents end, setContinents = setContinents,
         setStop = changeOverride,
-        setZone = changeZoneOverride,
+        setZone = function(key, name, mode) changeZoneOverride(key, name, mode, true) end,
         getContinent = getContinent,
         getLocked = function() return settings.pointerLocked end,
         setLocked = setLocked, resetPosition = resetPosition,
@@ -592,8 +595,8 @@ local function bindControls()
                 DEFAULT_CHAT_FRAME:AddMessage("Route navigation resumes when you leave the instance.")
                 return
             end
-            if number and not visibleStop(key, routes[key].stops[number]) then
-                DEFAULT_CHAT_FRAME:AddMessage("This stop is hidden by your filters. Type /aroute options to change your selection.")
+            if number and not pendingStop(key, routes[key].stops[number]) then
+                DEFAULT_CHAT_FRAME:AddMessage("Only unfinished tracked objectives appear on the map. Use /aroute options to change tracking or reopen a stop.")
                 return
             end
             settings.enabled = true

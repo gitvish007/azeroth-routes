@@ -18,17 +18,16 @@ The add-on reads earned dungeon, raid and exploration achievements from WoW when
 
 ## Pick what to track
 
-Open **Interface → AddOns → Azeroth Routes**, or type `/aroute options`. Check any combination of **Dungeons**, **Raids**, and **Exploration**.
+Open **Interface → AddOns → Azeroth Routes**, or type `/aroute options`. Choose the **Exploration**, **Dungeons**, or **Raids** tab. Each tab has its own tracking checkbox. You can track several activities at once and switch tabs without changing what the arrow follows.
 
-- **Dungeons or Raids** shows **Expansion**. Choose any combination of Classic, Burning Crusade and Wrath for instance entrances.
-- **Exploration** shows **Continent**. Choose any combination of Eastern Kingdoms, Kalimdor, Outland and Northrend.
-- **Mixed activities** show both filters. To explore Eastern Kingdoms while running Classic dungeons, check **Dungeons** and **Exploration**, then select only **Classic** under Expansion and only **Eastern Kingdoms** under Continent.
+- **Exploration** has three columns. Choose a continent, choose a region, then choose an area. For example, follow **Outland → Hellfire Peninsula → Thrallmar**. Select the region itself to change progress for every area in it. The continent checkboxes control navigation, so you can browse all four continents even when tracking only one.
+- **Dungeons** and **Raids** each have a searchable list. They share the **Expansion** filter. Choose Classic, Burning Crusade, Wrath, or a combination.
 
-Map pins, the progress count and the tracker use this character’s selections. New characters start with all four continents enabled. On upgrade, a character tracking all previous continents gains Northrend automatically. A character with a narrower selection can add Northrend in settings. To change progress, search for a stop or choose **Whole zones**, select an item and use **Reset / redo**, **Mark done**, or **Use achievement**.
+Completed entries stay in settings. Select one and choose **Reset / redo** to put it back on the map when its tracking filters are enabled. **Mark done** removes its pin. **Use achievement** restores the progress reported by your character.
 
 ## Follow the navigation window
 
-The tracker checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Map numbers identify the route order. The numbered tours start at Orgrimmar in Kalimdor, Silvermoon in the Eastern Kingdoms, Hellfire Citadel in Outland, and Warsong Hold in Northrend.
+The tracker checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Zone and continent maps show the remaining tracked stops, including queued repeats. Pins keep their original numbers when nearby stops disappear. Alternate entrances follow their dungeon’s status.
 
 The arrow gives a compass bearing across zones on your continent. From Eversong Woods it can point toward Stratholme or Zul’Mashar in Eastern Plaguelands. Straight-line yardage appears when you and the target share the same terrain. Across separate travel regions, follow the bearing and consult the pin’s travel notes for the crossing.
 
@@ -86,7 +85,7 @@ Type `/aroute redo "Ragefire Chasm"` or select the dungeon in Interface Options.
 | `/aroute auto "Ragefire Chasm"` | Remove the override and use earned achievement credit. |
 | `/aroute redo zone "Durotar"` | Reopen the zone’s exploration stops. The same syntax accepts `done` and `auto`. |
 
-Names work across all four continents. You can also right-click a numbered map pin to reopen or finish it, or Shift-right-click to restore achievement tracking. For a revisit to an already discovered area, use **Mark done** after visiting.
+Names work across all four continents. Right-click a visible numbered objective pin to finish it, or Shift-right-click to restore achievement tracking. Reopen a finished stop from its settings tab or with `/aroute redo "name"`. For a revisit to an already discovered area, use **Mark done** after visiting.
 
 ## Build and test
 

@@ -89,11 +89,19 @@ KalimdorRouteSettings = {
 for line in io.lines(parent..'AzerothRoutes.toc') do
     if line:match('%.lua$') then dofile(parent..line) end
 end
+local function addCriterion(rule)
+    if rule[2] then
+        children[rule[1]] = children[rule[1]] or {}
+        table.insert(children[rule[1]], rule[2])
+    end
+end
 for _,rules in pairs(AzerothRouteCredit) do
     for _,rule in pairs(rules) do
-        if rule[2] then
-            children[rule[1]]=children[rule[1]] or {};table.insert(children[rule[1]],1,rule[2])
-        end
+        if rule.groups then
+            for _, alternatives in ipairs(rule.groups) do
+                for _, test in ipairs(alternatives) do addCriterion(test) end
+            end
+        else addCriterion(rule) end
     end
 end
 local function fire(e, ...)
@@ -204,22 +212,69 @@ setLocation('SilvermoonCity','Silvermoon City');fire('PLAYER_ENTERING_WORLD')
 assert(not tracker:IsShown() and not AzerothRoutesSettings.enabled)
 command('show')
 local current=AzerothRouteCredit.Azeroth[4][1];unavailable[current]=true;fire('CRITERIA_UPDATE');tick(.3);pointerIs('Verify #4');unavailable[current]=nil
+command('ek 4')
+local function pinShown(key, number)
+    for _, widget in ipairs(objects) do
+        if widget.routeKey == key and widget.point and widget.point[1] == number
+           and widget:IsShown() and widget.parent:IsShown() then return true end
+    end
+    return false
+end
+assert(pinShown('Azeroth', 4), 'unverified exploration is a pending map objective')
 allDone=true;tick(21);pointerIs('Eastern Kingdoms route complete');command('next');assert(mapFile=='Azeroth' and AzerothRouteProgress.Next('Azeroth')==nil)
 setLocation('Ogrimmar','Orgrimmar');fire('ZONE_CHANGED_NEW_AREA');pointerIs('Kalimdor route complete')
-for _,key in ipairs({'Azeroth','Kalimdor','Expansion01','Northrend'}) do
-    local route=AzerothRouteData[key];local word=({Azeroth='ek',Kalimdor='kalimdor',Expansion01='outland',Northrend='northrend'})[key]
+local function openContinent(key)
+    local word = ({Azeroth='ek',Kalimdor='kalimdor',Expansion01='outland',Northrend='northrend'})[key]
     command(word)
-    local overlayPath = [[Interface\AddOns\AzerothRoutes\Route]] .. key
-    local found = false
+    return word
+end
+local function overlayShown(key)
+    local path = [[Interface\AddOns\AzerothRoutes\Route]] .. key
     for _, widget in ipairs(objects) do
-        if widget.textureFile == overlayPath then found = true; break end
+        if widget.textureFile == path and widget:IsShown() and widget.parent:IsShown() then return true end
     end
-    assert(found, 'missing continent overlay ' .. overlayPath)
+    return false
+end
+for key in pairs(AzerothRouteData) do
+    openContinent(key)
+    local done, total = AzerothRouteProgress.Counts(key)
+    assert(done == total and total > 0)
+    local label = AzerothRoutePointer.ContinentNames[key]..' complete  ('..done..'/'..total..')'
+    local heading = false
+    for _, widget in ipairs(objects) do
+        if widget.textValue == label and widget:IsShown() then heading = true end
+        assert(not (widget.point and widget:IsShown() and widget.parent:IsShown()), 'completed map has a pin')
+    end
+    assert(heading and not overlayShown(key), 'completed overview should show its total and hide route traces')
+end
+allDone, complete, criterionDone = false, {}, {}
+command('auto "Ragefire Chasm"')
+tick(21)
+for _,key in ipairs({'Azeroth','Kalimdor','Expansion01','Northrend'}) do
+    local route, word = AzerothRouteData[key], openContinent(key)
+    assert(overlayShown(key), 'missing all-pending continent overlay for '..key)
     for i=1,route.numbered do
         local stop = route.stops[i]
-        if stop[4] ~= 'deferred' then command(word..' '..i);assert(mapFile==stop[2]) end
+        if stop[4] ~= 'deferred' and stop[4] ~= 'start' then command(word..' '..i);assert(mapFile==stop[2]) end
     end
 end
+command('kalimdor')
+assert(pinShown('Kalimdor',3) and not pinShown('Kalimdor',1))
+criterionDone[AzerothRouteCredit.Kalimdor[3][2]] = true
+fire('MAP_EXPLORATION_UPDATED'); tick(.3)
+assert(not pinShown('Kalimdor',3) and pinShown('Kalimdor',4) and not overlayShown('Kalimdor'))
+command('ek 3')
+assert(mapFile == 'Sunwell' and pinShown('Azeroth', 2) and pinShown('Azeroth', 3))
+complete[868] = true
+fire('ACHIEVEMENT_EARNED'); tick(.3)
+assert(not pinShown('Azeroth', 2) and pinShown('Azeroth', 3), 'earning raid credit removes only the raid pin')
+command('ek')
+assert(not pinShown('Azeroth', 2) and pinShown('Azeroth', 3))
+complete[661] = true
+fire('ACHIEVEMENT_EARNED'); tick(.3)
+assert(not pinShown('Azeroth', 3), 'earning dungeon credit removes the continent pin')
+allDone = true
+tick(21)
 print('Passed route loading, active numbered map lookups, progress events, raid/dungeon standby, repeat credit while suspended, and automatic resume with per-character visibility.')
 
 -- Reproduce the reported selections through the normal map events and slash commands.

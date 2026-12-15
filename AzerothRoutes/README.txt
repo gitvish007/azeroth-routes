@@ -1,4 +1,4 @@
-Azeroth Routes v3.8 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.9 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -17,22 +17,19 @@ WoW supplies earned achievement credit even when you start with fresh settings.
 
 Choose what to track
 Open Interface > AddOns > Azeroth Routes, or type /aroute options.
-Check any combination of Dungeons, Raids and Exploration. Clear all three to
-hide objectives. Each activity shows the filters that apply to it.
+Choose the Exploration, Dungeons or Raids tab. Its Track checkbox enables
+that activity for navigation. Switching tabs preserves your tracking choices.
 
-• Dungeons and Raids show Expansion. Choose Classic, Burning Crusade, Wrath
-  or a combination to select instance entrances.
-• Exploration shows Continent. Choose any combination of Eastern Kingdoms,
-  Kalimdor, Outland and Northrend. All four start enabled. On upgrade,
-  characters that tracked all previous continents also track Northrend.
-• Mixed activities show both rows. For Classic dungeons and Eastern Kingdoms
-  exploration, check Dungeons and Exploration. Select only Classic under
-  Expansion and only Eastern Kingdoms under Continent. Eversong Woods,
-  Ghostlands and Eastern Plaguelands all qualify for exploration.
+• Dungeons and Raids each have a searchable list. They share the Expansion
+  selection for Classic, Burning Crusade and Wrath instances.
+• In Exploration, follow the Continent, Region and Area columns. For example,
+  choose Outland, then Hellfire Peninsula, then Thrallmar. Select the region
+  to manage all its areas at once. The continent checkboxes set where you
+  track exploration. All four continents remain available in the browser.
 
-The map, tracker and completion count use this character’s selections. Search
-for an individual stop or choose Whole zones to manage a zone’s exploration.
-Select an item and click Reset / redo, Mark done or Use achievement.
+Map pins, the tracker and completion counts follow this character’s tracking
+choices. Completed entries remain in settings. Select an entry and click
+Reset / redo, Mark done or Use achievement to change its progress.
 
 Find the nearest unfinished objective
 The tracker compares your position to unfinished entrance and discovery
@@ -49,7 +46,9 @@ crossings between separate regions.
 
 Click the tracker or type /aroute next to open the target’s zone map. The gold
 map number identifies the current target. Hover a number for its status,
-coordinates and travel notes. Alternate entrances marked + are optional.
+coordinates and travel notes. Zone and continent maps show unfinished stops,
+including queued repeats, with their original numbers. An alternate entrance
+marked + appears while its dungeon is pending.
 
 Move or recover the navigation window
 The tracker starts locked. Clear Lock position in settings or type
@@ -84,7 +83,7 @@ landmarks named for instances.
 Burning Crusade dungeon and raid entrances
 Outland has 13 dungeons and five raids. The tour begins at Hellfire Citadel.
 Pins 1–18 are the entrances. Pins 19–155 mark the exploration areas in all
-seven zones. The full overview connects the numbered stops. Check each pin
+seven zones. Check each visible pin
 for local directions, especially in Coilfang Reservoir and Tempest Keep.
 Old Hillsbrad Foothills (Kalimdor #269), The Black Morass (Kalimdor #270),
 and Magisters' Terrace (Eastern Kingdoms #3) use their original pin numbers.
@@ -115,8 +114,9 @@ queue a raid repeat; Ragnaros is its completion boss.
 Earned achievements remain on your character. Use the full name for a wing,
 such as "Scarlet Monastery Library". If a server omits fresh encounter credit,
 Mark done is available in the options panel. Revisited exploration stops can
-also be marked done there. Right-click a completed pin to reopen it or an open
-pin to mark it done. Shift-right-click restores achievement tracking.
+also be marked done there. Right-click a visible objective pin to mark it
+done. Shift-right-click restores achievement tracking. To put a finished
+stop back on the map, use Reset / redo in its tab or /aroute redo "name".
 
 Commands
 /aroute help                       Show one bullet per command in chat
@@ -135,7 +135,7 @@ Commands
 /aroute next                       Open the current target’s zone map
 /aroute ek                         Browse the Eastern Kingdoms
 /aroute kalimdor next              Open the current Kalimdor target
-/aroute ek 279                     Inspect numbered pin 279
+/aroute ek 279                     Inspect pin 279 when tracked and unfinished
 /aroute show                       Show tracking
 /aroute hide                       Hide tracking
 /aroute toggle                     Switch tracking on or off

@@ -27,6 +27,8 @@ function methods:GetFrameLevel() return 1 end
 function methods:Show() self.visible = true end
 function methods:Hide() self.visible = false end
 function methods:IsShown() return self.visible end
+function methods:Enable() self.enabled = true end
+function methods:Disable() self.enabled = false end
 function CreateFrame(_, _, parent) return widget(parent) end
 function ShowUIPanel(frame)
     frame:Show()
@@ -78,18 +80,36 @@ local function equal(actual, expected, message)
     end
 end
 local function command(text) SlashCmdList.AZEROTHROUTES(text) end
-local function clickPin(continent, number, button, shift)
-    for _, pin in ipairs(widgets) do
-        if pin.visible and pin.point and pin.routeKey == continent and pin.point[1] == number then
-            local bindings = table.concat(pin.clickBindings or {}, ',')
-            assert(bindings:find(button..'Up', 1, true), 'unregistered pin click '..button)
-            shiftDown = shift or false
-            pin.scripts.OnClick(pin, button)
-            shiftDown = false
+local optionsBindings
+local initializeOptions = AzerothRouteOptions.Initialize
+function AzerothRouteOptions.Initialize(api)
+    optionsBindings = api
+    initializeOptions(api)
+end
+local function clickToolbar(label)
+    for _, item in ipairs(widgets) do
+        if item.text == label and item.scripts.OnClick and item.visible and item.enabled then
+            item.scripts.OnClick(item)
             return
         end
     end
-    error(('pin %s #%d not visible'):format(continent, number))
+    error('no active map button '..label)
+end
+local function visiblePin(continent, number, parent)
+    for _, pin in ipairs(widgets) do
+        if pin.visible and pin.point and pin.parent.visible and pin.routeKey == continent
+           and pin.point[1] == number and pin.point.parent == parent then
+            return pin
+        end
+    end
+end
+local function clickPin(continent, number, button, shift)
+    local pin = assert(visiblePin(continent, number), ('pin %s #%d not visible'):format(continent, number))
+    local bindings = table.concat(pin.clickBindings or {}, ',')
+    assert(bindings:find(button..'Up', 1, true), 'unregistered pin click '..button)
+    shiftDown = shift or false
+    pin.scripts.OnClick(pin, button)
+    shiftDown = false
 end
 local P = AzerothRouteProgress
 local kal, east = 'Kalimdor', 'Azeroth'
@@ -120,16 +140,29 @@ equal(SLASH_AZEROTHROUTES2, nil, 'register only /aroute')
 equal(AzerothRoutesSettings.pointerPosition[1], 0.1, 'existing tracker position')
 override(kal, 2, nil)
 command(''); equal(viewedMap, kal, 'physical continent'); nextNumber(kal, nil)
-clickPin(kal, 2, 'RightButton'); override(kal, 2, 'redo'); nextNumber(kal, 2)
+assert(not visiblePin(kal, 1) and not visiblePin(kal, 2), 'no start or earned dungeon on completed continent')
+command('redo "Ragefire Chasm"'); override(kal, 2, 'redo'); nextNumber(kal, 2)
 clickPin(kal, 2, 'RightButton'); equal(P.Status(kal, 2), 'done', 'finishing repeated dungeon'); nextNumber(kal, nil)
-clickPin(kal, 2, 'RightButton'); override(kal, 2, 'redo')
-clickPin(kal, 2, 'RightButton', true); override(kal, 2, nil); equal(P.Status(kal, 2), 'done', 'restore real credit')
+assert(not visiblePin(kal, 2), 'manual completion removes continent pin')
+command('redo "Ragefire Chasm"'); override(kal, 2, 'redo')
 clickPin(kal, 2, 'LeftButton'); equal(viewedMap, 'Ogrimmar', 'standard pin click opens the zone')
+clickPin(kal, 2, 'RightButton', true); override(kal, 2, nil); equal(P.Status(kal, 2), 'done', 'restore real credit')
+assert(not visiblePin(kal, 2), 'restoring achievement removes earned dungeon on zone map')
 
 command('ek redo 3'); override(east, 3, 'redo'); nextNumber(east, 3)
 command('ek auto 3'); override(east, 3, nil); nextNumber(east, nil)
 command('ek redo 63'); override(east, 63, 'redo'); nextNumber(east, 63); nextNumber(kal, nil)
+command('ek')
+assert(visiblePin(east, 63) and visiblePin(east, 0, 63) and not visiblePin(east, 0, 215))
+assert(not visiblePin(east, 64), 'a completed neighboring entrance stays hidden')
+clickPin(east, 63, 'LeftButton')
+assert(visiblePin(east, 0, 63) and not visiblePin(east, 64), 'zone map respects parent progress')
 command('ek done 63'); override(east, 63, 'done'); nextNumber(east, nil)
+assert(not visiblePin(east, 0, 63) and not visiblePin(east, 63))
+command('ek 63'); equal(viewedMap, 'EasternPlaguelands', 'completed number leaves map unchanged')
+command('ek')
+assert(not visiblePin(east, 0, 63) and not visiblePin(east, 63))
+command('ek 63'); equal(viewedMap, east, 'completed number cannot open a zone')
 command('ek auto 63'); override(east, 63, nil)
 command('redo 2'); override(kal, 2, 'redo'); nextNumber(kal, 2)
 command('auto 2'); nextNumber(kal, nil)
@@ -137,6 +170,20 @@ command('auto 2'); nextNumber(kal, nil)
 command('kalimdor redo zone Durotar'); checkExplorationIn('Durotar', 'redo'); nextNumber(kal, 3)
 override(kal, 2, nil); override(kal, 14, nil)
 command('kalimdor auto zone Durotar'); checkExplorationIn('Durotar', nil); nextNumber(kal, nil)
+command('filter raids')
+command('continent none')
+command('kalimdor redo zone Durotar'); checkExplorationIn('Durotar', nil)
+optionsBindings.setZone(kal, 'Durotar', 'redo'); checkExplorationIn('Durotar', 'redo')
+optionsBindings.setZone(kal, 'Durotar', 'auto'); checkExplorationIn('Durotar', nil)
+command('filter all')
+command('continent all')
+command('redo "Ragefire Chasm"')
+command('redo "Razor Hill"')
+command('kalimdor')
+clickToolbar('>'); equal(AzerothRoutesSettings.indices[kal], 6, 'step past completed pins')
+clickToolbar('<'); equal(AzerothRoutesSettings.indices[kal], 2, 'step back past completed pins')
+command('auto "Ragefire Chasm"'); equal(AzerothRoutesSettings.indices[kal], 6, 'finishing manual selection advances it')
+command('auto "Razor Hill"'); nextNumber(kal, nil)
 
 command('kalimdor redo 18')
 command('kalimdor redo zone The Barrens'); checkExplorationIn('Barrens', 'redo'); barrensEntrances(); nextNumber(kal, 14)
