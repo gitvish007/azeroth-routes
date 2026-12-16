@@ -1,4 +1,4 @@
-Azeroth Routes v3.11 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.12 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -17,22 +17,27 @@ Choose the Exploration, Dungeons or Raids tab. Each list shows up to 14
 entries per page. The Track checkbox is on the first row, with the continent
 or expansion filters directly below.
 
-• Dungeons and Raids each have a searchable list. They share the Expansion
-  selection for Classic, Burning Crusade and Wrath instances.
+• In Dungeons and Raids, choose an expansion in the first column to see its
+  instances in the second. The tabs share the expansion checkboxes. Search
+  looks within the checked expansions.
 • In Exploration, follow the Continent, Region and Area columns. For example,
   choose Outland, then Hellfire Peninsula, then Thrallmar. Select the region
-  to manage all its areas at once. The continent checkboxes set where you
-  track exploration. All four continents remain available in the browser.
+  to manage all its areas at once. With only Kalimdor checked, the browser
+  shows only Kalimdor and its regions and areas.
 
-Map pins, the tracker and completion counts follow this character’s tracking
-choices. Completed entries remain in settings. Select an entry and click
+The browser uses your checked continents or expansions even when the tab's
+Track checkbox is off. Map pins follow the activities and locations you track.
+Your manually chosen current destination stays visible on both map views.
+Completed entries remain in settings. Select an entry and click
 Reset / redo, Mark done or Use achievement to change its progress.
 
 Choose your current destination
-Right-click an unfinished map pin, or select an area, dungeon or raid in the
-route window and click Make current. Click the tracker or type /aroute next
-to see its pin. This destination stays selected
-across logins and takes priority over your tracking filters. If it is on
+On a continent map, left-click or right-click a pin to open its zone map.
+On a zone map, left-click the pin to make it current or right-click to mark
+it done. An alternate entrance acts on its dungeon. You can also select an
+area, dungeon or raid in the route window and click Make current.
+Click the tracker or type /aroute next to see its pin. This destination stays
+selected across logins and takes priority over your tracking filters. If it is on
 another continent, the tracker names that continent until you get there.
 
 Earning the discovery or instance credit resumes nearest-stop navigation.
@@ -128,8 +133,8 @@ queue a raid repeat; Ragnaros is its completion boss.
 Earned achievements remain on your character. Use the full name for a wing,
 such as "Scarlet Monastery Library". If a server omits fresh encounter credit,
 Mark done is available in the options panel. Revisited exploration stops can
-also be marked done there. Right-click a visible pin to make it current.
-Shift-right-click restores achievement tracking. To put a finished
+also be marked done there. Shift-right-click a zone-map pin to restore
+achievement tracking. To put a finished
 stop back on the map, use Reset / redo in its tab or /aroute redo "name".
 
 Commands

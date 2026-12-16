@@ -3,52 +3,16 @@ local options = {}
 AzerothRouteOptions = options
 
 local panel, bindings, activeTab, search, detail, lockButton
-local expansionRow, continentRow, instanceBody, explorationBody, browser
-local back, more, pageLabel
+local expansionRow, continentRow
+local bodies, browsers = {}, {}
 local currentLabel, makeCurrent, resetCurrent
 local tabs, trackingButtons, expansionButtons, continentButtons = {}, {}, {}, {}
-local actions, rows, queries = {}, {}, {}
-local catalog, matches, selected, page = nil, nil, nil, 1
+local actions, queries = {}, {}
+local selected
 local perPage = 14
 local windowWidth, windowHeight = 780, 648
 local listHeight = 24 + perPage * 20 + 24
 local activityTitles = {exploration = 'Exploration', dungeons = 'Dungeons', raids = 'Raids'}
-local instanceActivities = {portal = 'dungeons', raid = 'raids'}
-local kindLabels = {portal = 'Dungeon', raid = 'Raid'}
-local expansionLabels = {classic = 'Classic', tbc = 'Burning Crusade', wrath = 'Wrath'}
-
-local function normalized(text)
-    return text:lower():gsub('’', "'")
-end
-
-local function buildInstances()
-    catalog = {dungeons = {}, raids = {}}
-    for key, route in pairs(AzerothRouteData) do
-        for number = 1, route.numbered do
-            local stop = route.stops[number]
-            local activity = instanceActivities[stop[4]]
-            if activity then
-                local expansion = AzerothRoutePointer:Expansion(key, stop)
-                local location = route.zones[stop[2]][1] .. ' • ' .. AzerothRoutePointer.ContinentNames[key]
-                local searchText = normalized(stop[3] .. ' ' .. location)
-                local aliases = AzerothRouteCommands.NameAliases[normalized(stop[3])]
-                if aliases then searchText = searchText .. ' ' .. table.concat(aliases, ' ') end
-                local list = catalog[activity]
-                list[#list + 1] = {
-                    name = stop[3], key = key, number = number, expansion = expansion, search = searchText,
-                    info = kindLabels[stop[4]] .. ' #' .. number .. ' • ' .. location .. ' • ' .. expansionLabels[expansion],
-                }
-            end
-        end
-    end
-    for _, list in pairs(catalog) do
-        table.sort(list, function(a, b)
-            if a.name ~= b.name then return a.name < b.name end
-            if a.key ~= b.key then return a.key < b.key end
-            return a.number < b.number
-        end)
-    end
-end
 
 local function status(item)
     if item.numbers then
@@ -96,50 +60,6 @@ local function setSelection(item)
     if canSelect then makeCurrent:Enable() else makeCurrent:Disable() end
 end
 
-local function drawInstances()
-    local pages = math.max(1, math.ceil(#matches / perPage))
-    page = math.min(page, pages)
-    for i, row in ipairs(rows) do
-        local item = matches[(page - 1) * perPage + i]
-        row.item = item
-        if item then
-            row.title:SetText(item.name)
-            row.state:SetText(status(item))
-            if item == selected then row:LockHighlight() else row:UnlockHighlight() end
-            row:Show()
-        else
-            row:Hide()
-        end
-    end
-    if #matches == 0 then
-        local expansions = bindings.getExpansions()
-        if expansions.classic or expansions.tbc or expansions.wrath then
-            pageLabel:SetText('No matches')
-        else
-            pageLabel:SetText('Choose an expansion')
-        end
-    else
-        pageLabel:SetText(('Page %d of %d'):format(page, pages))
-    end
-    if page > 1 then back:Enable() else back:Disable() end
-    if page < pages then more:Enable() else more:Disable() end
-    setSelection(selected)
-end
-
-local function refreshInstances(query, expansions)
-    if not catalog then buildInstances() end
-    matches = {}
-    local selectionVisible = false
-    for _, item in ipairs(catalog[activeTab]) do
-        if expansions[item.expansion] and item.search:find(query, 1, true) then
-            matches[#matches + 1] = item
-            if selected == item then selectionVisible = true end
-        end
-    end
-    if not selectionVisible then selected = nil end
-    drawInstances()
-end
-
 local function show(frame, visible)
     if visible then frame:Show() else frame:Hide() end
 end
@@ -157,31 +77,17 @@ function options.Refresh()
     local explore = activeTab == 'exploration'
     show(continentRow, explore)
     show(expansionRow, not explore)
-    show(explorationBody, explore)
-    show(instanceBody, not explore)
-    local query = normalized(search:GetText() or ''):match('^%s*(.-)%s*$')
-    if explore then browser:Refresh(query) else refreshInstances(query, expansions) end
+    for activity, frame in pairs(bodies) do show(frame, activity == activeTab) end
+    browsers[activeTab]:Refresh(search:GetText(), explore and continents or expansions)
 end
 
 local function selectTab(activity)
-    activeTab, page, selected = activity, 1, nil
+    activeTab = activity
     for key, tab in pairs(tabs) do
         if key == activity then PanelTemplates_SelectTab(tab) else PanelTemplates_DeselectTab(tab) end
     end
     search:SetText(queries[activity] or '')
     options.Refresh()
-end
-
-local function changePage(delta)
-    local newPage = math.max(1, math.min(math.ceil(#matches / perPage), page + delta))
-    if newPage ~= page then
-        page, selected = newPage, nil
-        drawInstances()
-    end
-end
-
-local function wheel(_, direction)
-    changePage(direction > 0 and -1 or 1)
 end
 
 local function label(parent, text, font, x, y)
@@ -248,32 +154,6 @@ local function body(x, top, height)
     return frame
 end
 
-local function buildInstanceRow(i)
-    local row = CreateFrame('Button', 'AzerothRoutesInstanceRow'..i, instanceBody)
-    local top = -(i - 1) * 20
-    row:SetPoint('TOPLEFT', instanceBody, 'TOPLEFT', 0, top)
-    row:SetPoint('TOPRIGHT', instanceBody, 'TOPRIGHT', 0, top)
-    row:SetHeight(20)
-    row:SetHighlightTexture('Interface\\QuestFrame\\UI-QuestTitleHighlight')
-    row.state = row:CreateFontString(nil, 'ARTWORK', 'GameFontNormalSmall')
-    row.state:SetPoint('RIGHT', row, 'RIGHT', -3, 0)
-    row.state:SetWidth(75)
-    row.state:SetJustifyH('RIGHT')
-    row.title = row:CreateFontString(nil, 'ARTWORK', 'GameFontHighlight')
-    row.title:SetPoint('LEFT', row, 'LEFT', 3, 0)
-    row.title:SetPoint('RIGHT', row.state, 'LEFT', -4, 0)
-    row.title:SetHeight(18)
-    row.title:SetJustifyH('LEFT')
-    row:SetScript('OnClick', function(self) selected = self.item; drawInstances() end)
-    row:SetScript('OnEnter', function(self)
-        if self.item then tip(self, self.item.name, self.item.info) end
-    end)
-    row:SetScript('OnLeave', hideTip)
-    row:EnableMouseWheel(true)
-    row:SetScript('OnMouseWheel', wheel)
-    return row
-end
-
 local function actionButton(mode, title, x, width, explanation)
     local control = button(panel, title, x, 554, width, function()
         if not selected then return end
@@ -310,14 +190,14 @@ local function buildWidgets()
     end
 
     continentRow = body(0, 111, 26)
-    continentRow.hint = 'Include this continent in exploration navigation.'
+    continentRow.hint = 'Show this continent in the browser and include its areas when tracking exploration.'
     label(continentRow, 'Continent', 'GameFontNormal', 22, 8)
     checkbox(continentRow, 'Azeroth', 'Eastern Kingdoms', 112, 0, continentButtons, bindings.getContinents, bindings.setContinents)
     checkbox(continentRow, 'Kalimdor', 'Kalimdor', 268, 0, continentButtons, bindings.getContinents, bindings.setContinents)
     checkbox(continentRow, 'Expansion01', 'Outland', 375, 0, continentButtons, bindings.getContinents, bindings.setContinents)
     checkbox(continentRow, 'Northrend', 'Northrend', 477, 0, continentButtons, bindings.getContinents, bindings.setContinents)
     expansionRow = body(0, 111, 26)
-    expansionRow.hint = 'Shared expansion selection for dungeon and raid tracking and lists.'
+    expansionRow.hint = 'Show this expansion in both instance tabs and include its stops when tracking dungeons or raids.'
     label(expansionRow, 'Expansion', 'GameFontNormal', 22, 8)
     checkbox(expansionRow, 'classic', 'Classic', 112, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
     checkbox(expansionRow, 'tbc', 'Burning Crusade', 219, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
@@ -332,13 +212,10 @@ local function buildWidgets()
     search:SetScript('OnEnterPressed', function(self) self:ClearFocus() end)
     search:SetScript('OnEscapePressed', function(self) self:ClearFocus() end)
 
-    explorationBody = body(22, 190, listHeight)
-    browser = AzerothRouteExplorationBrowser.Create(explorationBody, setSelection, perPage)
-    instanceBody = body(22, 190, listHeight)
-    for i = 1, perPage do rows[i] = buildInstanceRow(i) end
-    back = button(instanceBody, 'Previous', 0, listHeight - 22, 77, function() changePage(-1) end)
-    more = button(instanceBody, 'Next', 81, listHeight - 22, 60, function() changePage(1) end)
-    pageLabel = label(instanceBody, '', 'GameFontHighlightSmall', 153, listHeight - 16)
+    for activity in pairs(activityTitles) do
+        bodies[activity] = body(22, 190, listHeight)
+        browsers[activity] = AzerothRouteBrowser.Create(bodies[activity], activity, setSelection, perPage, status)
+    end
 
     detail = label(panel, '', 'GameFontHighlight', 22, 530)
     detail:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -22, -530)
@@ -393,7 +270,6 @@ local function buildWidgets()
         local value = self:GetText() or ''
         if value ~= (queries[activeTab] or '') then
             queries[activeTab] = value
-            page, selected = 1, nil
             options.Refresh()
         end
     end)
@@ -436,9 +312,8 @@ local function createWindow()
     end)
     panel:SetScript('OnHide', function()
         search:ClearFocus()
-        browser:Clear()
-        catalog, matches, selected = nil, nil, nil
-        for _, row in ipairs(rows) do row.item = nil end
+        for _, view in pairs(browsers) do view:Clear() end
+        selected = nil
     end)
 end
 

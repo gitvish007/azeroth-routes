@@ -137,11 +137,10 @@ local function mapped(key, point)
     if GetMapInfo() ~= point[2] then SetMapByID(id + 1) end
 end
 
-local function selectStop(key, index, zoom)
+local function selectStop(key, point, zoom)
     following[key] = false
-    local stop = clampIndex(key, index)
-    settings.indices[key] = stop
-    if zoom then mapped(key, routes[key].stops[stop]) end
+    settings.indices[key] = point.parent or point[1]
+    if zoom then mapped(key, point) end
     render()
 end
 
@@ -396,10 +395,14 @@ local function showTip(self)
     local rule = AzerothRouteCredit[self.routeKey][number]
     if rule and rule.note then tip:AddLine(rule.note, 0.85, 0.91, 0.86, true) end
     if p[13] ~= "" then tip:AddLine(p[13], 0.92, 0.89, 0.83, true) end
-    if self.continent then tip:AddLine("Click for the zone map", 0.81, 0.79, 0.74) end
-    local instruction = p.parent and 'Right-click to make the dungeon current.' or 'Right-click to make this stop current.'
-    tip:AddLine(instruction, 0.81, 0.79, 0.74)
-    if override then tip:AddLine('Shift-right-click to use achievement credit again.', 0.81, 0.79, 0.74) end
+    if self.continent then
+        tip:AddLine('Left- or right-click to open the zone map.', 0.81, 0.79, 0.74)
+    else
+        local objective = p.parent and 'the dungeon' or 'this stop'
+        tip:AddLine('Left-click to make '..objective..' current.', 0.81, 0.79, 0.74)
+        tip:AddLine('Right-click to mark '..objective..' done.', 0.81, 0.79, 0.74)
+        if override then tip:AddLine('Shift-right-click to use achievement credit again.', 0.81, 0.79, 0.74) end
+    end
     tip:Show()
 end
 
@@ -423,15 +426,14 @@ local function createPin()
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(self, mouseButton)
         local p = self.point
-        if mouseButton == "RightButton" then
-            local number = p.parent or p[1]
-            if IsShiftKeyDown() then
-                changeOverride(self.routeKey, number, 'auto')
-            elseif self.routeKey ~= currentKey or number ~= currentNumber then
-                setCurrent(self.routeKey, number)
-            end
-        elseif p[1] > 0 then selectStop(self.routeKey, p[1], self.continent)
-        elseif self.continent then mapped(self.routeKey, p) end
+        local number = p.parent or p[1]
+        if self.continent then
+            selectStop(self.routeKey, p, true)
+        elseif mouseButton == "RightButton" then
+            changeOverride(self.routeKey, number, IsShiftKeyDown() and 'auto' or 'done')
+        elseif self.routeKey ~= currentKey or number ~= currentNumber then
+            setCurrent(self.routeKey, number)
+        end
         hideTip()
     end)
     return b
@@ -570,7 +572,7 @@ end
 local function move(delta)
     local key = viewedRoute
     local index = key and adjacent(key, settings.indices[key], delta)
-    if index then selectStop(key, index, GetMapInfo() ~= key) end
+    if index then selectStop(key, routes[key].stops[index], GetMapInfo() ~= key) end
 end
 
 local function initializeSettings()
@@ -701,7 +703,7 @@ local function bindControls()
             settings.enabled = true
             if number then
                 if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
-                selectStop(key, number, true)
+                selectStop(key, routes[key].stops[number], true)
                 updatePointer()
             else
                 followNext(key, zoom)

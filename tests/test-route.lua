@@ -400,6 +400,33 @@ print('Passed Northrend map browsing, localized detection, live navigation, disc
 -- saved tracking mix, even when a transfer to another continent is required.
 GetAchievementInfo = achievementInfo
 allDone, complete, criterionDone, unavailable = false, {}, {}, {}
+command('continent all'); command('expansion all')
+local function onlyCurrentPin(key, number)
+    assert(pinShown(key, number), 'the current objective must stay visible on '..mapFile)
+    for _, pin in ipairs(objects) do
+        if pin.point and pin:IsShown() and pin.parent:IsShown() then
+            assert(pin.routeKey == key and (pin.point.parent or pin.point[1]) == number,
+                'an untracked objective leaked onto '..mapFile)
+        end
+    end
+end
+for _, case in ipairs({
+    {'exploration', 'Kalimdor', 6}, -- Razor Hill
+    {'dungeons', 'Azeroth', 63},    -- Stratholme main gate and its alternate door
+    {'raids', 'Azeroth', 359},      -- Molten Core
+}) do
+    local activity, key, number = unpack(case)
+    command('filter '..activity)
+    openContinent(key)
+    assert(pinShown(key, number) and controls.setCurrent(key, number))
+    command('filter none') -- All continent and expansion boxes are still checked.
+    onlyCurrentPin(key, number)
+    command('next')
+    assert(mapFile == AzerothRouteData[key].stops[number][2])
+    onlyCurrentPin(key, number)
+    controls.resetCurrent()
+    assert(not pinShown(key, number), 'reset must remove a current pin from an untracked activity')
+end
 command('filter none'); command('continent none'); command('expansion none'); command('hide')
 assert(controls.setCurrent('Azeroth', 359))
 assert(not controls.setCurrent('Kalimdor', 1) and not controls.setCurrent('bad', 2))

@@ -14,8 +14,8 @@ At login and after `/reload`, a chat message shows the installed version and the
 
 Click the **Azeroth Routes minimap icon** or type `/aroute options` to open the route window. Left-drag the icon around the rim to move it. Its position is saved for this character. Each tab shows up to 14 entries per list, with the activity’s **Track** checkbox on the first row and the continent or expansion choices below it. You can track several activities at once and switch tabs without changing what the arrow follows.
 
-- **Exploration** has three columns. Choose a continent, choose a region, then choose an area. For example, follow **Outland → Hellfire Peninsula → Thrallmar**. Select the region itself to change progress for every area in it. The continent checkboxes control navigation, so you can browse all four continents even when tracking only one.
-- **Dungeons** and **Raids** each have a searchable list. They share the **Expansion** filter. Choose Classic, Burning Crusade, Wrath, or a combination.
+- **Exploration** shows **Continent → Region → Area**. With only Kalimdor checked, you can browse its regions and areas even when **Track exploration** is off. Select a region to change progress for every area in it.
+- **Dungeons** and **Raids** show **Expansion → Dungeon** and **Expansion → Raid**. They share the expansion checkboxes. Check the expansions you want to browse, then select one in the first column to see its instances. Search works within the checked expansions even when tracking is off.
 
 Completed entries stay in settings. Select one and choose **Reset / redo** to put it back on the map when its tracking filters are enabled. **Mark done** removes its pin. **Use achievement** restores the progress reported by your character.
 
@@ -23,7 +23,12 @@ Completed entries stay in settings. Select one and choose **Reset / redo** to pu
 
 By default, the tracker checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Zone and continent maps show the remaining tracked stops, including queued repeats. Pins keep their original numbers when nearby stops disappear. Alternate entrances follow their dungeon’s status.
 
-To choose where to go next, right-click an unfinished **area, dungeon, or raid** on the map, or select it in the route window and click **Make current**. The tracker follows that one stop across map changes and logins, even if your usual tracking filters exclude it. Click the tracker or type `/aroute next` to see its pin. For a destination on another continent, the tracker names the continent and starts giving a bearing once you arrive.
+| Click a pin | Left-click | Right-click |
+| --- | --- | --- |
+| Continent map | Open its zone map | Open its zone map |
+| Zone map | Make it your current destination | Mark it done |
+
+You can also select an area, dungeon, or raid in the route window and click **Make current**. Its pin stays on both map views even if you turn off tracking for that activity or uncheck its continent or expansion. The tracker follows it across map changes and logins. Click the tracker or type `/aroute next` to see its pin. For a destination on another continent, the tracker names the continent and starts giving a bearing once you arrive.
 
 When your character earns the discovery or instance credit, the tracker returns to the nearest unfinished stop under your filters. **Reset Navigation** releases your current destination immediately. **Global Reset** clears this character’s manual completions, repeat attempts, and current destination across all continents, then rebuilds the route from achievement credit. To revisit a finished area, choose **Reset / redo**, then **Make current**. Reaching its waypoint within 7 yards completes an already credited exploration repeat.
 
@@ -83,7 +88,7 @@ Type `/aroute redo "Ragefire Chasm"` or select the dungeon in the route window a
 | `/aroute auto "Ragefire Chasm"` | Remove the override and use earned achievement credit. |
 | `/aroute redo zone "Durotar"` | Reopen the zone’s exploration stops. The same syntax accepts `done` and `auto`. |
 
-Names work across all four continents. Shift-right-click a pin to restore achievement tracking for that stop. Use **Mark done** in the route window for a manual completion. Reopen a finished stop from its settings tab or with `/aroute redo "name"`.
+Names work across all four continents. Shift-right-click a zone-map pin to restore achievement tracking for that stop. Reopen a finished stop from its settings tab or with `/aroute redo "name"`.
 
 ## Build and test
 
