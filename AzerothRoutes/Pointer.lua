@@ -8,6 +8,7 @@ local elapsedSinceUpdate = 0
 local continentNames = {Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms", Expansion01 = "Outland", Northrend = "Northrend"}
 pointer.ContinentNames = continentNames
 local pi = math.pi
+local arrivalRadius = 7
 
 local function regionAt(map, x, y)
     -- Overlapping bounds can belong to separated terrain (e.g. Ghostlands and
@@ -212,7 +213,7 @@ function pointer:AtExplorationWaypoint(key, number)
     if not stop or stop[4] ~= "explore" or map.zones[stop[2]][5] ~= positionRegion then return false end
     local east = (stop[7] - positionX) * map.width / 100
     local south = (stop[8] - positionY) * map.height / 100
-    return east * east + south * south <= 25 * 25
+    return east * east + south * south <= arrivalRadius * arrivalRadius
 end
 
 function pointer:Nearest(key, filter, expansions, continents)
@@ -245,7 +246,15 @@ local function directionToStop()
     if UnitOnTaxi and UnitOnTaxi("player") then return end
     local map = AzerothRoutePointerMaps[routeKey]
     local x, y, region = mapPosition(routeKey)
-    if not x then return end
+    local live = x ~= nil
+    if not live then
+        -- Wrath reports coordinates relative to the displayed map. Browsing can
+        -- make them unavailable while the player's zone and facing stay valid.
+        if not WorldMapFrame or not WorldMapFrame:IsShown() or positionKey ~= routeKey
+           or not positionX or not GetRealZoneText or positionZone ~= GetRealZoneText()
+           or positionZone == "" then return end
+        x, y, region = positionX, positionY, positionRegion
+    end
     local destination = map.zones[target[2]]
     if not destination or not region then return end
     local east = (target[7] - x) * map.width / 100
@@ -253,9 +262,9 @@ local function directionToStop()
     local distance = math.sqrt(east * east + south * south)
     -- Separate travel regions (e.g. Quel'Thalas and the Plaguelands) share
     -- compass coordinates on the continent map. Report yards only on common terrain.
-    local yards = region == destination[5] and distance or nil
+    local yards = live and region == destination[5] and distance or nil
     local facing = GetPlayerFacing()
-    if distance < 10 or not facing then return nil, yards end
+    if distance <= arrivalRadius or not facing then return nil, yards end
     -- Client facing increases counterclockwise from north; frames rotate clockwise.
     local clockwise = math.atan2(east, -south) + facing
     local index = math.floor(clockwise * 8 / pi + 0.5) % 16

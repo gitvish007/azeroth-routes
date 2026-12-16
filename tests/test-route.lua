@@ -66,7 +66,13 @@ function GetInstanceInfo() return instanceName,instanceType,1,'Normal',5 end
 function GetLFGDungeonInfo(id) if id==198 then return 'Terrasse der Magister' end end
 function ShowUIPanel(o) o:Show();if o.scripts.OnShow then o.scripts.OnShow(o) end end
 function methods:SetTexture(s) self.textureFile=s end
-function methods:AddMessage(s) self.lastMessage=s end
+local loginMessages = 0
+function methods:AddMessage(s)
+    self.lastMessage = s
+    if s:find('Azeroth Routes v', 1, true) and s:find('loaded.', 1, true) then
+        loginMessages = loginMessages + 1
+    end
+end
 
 UIParent=object('Frame')
 local parent=arg[1] or 'AzerothRoutes/'
@@ -87,7 +93,13 @@ KalimdorRouteSettings = {
     overrides = {['Kalimdor|Ogrimmar|portal|Ragefire Chasm'] = 'done'},
     currentObjective = {key = 'Kalimdor', id = 'Kalimdor|Durotar|explore|Valley of Trials'},
 }
+local addonVersion
+function GetAddOnMetadata(addon, field)
+    assert(addon == 'AzerothRoutes' and field == 'Version')
+    return addonVersion
+end
 for line in io.lines(parent..'AzerothRoutes.toc') do
+    addonVersion = line:match('^## Version:%s*(%S+)') or addonVersion
     if line:match('%.lua$') then dofile(parent..line) end
 end
 local controls
@@ -137,6 +149,11 @@ WorldMapFrame:Hide()
 setLocation('MoltenCore','Molten Core','raid','Molten Core')
 local beforeLogin = #objects
 fire('PLAYER_LOGIN')
+assert(loginMessages == 1 and DEFAULT_CHAT_FRAME.lastMessage:find('Azeroth Routes v'..addonVersion, 1, true))
+assert(DEFAULT_CHAT_FRAME.lastMessage:find('/aroute help', 1, true) and DEFAULT_CHAT_FRAME.lastMessage:find('/aroute options', 1, true))
+assert(controls.getMinimapAngle() == nil, 'existing characters start at the default minimap position')
+controls.setMinimapAngle(1.25)
+assert(AzerothRoutesSettings.minimapAngle == 1.25 and controls.getMinimapAngle() == 1.25)
 local restoredKey, restoredNumber = controls.getCurrent()
 assert(restoredKey == 'Kalimdor' and restoredNumber == 8, 'resolve saved objective identity at login')
 controls.resetCurrent()
@@ -447,3 +464,23 @@ x, y = discovery[5] / 100, discovery[6] / 100
 tick(2)
 assert(not controls.getCurrent() and AzerothRouteProgress.Status('Northrend', n) == 'done')
 print('Passed current destination, cross-continent travel, reset, repeat encounters and exploration revisits.')
+
+-- In both reported cases the character is in Orgrimmar and the destination is on
+-- Kalimdor. Opening a different map must preserve both the viewed map and bearing.
+WorldMapFrame:Hide()
+setLocation('Ogrimmar', 'Orgrimmar')
+function GetPlayerMapPosition()
+    if mapFile == 'Ogrimmar' then return .35, .70 end
+    return 0, 0
+end
+fire('ZONE_CHANGED_NEW_AREA')
+for _, scenario in ipairs({{288, 'ek', 'Azeroth'}, {93, 'kalimdor 93', 'Ashenvale'}}) do
+    assert(controls.setCurrent('Kalimdor', scenario[1]))
+    command(scenario[2])
+    fire('WORLD_MAP_UPDATE')
+    tick(1.1)
+    tracker.scripts.OnUpdate(tracker, .3)
+    assert(arrow:IsShown() and tracker:IsShown(), 'missing arrow while browsing '..scenario[3])
+    assert(mapFile == scenario[3], 'navigation changed the viewed map')
+end
+assert(loginMessages == 1, 'zone, map and instance changes never repeat the login message')

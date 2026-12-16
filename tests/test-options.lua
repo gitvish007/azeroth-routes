@@ -20,6 +20,7 @@ function CreateFrame(kind, name, parent, template)
     return w
 end
 function methods:SetScript(event, callback) self.scripts[event] = callback end
+function methods:GetScript(event) return self.scripts[event] end
 function methods:HookScript(event, callback)
     local previous = self.scripts[event]
     self.scripts[event] = function(...)
@@ -30,6 +31,7 @@ end
 function methods:SetText(text) self.text = text; if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self) end end
 function methods:GetText() return self.text end
 function methods:SetPoint(anchor, relative, relativeAnchor, x, y) self.anchors[anchor] = {relativeAnchor, x, y} end
+function methods:ClearAllPoints() self.anchors = {} end
 function methods:SetHeight(value) self.height = value end
 function methods:SetWidth(value) self.width = value end
 function methods:GetHeight() return self.height or self.parent:GetHeight() end
@@ -89,6 +91,7 @@ function methods:IsVisible() return not self.hidden and (not self.parent or self
 function methods:IsShown() return not self.hidden end
 function methods:click()
     assert(self.enabled and self:IsVisible(), self.text)
+    if self.scripts.OnMouseDown then self.scripts.OnMouseDown(self, 'LeftButton') end
     if self.kind == 'CheckButton' then self.checked = not self.checked end
     self.scripts.OnClick(self, 'LeftButton')
 end
@@ -98,6 +101,14 @@ UIParent:SetHeight(800)
 Minimap = CreateFrame('Frame', 'Minimap', UIParent)
 Minimap:SetWidth(140)
 Minimap:SetHeight(140)
+Minimap:SetScale(0.8)
+function Minimap:GetCenter() return 1080, 680 end
+local cursorX, cursorY
+function GetCursorPosition() return cursorX, cursorY end
+local popup
+StaticPopupDialogs = {}
+CANCEL = 'Cancel'
+function StaticPopup_Show(name) popup = assert(StaticPopupDialogs[name]) end
 UISpecialFrames = {}
 function InterfaceOptions_AddCategory() error('standalone window registered with Interface Options') end
 
@@ -117,10 +128,17 @@ local continents = {Azeroth = true, Kalimdor = true, Expansion01 = true, Northre
 local locked, resets = true, 0
 local changes = {}
 local currentKey, currentNumber
+local savedAngle, globalResets = math.pi / 2, 0
 function GetAchievementInfo(id) return id, 'Achievement', 10, id == 629 end -- Ragefire Chasm earned
 p.BindOverrides({})
 p.Refresh()
 AzerothRouteOptions.Initialize({
+    getMinimapAngle = function() return savedAngle end,
+    setMinimapAngle = function(value) savedAngle = value end,
+    resetAll = function()
+        globalResets = globalResets + 1
+        currentKey, currentNumber = nil, nil
+    end,
     getCurrent = function() return currentKey, currentNumber end,
     setCurrent = function(key, number)
         assert(p.Status(key, number) ~= 'done')
@@ -163,6 +181,30 @@ AzerothRouteCommands.Bind({})
 local launcher = assert(AzerothRoutesMinimapButton)
 assert(launcher.parent == Minimap and launcher:IsVisible())
 assert(launcher.clickButtons[1] == 'LeftButtonUp')
+assert(launcher.dragButtons[1] == 'LeftButton')
+local function checkLauncher(x, y)
+    local point = assert(launcher.anchors.CENTER)
+    assert(point[1] == 'CENTER' and math.abs(point[2] - x) < 0.001 and math.abs(point[3] - y) < 0.001)
+end
+checkLauncher(0, 70) -- saved angle, before the window is first opened
+local cx, cy = Minimap:GetCenter()
+local scale = Minimap:GetEffectiveScale()
+cursorX, cursorY = (cx + 240) * scale, cy * scale
+launcher.scripts.OnMouseDown(launcher, 'LeftButton')
+launcher.scripts.OnDragStart(launcher)
+checkLauncher(70, 0) -- cursor wanders outside the circle
+cursorX, cursorY = (cx - 3) * scale, (cy - 3) * scale
+launcher.scripts.OnUpdate(launcher, 0.02)
+checkLauncher(-70 / math.sqrt(2), -70 / math.sqrt(2)) -- cursor very close to center
+assert(savedAngle == math.pi / 2, 'drag movement is only saved on release')
+launcher.scripts.OnDragStop(launcher)
+assert(not launcher.scripts.OnUpdate and math.abs(savedAngle + 3 * math.pi / 4) < 0.001)
+launcher.scripts.OnClick(launcher, 'LeftButton')
+assert(not AzerothRoutesOptionsPanel, 'releasing a drag does not toggle the window')
+Minimap:SetWidth(180)
+Minimap:SetHeight(180)
+Minimap.scripts.OnSizeChanged(Minimap, 180, 180)
+checkLauncher(-90 / math.sqrt(2), -90 / math.sqrt(2))
 local hasIcon = false
 for _, element in ipairs(widgets) do
     if element.parent == launcher and element.kind == 'Texture' and element.texture then hasIcon = true end
@@ -237,7 +279,8 @@ local function expectChange(key, objective, mode)
 end
 
 local done, redo, auto = button('Mark done'), button('Reset / redo'), button('Use achievement')
-local makeCurrent, resetCurrent = button('Make current'), button('Reset to default')
+local makeCurrent, resetCurrent = button('Make current'), button('Reset Navigation')
+local globalReset = button('Global Reset')
 local classic, tbc, wrath = button('Classic'), button('Burning Crusade'), button('Wrath')
 local outland = button('Outland')
 local trackDungeons, trackExplore, trackRaids = button('Track dungeons'), button('Track exploration'), button('Track raids')
@@ -246,14 +289,23 @@ local builtCount = #widgets
 assert(tabs.exploration.selected and not instances:IsVisible() and not done.enabled)
 assert(continentsColumn:IsVisible() and outland:IsVisible() and not classic:IsVisible())
 assert(not makeCurrent.enabled and not resetCurrent.enabled)
+local function checkFilterRows(track, scope)
+    local trackBottom = track.anchors.TOPLEFT[3] - track.height
+    local scopeTop = scope.parent.anchors.TOPLEFT[3] + scope.anchors.TOPLEFT[3]
+    assert(scopeTop < trackBottom, 'scope filters occupy their own row below tracking')
+    assert(globalReset:IsVisible() and globalReset.enabled, 'global reset is available on each tab')
+end
+checkFilterRows(trackExplore, outland)
 
 -- Visiting each tab must not silently change the character's tracking mix.
 tabs.dungeons:click()
 assert(countVisibleRows(instances) >= 12, 'show more instances per page')
 assert(trackDungeons:IsVisible() and not trackExplore:IsVisible() and not trackRaids:IsVisible())
 assert(tabs.dungeons.selected and classic:IsVisible() and not continentsColumn:IsVisible())
+checkFilterRows(trackDungeons, classic)
 tabs.raids:click()
 assert(trackRaids:IsVisible() and not trackDungeons:IsVisible() and not outland:IsVisible())
+checkFilterRows(trackRaids, tbc)
 tabs.exploration:click()
 assert(filter == startingFilters and expansions == startingExpansions and continents == startingContinents)
 for _, w in ipairs(widgets) do
@@ -426,9 +478,14 @@ assert(search:GetText() == 'karazhan', 'each tab keeps its own search')
 tabs.exploration:click()
 assert(resetCurrent:IsVisible() and resetCurrent.enabled, 'current destination spans tabs and selections')
 assert(visibleTextIncludes('The Eye'), 'name the current destination even on another tab')
--- The map binding clears the character's destination when credit arrives.
-currentKey, currentNumber = nil, nil
-AzerothRouteOptions.Refresh()
+globalReset:click()
+assert(popup and popup.button2 == CANCEL and globalResets == 0 and currentKey == 'Expansion01')
+if popup.OnCancel then popup.OnCancel() end
+popup = nil
+assert(resetCurrent.enabled and globalResets == 0, 'cancelling preserves progress and destination')
+globalReset:click()
+popup.OnAccept()
+assert(globalResets == 1)
 assert(not resetCurrent.enabled, 'reflect restored automatic navigation immediately')
 assert(search:GetText() == 'nothing matches this' and not outland.checked and not trackExplore.checked)
 search:SetText('lake elrendar')

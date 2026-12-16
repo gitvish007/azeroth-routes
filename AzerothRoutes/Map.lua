@@ -269,6 +269,15 @@ local function filtersChanged()
     syncProgress(true)
 end
 
+local function resetAll()
+    progress.ClearOverrides()
+    AzerothRouteDungeonRuns.ZoneChanged()
+    clearCurrent()
+    -- Rebuild the open settings window once even when instance polling is asleep.
+    if suspended then progress.Refresh() end
+    filtersChanged()
+end
+
 local function setFilter(filter)
     settings.filter = pointer:NormalizeFilter(filter)
     filtersChanged()
@@ -379,15 +388,18 @@ local function showTip(self)
     elseif state == 'unknown' then
         tip:AddLine('Achievement data unavailable. Completion unverified.', 1, 0.81, 0.49)
     end
-    if targets[self.routeKey] == p[1] then tip:AddLine('Next objective', 1, 0.83, 0.35) end
-    local rule = AzerothRouteCredit[self.routeKey][p[1]]
+    if self.routeKey == currentKey and number == currentNumber then
+        tip:AddLine('Current destination', 1, 0.83, 0.35)
+    elseif targets[self.routeKey] == number then
+        tip:AddLine('Next objective', 1, 0.83, 0.35)
+    end
+    local rule = AzerothRouteCredit[self.routeKey][number]
     if rule and rule.note then tip:AddLine(rule.note, 0.85, 0.91, 0.86, true) end
     if p[13] ~= "" then tip:AddLine(p[13], 0.92, 0.89, 0.83, true) end
     if self.continent then tip:AddLine("Click for the zone map", 0.81, 0.79, 0.74) end
-    if p[4] == 'explore' or p[4] == 'portal' or p[4] == 'raid' then
-        tip:AddLine('Right-click to mark this stop done.', 0.81, 0.79, 0.74)
-        if override then tip:AddLine('Shift-right-click to use achievement credit again.', 0.81, 0.79, 0.74) end
-    end
+    local instruction = p.parent and 'Right-click to make the dungeon current.' or 'Right-click to make this stop current.'
+    tip:AddLine(instruction, 0.81, 0.79, 0.74)
+    if override then tip:AddLine('Shift-right-click to use achievement credit again.', 0.81, 0.79, 0.74) end
     tip:Show()
 end
 
@@ -412,9 +424,12 @@ local function createPin()
     b:SetScript("OnClick", function(self, mouseButton)
         local p = self.point
         if mouseButton == "RightButton" then
-            if p[4] ~= 'explore' and p[4] ~= 'portal' and p[4] ~= 'raid' then return end
-            local mode = IsShiftKeyDown() and 'auto' or 'done'
-            changeOverride(self.routeKey, p[1], mode)
+            local number = p.parent or p[1]
+            if IsShiftKeyDown() then
+                changeOverride(self.routeKey, number, 'auto')
+            elseif self.routeKey ~= currentKey or number ~= currentNumber then
+                setCurrent(self.routeKey, number)
+            end
         elseif p[1] > 0 then selectStop(self.routeKey, p[1], self.continent)
         elseif self.continent then mapped(self.routeKey, p) end
         hideTip()
@@ -564,6 +579,10 @@ local function initializeSettings()
         AzerothRoutesSettings = type(KalimdorRouteSettings) == "table" and KalimdorRouteSettings or {}
     end
     settings = AzerothRoutesSettings
+    local angle = settings.minimapAngle
+    if type(angle) ~= 'number' or angle ~= angle or math.abs(angle) == math.huge then
+        settings.minimapAngle = nil
+    end
     progress.BindOverrides(settings)
     local saved = settings.currentObjective
     currentKey, currentNumber = nil, nil
@@ -644,6 +663,8 @@ local function bindControls()
         syncProgress(true)
     end
     AzerothRouteOptions.Initialize({
+        getMinimapAngle = function() return settings.minimapAngle end,
+        setMinimapAngle = function(angle) settings.minimapAngle = angle end,
         getFilter = function() return settings.filter end,
         setFilter = setFilter,
         getExpansions = function() return settings.expansions end, setExpansions = setExpansions,
@@ -654,6 +675,7 @@ local function bindControls()
         getCurrent = function() return currentKey, currentNumber end,
         setCurrent = setCurrent,
         resetCurrent = function() clearCurrent(); syncProgress(true) end,
+        resetAll = resetAll,
         getLocked = function() return settings.pointerLocked end,
         setLocked = setLocked, resetPosition = resetPosition,
     })
@@ -766,6 +788,9 @@ events:SetScript("OnEvent", function(_, event, ...)
         initializeSettings()
         bindControls()
         changeLocation()
+        local version = GetAddOnMetadata and GetAddOnMetadata('AzerothRoutes', 'Version')
+        local title = version and ('Azeroth Routes v'..version) or 'Azeroth Routes'
+        DEFAULT_CHAT_FRAME:AddMessage('|cffffd100'..title..'|r loaded. /aroute options for settings, /aroute help for commands.')
     elseif not settings then
         return
     elseif event == 'PLAYER_ENTERING_WORLD' or event == 'ZONE_CHANGED_NEW_AREA' then

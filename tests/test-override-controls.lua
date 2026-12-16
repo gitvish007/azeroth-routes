@@ -103,13 +103,18 @@ local function visiblePin(continent, number, parent)
         end
     end
 end
-local function clickPin(continent, number, button, shift)
-    local pin = assert(visiblePin(continent, number), ('pin %s #%d not visible'):format(continent, number))
+local function clickPin(continent, number, button, shift, parent)
+    local pin = assert(visiblePin(continent, number, parent), ('pin %s #%d not visible'):format(continent, number))
     local bindings = table.concat(pin.clickBindings or {}, ',')
     assert(bindings:find(button..'Up', 1, true), 'unregistered pin click '..button)
     shiftDown = shift or false
     pin.scripts.OnClick(pin, button)
     shiftDown = false
+end
+local function current(continent, number)
+    local key, n = optionsBindings.getCurrent()
+    equal(key, continent, 'current continent')
+    equal(n, number, 'current stop')
 end
 local P = AzerothRouteProgress
 local kal, east = 'Kalimdor', 'Azeroth'
@@ -142,11 +147,12 @@ override(kal, 2, nil)
 command(''); equal(viewedMap, kal, 'physical continent'); nextNumber(kal, nil)
 assert(not visiblePin(kal, 1) and not visiblePin(kal, 2), 'no start or earned dungeon on completed continent')
 command('redo "Ragefire Chasm"'); override(kal, 2, 'redo'); nextNumber(kal, 2)
-clickPin(kal, 2, 'RightButton'); equal(P.Status(kal, 2), 'done', 'finishing repeated dungeon'); nextNumber(kal, nil)
-assert(not visiblePin(kal, 2), 'manual completion removes continent pin')
-command('redo "Ragefire Chasm"'); override(kal, 2, 'redo')
+clickPin(kal, 2, 'RightButton'); current(kal, 2); override(kal, 2, 'redo')
+equal(P.Status(kal, 2), 'open', 'choosing a dungeon keeps its repeat unfinished')
+assert(visiblePin(kal, 2))
 clickPin(kal, 2, 'LeftButton'); equal(viewedMap, 'Ogrimmar', 'standard pin click opens the zone')
 clickPin(kal, 2, 'RightButton', true); override(kal, 2, nil); equal(P.Status(kal, 2), 'done', 'restore real credit')
+current(nil, nil)
 assert(not visiblePin(kal, 2), 'restoring achievement removes earned dungeon on zone map')
 
 command('ek redo 3'); override(east, 3, 'redo'); nextNumber(east, 3)
@@ -157,6 +163,7 @@ assert(visiblePin(east, 63) and visiblePin(east, 0, 63) and not visiblePin(east,
 assert(not visiblePin(east, 64), 'a completed neighboring entrance stays hidden')
 clickPin(east, 63, 'LeftButton')
 assert(visiblePin(east, 0, 63) and not visiblePin(east, 64), 'zone map respects parent progress')
+clickPin(east, 0, 'RightButton', false, 63); current(east, 63); override(east, 63, 'redo')
 command('ek done 63'); override(east, 63, 'done'); nextNumber(east, nil)
 assert(not visiblePin(east, 0, 63) and not visiblePin(east, 63))
 command('ek 63'); equal(viewedMap, 'EasternPlaguelands', 'completed number leaves map unchanged')
@@ -168,6 +175,8 @@ command('redo 2'); override(kal, 2, 'redo'); nextNumber(kal, 2)
 command('auto 2'); nextNumber(kal, nil)
 
 command('kalimdor redo zone Durotar'); checkExplorationIn('Durotar', 'redo'); nextNumber(kal, 3)
+command('kalimdor')
+clickPin(kal, 6, 'RightButton'); current(kal, 6); override(kal, 6, 'redo')
 override(kal, 2, nil); override(kal, 14, nil)
 command('kalimdor auto zone Durotar'); checkExplorationIn('Durotar', nil); nextNumber(kal, nil)
 command('filter raids')
@@ -308,6 +317,8 @@ command('filter exploration'); trackerSays('Thunder Bluff'); visibleKinds({explo
 command('redo "Molten Core"'); override(east, 359, 'redo')
 command([[redo "Zul'Gurub"]]); override(east, 361, 'redo'); override(east, 334, nil)
 command('filter raids'); command('ek'); visibleKinds({raid=true})
+clickPin(east, 359, 'RightButton'); current(east, 359); override(east, 359, 'redo')
+optionsBindings.resetCurrent()
 command('filter none')
 for _, pin in ipairs(widgets) do
     -- Parent visibility is handled by WoW, but here we inspect only top-level pin canvases.
@@ -336,4 +347,44 @@ events.PLAYER_ENTERING_WORLD.scripts.OnEvent(events.PLAYER_ENTERING_WORLD, 'PLAY
 trackerSays('Wailing Caverns')
 local selection = AzerothRoutesSettings.filter
 assert(selection.dungeons and not selection.raids and not selection.exploration, 'persist character checkboxes')
-print('Passed quoted names, help, map filters, nearest targeting, right-click controls, legacy macros and zone overrides.')
+
+-- Reset from within a dungeon, with hidden overrides on other continents and
+-- a partially completed two-boss repeat. The reset must also work a second time.
+local function unfinishedAchievement(id) return id, 'Achievement', 10, id ~= 629 end
+GetAchievementInfo = unfinishedAchievement
+command('done "Ragefire Chasm"')
+command('redo "Blackrock Spire"')
+command('redo "Hellfire Ramparts"')
+optionsBindings.setZone('Northrend', 'Dragonblight', 'redo')
+local saved = AzerothRoutesSettings
+saved.overrides['retired objective'] = 'redo'
+P.DungeonAttempt(east, 245)[9568] = true
+assert(optionsBindings.setCurrent(east, 245))
+command('hide')
+local expansions, continents, position = saved.expansions, saved.continents, saved.pointerPosition
+function IsInInstance() return true, 'party' end
+events.PLAYER_ENTERING_WORLD.scripts.OnEvent(events.PLAYER_ENTERING_WORLD, 'PLAYER_ENTERING_WORLD')
+assert(events.COMBAT_LOG_EVENT_UNFILTERED)
+optionsBindings.resetAll()
+current(nil, nil)
+assert(not next(saved.overrides) and not next(saved.dungeonRepeats) and not P.HasInstanceRepeats())
+assert(not events.COMBAT_LOG_EVENT_UNFILTERED and not events.PLAYER_LOGIN.scripts.OnUpdate, 'standby after global reset')
+equal(P.Status(kal, 2), 'open', 'manual done becomes an unearned dungeon')
+equal(P.Status(east, 245), 'done', 'partly repeated dungeon resumes earned status')
+equal(P.Status('Expansion01', ramparts), 'done', 'hidden continent resumes earned status')
+equal(P.Status(east, 359), 'done', 'hidden raid resumes earned status')
+for n, stop in ipairs(AzerothRouteData.Northrend.stops) do
+    if stop[2] == 'Dragonblight' and stop[4] == 'explore' then
+        equal(P.Status('Northrend', n), 'done', 'hidden exploration resumes earned status')
+    end
+end
+assert(not saved.enabled and saved.filter == selection and saved.expansions == expansions)
+assert(saved.continents == continents and saved.pointerPosition == position)
+function IsInInstance() return false, 'none' end
+events.PLAYER_ENTERING_WORLD.scripts.OnEvent(events.PLAYER_ENTERING_WORLD, 'PLAYER_ENTERING_WORLD')
+command('show'); trackerSays('Ragefire Chasm')
+command('kalimdor')
+clickPin(kal, 2, 'RightButton'); current(kal, 2); override(kal, 2, nil)
+optionsBindings.resetAll(); current(nil, nil)
+assert(visiblePin(kal, 2) and P.Status(kal, 2) == 'open', 'repeated reset retains unearned pins')
+print('Passed quoted names, help, map filters, nearest targeting, pin selection, legacy macros, zone overrides and global reset.')

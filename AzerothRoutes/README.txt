@@ -1,19 +1,21 @@
-Azeroth Routes v3.10 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.11 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
 Interface/AddOns/. Check for Interface/AddOns/AzerothRoutes/AzerothRoutes.toc.
-Enable Azeroth Routes at character selection.
+Enable Azeroth Routes at character selection. Login and /reload print the
+installed version and the settings and help commands in chat.
 
 In game, type /aroute to open your continent map. Click the tracker or type
 /aroute next to open your next stop’s zone map. Type /aroute help for the
 full command list.
 
 Choose what to track
-Click the Azeroth Routes icon on the lower-left edge of the minimap or type
-/aroute options. Choose the Exploration, Dungeons or Raids tab. Each list
-shows up to 14 entries per page. Use the tab’s Track checkbox to enable
-that activity for navigation. Switching tabs preserves your tracking choices.
+Click the Azeroth Routes minimap icon or type /aroute options. Left-drag the
+icon around the minimap rim to move it. Its position is saved per character.
+Choose the Exploration, Dungeons or Raids tab. Each list shows up to 14
+entries per page. The Track checkbox is on the first row, with the continent
+or expansion filters directly below.
 
 • Dungeons and Raids each have a searchable list. They share the Expansion
   selection for Classic, Burning Crusade and Wrath instances.
@@ -27,28 +29,34 @@ choices. Completed entries remain in settings. Select an entry and click
 Reset / redo, Mark done or Use achievement to change its progress.
 
 Choose your current destination
-Select an unfinished area, dungeon or raid and click Make current. Click the
-tracker or type /aroute next to see its pin. This destination stays selected
+Right-click an unfinished map pin, or select an area, dungeon or raid in the
+route window and click Make current. Click the tracker or type /aroute next
+to see its pin. This destination stays selected
 across logins and takes priority over your tracking filters. If it is on
 another continent, the tracker names that continent until you get there.
 
 Earning the discovery or instance credit resumes nearest-stop navigation.
-Click Reset to default to resume it early. To revisit an already discovered
+Click Reset Navigation to resume it early. To revisit an already discovered
 area, click Reset / redo and then Make current. Reaching its waypoint within
-25 yards completes that exploration repeat.
+7 yards completes that exploration repeat.
+
+Global Reset clears manual completions, queued repeats, partial boss credit
+for repeats and the current destination on this character. Confirm the reset
+to rebuild all route progress from your achievements, across all continents.
 
 Find the nearest unfinished objective
 The tracker compares your position to unfinished entrance and discovery
 coordinates. It checks as you move and prefers objectives on the same landmass.
 From Thunder Bluff, Wailing Caverns is closer than Ragefire Chasm when both are
 unfinished. Inside dungeons and raids, navigation pauses automatically.
-While browsing another map outdoors, the tracker can use your last fix or
-zone center. Without a usable location it falls back to numbered route order.
+While you browse another map outdoors, the arrow can use the last position
+in your current zone or estimate a bearing from its center. Without a usable
+location it falls back to numbered route order.
 With an outdoor position and facing, the arrow gives a compass bearing to a
 target anywhere on your continent. From Eversong Woods it can point toward
 Stratholme or Zul’Mashar in Eastern Plaguelands. Straight-line yardage appears
-when the player and target share terrain. Use the pin’s travel notes for
-crossings between separate regions.
+with a live player position on the same terrain as the target. Use the pin’s
+travel notes for crossings between separate regions.
 
 Click the tracker or type /aroute next to open the target’s zone map. The gold
 map number identifies the current target. Hover a number for its status,
@@ -120,8 +128,8 @@ queue a raid repeat; Ragnaros is its completion boss.
 Earned achievements remain on your character. Use the full name for a wing,
 such as "Scarlet Monastery Library". If a server omits fresh encounter credit,
 Mark done is available in the options panel. Revisited exploration stops can
-also be marked done there. Right-click a visible objective pin to mark it
-done. Shift-right-click restores achievement tracking. To put a finished
+also be marked done there. Right-click a visible pin to make it current.
+Shift-right-click restores achievement tracking. To put a finished
 stop back on the map, use Reset / redo in its tab or /aroute redo "name".
 
 Commands

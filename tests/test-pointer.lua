@@ -43,6 +43,8 @@ print('Pointer tests passed: north/east/west and facing-relative bearings, 100-y
 
 -- Exercise nearest selection with real entrance coordinates and outdoor map transforms.
 local actualZone, instanceName, repairs = "Thunder Bluff", nil, 0
+local browsing = false
+WorldMapFrame = {IsShown = function() return browsing end}
 function GetRealZoneText() return actualZone end
 function GetInstanceInfo() return instanceName end
 function SetMapToCurrentZone()
@@ -75,7 +77,7 @@ pointer:SamplePosition("Kalimdor", true)
 assert(repairs == 1 and mapFile == "ThunderBluff")
 nearest("Kalimdor", "dungeons", 18, "live")
 
--- Revisited discoveries require a fresh fix within 25 yards of the waypoint.
+-- Revisited discoveries require a fresh fix within seven yards of the waypoint.
 actualZone, mapFile = "Durotar", "Durotar"
 px, py = (p[7] - area[1]) / area[3], (p[8] - area[2]) / area[4]
 pointer:SamplePosition("Kalimdor", false)
@@ -89,11 +91,20 @@ mapFile = "SilvermoonCity"
 pointer:SamplePosition("Kalimdor", false)
 assert(not pointer:AtExplorationWaypoint("Kalimdor", 3), "cached fixes cannot complete a revisit")
 mapFile = "Durotar"
-px = px + 26 * 100 / (AzerothRoutePointerMaps.Kalimdor.width * area[3])
+local atWaypoint = px
+local yardsToZoneX = 100 / (AzerothRoutePointerMaps.Kalimdor.width * area[3])
+px = atWaypoint + 7.1 * yardsToZoneX
 pointer:SamplePosition("Kalimdor", false)
 assert(not pointer:AtExplorationWaypoint("Kalimdor", 3))
+pointer:Update("Kalimdor", 3, "redo", true)
+assert(arrow.visible, "arrow remains available just outside seven yards")
+px = atWaypoint + 6.9 * yardsToZoneX
+pointer:SamplePosition("Kalimdor", false)
+assert(pointer:AtExplorationWaypoint("Kalimdor", 3))
+panel.scripts.OnUpdate(panel, .25)
+assert(not arrow.visible, "inside the waypoint arrival radius")
 
--- Movement retargets from new live coordinates. No bearing uses a fallback estimate.
+-- Movement retargets from new live coordinates.
 actualZone, mapFile, px, py = "Orgrimmar", "Ogrimmar", .532, .487
 pointer:SamplePosition("Kalimdor", false)
 nearest("Kalimdor", "dungeons", 2, "live")
@@ -106,6 +117,47 @@ inside = true
 pointer:SamplePosition("Kalimdor", true)
 nearest("Kalimdor", "dungeons", 2, "order") -- no position samples in instances
 inside = false
+
+-- Browse both screenshot locations without changing the physical location or
+-- opening the player's local map. Compare the facing-relative bearing to a live fix.
+actualZone, mapFile, px, py = "Orgrimmar", "Ogrimmar", .36, .80
+pointer:SamplePosition("Kalimdor", false)
+for _, example in ipairs({{288, "Azeroth"}, {93, "Ashenvale"}}) do
+    pointer:Update("Kalimdor", example[1], "open", true, "all", true, false)
+    assert(arrow.visible and detail.text:find(" yd", 1, true))
+    local liveBearing, before = arrow.index, repairs
+    browsing, mapFile, px, py = true, example[2], .5, .5
+    panel.scripts.OnUpdate(panel, .25)
+    assert(arrow.visible and arrow.index == liveBearing, "browsing keeps the current bearing")
+    assert(not detail.text:find(" yd", 1, true), "a previous position cannot give live distance")
+    pointer:SamplePosition("Kalimdor", false)
+    facing = nil
+    panel.scripts.OnUpdate(panel, .25)
+    assert(not arrow.visible, "a facing-relative bearing requires player facing")
+    facing = math.pi / 2
+    panel.scripts.OnUpdate(panel, .25)
+    assert(arrow.visible and arrow.index == (liveBearing + 4) % 16, "turning while browsing updates the arrow")
+    assert(repairs == before and mapFile == example[2], "browsing leaves the selected map in place")
+    pointer:Update("Kalimdor", example[1], "open", true, "all", true, true)
+    assert(not arrow.visible and detail.text == "Travel to Kalimdor", "physical travel still takes precedence")
+    browsing, mapFile, px, py, facing = false, "Ogrimmar", .36, .80, 0
+    pointer:SamplePosition("Kalimdor", false)
+    pointer:Update("Kalimdor", example[1], "open", true, "all", true, false)
+    assert(arrow.visible and detail.text:find(" yd", 1, true), "live distance resumes on returning to player map")
+end
+-- On reload, an already open map can leave only the physical zone center.
+pointer:SamplePosition(nil, false)
+browsing, mapFile, px, py = true, "Azeroth", 0, 0
+pointer:SamplePosition("Kalimdor", false)
+pointer:Update("Kalimdor", 288, "open", true, "all", true, false)
+assert(arrow.visible and not detail.text:find(" yd", 1, true) and mapFile == "Azeroth")
+actualZone = "Thunder Bluff"
+panel.scripts.OnUpdate(panel, .25)
+assert(not arrow.visible, "a cached position from the previous physical zone cannot set the bearing")
+pointer:SamplePosition("Kalimdor", false)
+panel.scripts.OnUpdate(panel, .25)
+assert(arrow.visible and not detail.text:find(" yd", 1, true))
+browsing = false
 
 -- Independent checkboxes migrate prior single-category and all selections.
 local solo = pointer:NormalizeFilter("dungeons")

@@ -220,4 +220,11 @@ for _, rule in ipairs({
     session.Refresh()
     check(session.Status(key,n), 'done', 'TBC raid clear '..id)
 end
-print('Passed manual repeats, saved overrides, Classic and Burning Crusade raid and dungeon achievements.')
+relog(characterA)
+set(kal, 2, 'redo')
+session.ClearOverrides()
+relog(savedCopy(characterA))
+check(session.Override(kal, 2), nil, 'reset persists through reload')
+relog(savedCopy(characterB))
+check(session.Override(kal, 180), 'redo', 'reset affects only the bound character')
+print('Passed manual repeats, saved overrides, per-character reset and instance achievements.')

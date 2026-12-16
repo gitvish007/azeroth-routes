@@ -10,7 +10,7 @@ local tabs, trackingButtons, expansionButtons, continentButtons = {}, {}, {}, {}
 local actions, rows, queries = {}, {}, {}
 local catalog, matches, selected, page = nil, nil, nil, 1
 local perPage = 14
-local windowWidth, windowHeight = 780, 620
+local windowWidth, windowHeight = 780, 648
 local listHeight = 24 + perPage * 20 + 24
 local activityTitles = {exploration = 'Exploration', dungeons = 'Dungeons', raids = 'Raids'}
 local instanceActivities = {portal = 'dungeons', raid = 'raids'}
@@ -275,7 +275,7 @@ local function buildInstanceRow(i)
 end
 
 local function actionButton(mode, title, x, width, explanation)
-    local control = button(panel, title, x, 526, width, function()
+    local control = button(panel, title, x, 554, width, function()
         if not selected then return end
         if selected.numbers then
             bindings.setZone(selected.key, selected.name, mode)
@@ -309,41 +309,41 @@ local function buildWidgets()
         checkbox(panel, key, 'Track '..key, 20, 83, trackingButtons, bindings.getFilter, bindings.setFilter)
     end
 
-    continentRow = body(0, 83, 26)
+    continentRow = body(0, 111, 26)
     continentRow.hint = 'Include this continent in exploration navigation.'
-    label(continentRow, 'Continent', 'GameFontNormal', 185, 8)
-    checkbox(continentRow, 'Azeroth', 'Eastern Kingdoms', 260, 0, continentButtons, bindings.getContinents, bindings.setContinents)
-    checkbox(continentRow, 'Kalimdor', 'Kalimdor', 416, 0, continentButtons, bindings.getContinents, bindings.setContinents)
-    checkbox(continentRow, 'Expansion01', 'Outland', 523, 0, continentButtons, bindings.getContinents, bindings.setContinents)
-    checkbox(continentRow, 'Northrend', 'Northrend', 625, 0, continentButtons, bindings.getContinents, bindings.setContinents)
-    expansionRow = body(0, 83, 26)
+    label(continentRow, 'Continent', 'GameFontNormal', 22, 8)
+    checkbox(continentRow, 'Azeroth', 'Eastern Kingdoms', 112, 0, continentButtons, bindings.getContinents, bindings.setContinents)
+    checkbox(continentRow, 'Kalimdor', 'Kalimdor', 268, 0, continentButtons, bindings.getContinents, bindings.setContinents)
+    checkbox(continentRow, 'Expansion01', 'Outland', 375, 0, continentButtons, bindings.getContinents, bindings.setContinents)
+    checkbox(continentRow, 'Northrend', 'Northrend', 477, 0, continentButtons, bindings.getContinents, bindings.setContinents)
+    expansionRow = body(0, 111, 26)
     expansionRow.hint = 'Shared expansion selection for dungeon and raid tracking and lists.'
-    label(expansionRow, 'Expansion', 'GameFontNormal', 185, 8)
-    checkbox(expansionRow, 'classic', 'Classic', 260, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
-    checkbox(expansionRow, 'tbc', 'Burning Crusade', 367, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
-    checkbox(expansionRow, 'wrath', 'Wrath', 523, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
+    label(expansionRow, 'Expansion', 'GameFontNormal', 22, 8)
+    checkbox(expansionRow, 'classic', 'Classic', 112, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
+    checkbox(expansionRow, 'tbc', 'Burning Crusade', 219, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
+    checkbox(expansionRow, 'wrath', 'Wrath', 375, 0, expansionButtons, bindings.getExpansions, bindings.setExpansions)
 
-    label(panel, 'Search', 'GameFontNormal', 22, 126)
+    label(panel, 'Search', 'GameFontNormal', 22, 154)
     search = CreateFrame('EditBox', 'AzerothRoutesSearch', panel, 'InputBoxTemplate')
-    search:SetPoint('TOPLEFT', panel, 'TOPLEFT', 88, -119)
-    search:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -24, -119)
+    search:SetPoint('TOPLEFT', panel, 'TOPLEFT', 88, -147)
+    search:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -24, -147)
     search:SetHeight(24)
     search:SetAutoFocus(false)
     search:SetScript('OnEnterPressed', function(self) self:ClearFocus() end)
     search:SetScript('OnEscapePressed', function(self) self:ClearFocus() end)
 
-    explorationBody = body(22, 162, listHeight)
+    explorationBody = body(22, 190, listHeight)
     browser = AzerothRouteExplorationBrowser.Create(explorationBody, setSelection, perPage)
-    instanceBody = body(22, 162, listHeight)
+    instanceBody = body(22, 190, listHeight)
     for i = 1, perPage do rows[i] = buildInstanceRow(i) end
     back = button(instanceBody, 'Previous', 0, listHeight - 22, 77, function() changePage(-1) end)
     more = button(instanceBody, 'Next', 81, listHeight - 22, 60, function() changePage(1) end)
     pageLabel = label(instanceBody, '', 'GameFontHighlightSmall', 153, listHeight - 16)
 
-    detail = label(panel, '', 'GameFontHighlight', 22, 502)
-    detail:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -22, -502)
+    detail = label(panel, '', 'GameFontHighlight', 22, 530)
+    detail:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -22, -530)
     detail:SetHeight(20)
-    makeCurrent = button(panel, 'Make current', 22, 526, 116, function()
+    makeCurrent = button(panel, 'Make current', 22, 554, 116, function()
         if selected and selected.number then bindings.setCurrent(selected.key, selected.number) end
         options.Refresh()
     end)
@@ -354,26 +354,40 @@ local function buildWidgets()
     actionButton('redo', 'Reset / redo', 151, 101, 'Queue the selection again, even if it already has achievement credit.')
     actionButton('done', 'Mark done', 258, 92, 'Count the selection as finished for this character.')
     actionButton('auto', 'Use achievement', 356, 125, 'Clear the override and use your character’s achievement credit.')
-    currentLabel = label(panel, '', 'GameFontNormal', 22, 562)
-    currentLabel:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -162, -562)
+    currentLabel = label(panel, '', 'GameFontNormal', 22, 590)
+    currentLabel:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -162, -590)
     currentLabel:SetHeight(18)
-    resetCurrent = button(panel, 'Reset to default', 628, 556, 130, function()
+    resetCurrent = button(panel, 'Reset Navigation', 628, 584, 130, function()
         bindings.resetCurrent()
         options.Refresh()
     end)
     resetCurrent:SetScript('OnEnter', function(self)
-        tip(self, 'Reset to default', 'Resume following the nearest unfinished stop in your tracking filters.')
+        tip(self, 'Reset Navigation', 'Resume following the nearest unfinished stop in your tracking filters.')
     end)
     resetCurrent:SetScript('OnLeave', hideTip)
-    label(panel, 'Navigation window', 'GameFontNormal', 22, 592)
-    lockButton = createCheckbox(panel, 'Lock position', 165, 584, function(self)
+    label(panel, 'Navigation window', 'GameFontNormal', 22, 620)
+    lockButton = createCheckbox(panel, 'Lock position', 165, 612, function(self)
         bindings.setLocked(not not self:GetChecked())
     end)
-    local reset = button(panel, 'Reset position', 301, 586, 125, bindings.resetPosition)
+    local reset = button(panel, 'Reset position', 301, 614, 125, bindings.resetPosition)
     reset:SetScript('OnEnter', function(self)
         tip(self, 'Reset position', 'Show navigation at the default position near the top of your screen.')
     end)
     reset:SetScript('OnLeave', hideTip)
+
+    StaticPopupDialogs.AZEROTH_ROUTES_GLOBAL_RESET = {
+        text = 'Clear all manual progress, queued repeats and the current destination for this character? All routes will use achievement credit.',
+        button1 = 'Global Reset', button2 = CANCEL,
+        OnAccept = function() bindings.resetAll(); options.Refresh() end,
+        timeout = 0, whileDead = true, hideOnEscape = true,
+    }
+    local globalReset = button(panel, 'Global Reset', 628, 614, 130, function()
+        StaticPopup_Show('AZEROTH_ROUTES_GLOBAL_RESET')
+    end)
+    globalReset:SetScript('OnEnter', function(self)
+        tip(self, 'Global Reset', 'Restore achievement tracking for every dungeon, raid and exploration stop on this character.')
+    end)
+    globalReset:SetScript('OnLeave', hideTip)
 
     search:SetScript('OnTextChanged', function(self)
         local value = self:GetText() or ''
@@ -443,8 +457,44 @@ function options.Initialize(api)
     launcher:SetWidth(32)
     launcher:SetHeight(32)
     launcher:SetFrameLevel(Minimap:GetFrameLevel() + 5)
-    launcher:SetPoint('CENTER', Minimap, 'BOTTOMLEFT', 18, 20)
     launcher:RegisterForClicks('LeftButtonUp')
+    launcher:RegisterForDrag('LeftButton')
+    local angle = bindings.getMinimapAngle() or -3 * math.pi / 4
+    local dragged = false
+    local function placeLauncher()
+        launcher:ClearAllPoints()
+        launcher:SetPoint('CENTER', Minimap, 'CENTER',
+            math.cos(angle) * Minimap:GetWidth() / 2, math.sin(angle) * Minimap:GetHeight() / 2)
+    end
+    local function followCursor()
+        local cx, cy = Minimap:GetCenter()
+        local width, height = Minimap:GetWidth(), Minimap:GetHeight()
+        if not cx or width <= 0 or height <= 0 then return end
+        local x, y = GetCursorPosition()
+        local scale = Minimap:GetEffectiveScale()
+        local dx = (x / scale - cx) / width
+        local dy = (y / scale - cy) / height
+        if dx == 0 and dy == 0 then return end
+        angle = math.atan2(dy, dx)
+        placeLauncher()
+    end
+    local function finishDrag(self)
+        if self:GetScript('OnUpdate') then
+            followCursor()
+            self:SetScript('OnUpdate', nil)
+            bindings.setMinimapAngle(angle)
+        end
+    end
+    placeLauncher()
+    Minimap:HookScript('OnSizeChanged', placeLauncher)
+    launcher:SetScript('OnMouseDown', function() dragged = false end)
+    launcher:SetScript('OnDragStart', function(self)
+        dragged = true
+        self:SetScript('OnUpdate', followCursor)
+        followCursor()
+    end)
+    launcher:SetScript('OnDragStop', finishDrag)
+    launcher:SetScript('OnHide', finishDrag)
     local icon = launcher:CreateTexture(nil, 'ARTWORK')
     icon:SetWidth(21)
     icon:SetHeight(21)
@@ -458,10 +508,11 @@ function options.Initialize(api)
     border:SetTexture('Interface\\Minimap\\MiniMap-TrackingBorder')
     launcher:SetHighlightTexture('Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight')
     launcher:SetScript('OnEnter', function(self)
-        tip(self, 'Azeroth Routes', 'Click to open or close route settings.')
+        tip(self, 'Azeroth Routes', 'Click to open or close route settings. Drag to move the icon around the minimap.')
     end)
     launcher:SetScript('OnLeave', hideTip)
     launcher:SetScript('OnClick', function()
+        if dragged then return end
         if panel and panel:IsShown() then panel:Hide() else options.Open() end
     end)
 end

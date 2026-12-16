@@ -43,6 +43,11 @@ function progress.BindOverrides(settings)
     results = {}
 end
 
+function progress.ClearOverrides()
+    for id in pairs(overrides) do overrides[id] = nil end
+    for id in pairs(dungeonRepeats) do dungeonRepeats[id] = nil end
+end
+
 function progress.Override(key, number)
     local id = objectiveKey(key, number)
     local choice = id and overrides and overrides[id]

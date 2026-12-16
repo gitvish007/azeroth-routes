@@ -8,11 +8,11 @@ Download the add-on ZIP under **Assets** on the [latest GitHub release](https://
 
 Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection.
 
-In game, type `/aroute` to open your continent map. Click the tracker or type `/aroute next` to open your next stop’s zone map. Type `/aroute help` for the full command list.
+At login and after `/reload`, a chat message shows the installed version and the settings and help commands. Type `/aroute` to open your continent map. Click the tracker or type `/aroute next` to open your next stop’s zone map. Type `/aroute help` for the full command list.
 
 ## Pick what to track
 
-Click the **Azeroth Routes icon on the lower-left edge of the minimap** or type `/aroute options` to open the route window. The **Exploration**, **Dungeons**, and **Raids** tabs each show up to 14 entries per list and have their own tracking checkbox. You can track several activities at once and switch tabs without changing what the arrow follows.
+Click the **Azeroth Routes minimap icon** or type `/aroute options` to open the route window. Left-drag the icon around the rim to move it. Its position is saved for this character. Each tab shows up to 14 entries per list, with the activity’s **Track** checkbox on the first row and the continent or expansion choices below it. You can track several activities at once and switch tabs without changing what the arrow follows.
 
 - **Exploration** has three columns. Choose a continent, choose a region, then choose an area. For example, follow **Outland → Hellfire Peninsula → Thrallmar**. Select the region itself to change progress for every area in it. The continent checkboxes control navigation, so you can browse all four continents even when tracking only one.
 - **Dungeons** and **Raids** each have a searchable list. They share the **Expansion** filter. Choose Classic, Burning Crusade, Wrath, or a combination.
@@ -23,11 +23,11 @@ Completed entries stay in settings. Select one and choose **Reset / redo** to pu
 
 By default, the tracker checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Zone and continent maps show the remaining tracked stops, including queued repeats. Pins keep their original numbers when nearby stops disappear. Alternate entrances follow their dungeon’s status.
 
-To choose where to go next, select an unfinished **area, dungeon, or raid** and click **Make current**. The tracker follows that one stop across map changes and logins, even if your usual tracking filters exclude it. Click the tracker or type `/aroute next` to see its pin. For a destination on another continent, the tracker names the continent and starts giving a bearing once you arrive.
+To choose where to go next, right-click an unfinished **area, dungeon, or raid** on the map, or select it in the route window and click **Make current**. The tracker follows that one stop across map changes and logins, even if your usual tracking filters exclude it. Click the tracker or type `/aroute next` to see its pin. For a destination on another continent, the tracker names the continent and starts giving a bearing once you arrive.
 
-When your character earns the discovery or instance credit, the tracker returns to the nearest unfinished stop under your filters. **Reset to default** switches back immediately. To revisit a finished area, choose **Reset / redo**, then **Make current**. Reaching its waypoint within 25 yards completes an already credited exploration repeat.
+When your character earns the discovery or instance credit, the tracker returns to the nearest unfinished stop under your filters. **Reset Navigation** releases your current destination immediately. **Global Reset** clears this character’s manual completions, repeat attempts, and current destination across all continents, then rebuilds the route from achievement credit. To revisit a finished area, choose **Reset / redo**, then **Make current**. Reaching its waypoint within 7 yards completes an already credited exploration repeat.
 
-The arrow gives a compass bearing across zones on your continent. From Eversong Woods it can point toward Stratholme or Zul’Mashar in Eastern Plaguelands. Straight-line yardage appears when you and the target share the same terrain. Across separate travel regions, follow the bearing and consult the pin’s travel notes for the crossing.
+You can keep another continent or zone open on the world map. If the client stops reporting live coordinates, the arrow can use your last position in your current zone or an estimated bearing from its center. From Eversong Woods it can point toward Stratholme or Zul’Mashar in Eastern Plaguelands. Straight-line yardage appears with a live position on the same terrain as the target. Across separate travel regions, follow the bearing and consult the pin’s travel notes for the crossing.
 
 The window starts locked and still opens the target map when clicked. To move it, type `/aroute unlock`, drag it into place and type `/aroute lock`. **Reset position** in settings or `/aroute reset` enables tracking and restores the window near the top center of the screen. Your filters and completion progress are preserved.
 
@@ -83,7 +83,7 @@ Type `/aroute redo "Ragefire Chasm"` or select the dungeon in the route window a
 | `/aroute auto "Ragefire Chasm"` | Remove the override and use earned achievement credit. |
 | `/aroute redo zone "Durotar"` | Reopen the zone’s exploration stops. The same syntax accepts `done` and `auto`. |
 
-Names work across all four continents. Right-click a visible numbered objective pin to finish it, or Shift-right-click to restore achievement tracking. Reopen a finished stop from its settings tab or with `/aroute redo "name"`.
+Names work across all four continents. Shift-right-click a pin to restore achievement tracking for that stop. Use **Mark done** in the route window for a manual completion. Reopen a finished stop from its settings tab or with `/aroute redo "name"`.
 
 ## Build and test
 
