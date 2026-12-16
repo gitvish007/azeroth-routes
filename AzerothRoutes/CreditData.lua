@@ -1,22 +1,22 @@
 -- A pair is {achievement ID, optional criterion ID}; every group must pass.
 AzerothRouteCredit = {
   Expansion01 = {
-    [1] = {groups = {{{647}, {667}}}}, -- Hellfire Ramparts
-    [2] = {groups = {{{648}, {668}}}}, -- The Blood Furnace
-    [3] = {groups = {{{657}, {678}}}}, -- The Shattered Halls
+    [1] = {normal = {647}, heroic = {667}}, -- Hellfire Ramparts
+    [2] = {normal = {648}, heroic = {668}}, -- The Blood Furnace
+    [3] = {normal = {657}, heroic = {678}}, -- The Shattered Halls
     [4] = {693}, -- Magtheridon's Lair
-    [5] = {groups = {{{649}, {669}}}}, -- The Slave Pens
-    [6] = {groups = {{{650}, {670}}}}, -- The Underbog
-    [7] = {groups = {{{656}, {677}}}}, -- The Steamvault
+    [5] = {normal = {649}, heroic = {669}}, -- The Slave Pens
+    [6] = {normal = {650}, heroic = {670}}, -- The Underbog
+    [7] = {normal = {656}, heroic = {677}}, -- The Steamvault
     [8] = {694}, -- Serpentshrine Cavern
-    [9] = {groups = {{{651}, {671}}}}, -- Mana-Tombs
-    [10] = {groups = {{{666}, {672}}}}, -- Auchenai Crypts
-    [11] = {groups = {{{653}, {674}}}}, -- Sethekk Halls
-    [12] = {groups = {{{654}, {675}}}}, -- Shadow Labyrinth
+    [9] = {normal = {651}, heroic = {671}}, -- Mana-Tombs
+    [10] = {normal = {666}, heroic = {672}}, -- Auchenai Crypts
+    [11] = {normal = {653}, heroic = {674}}, -- Sethekk Halls
+    [12] = {normal = {654}, heroic = {675}}, -- Shadow Labyrinth
     [13] = {697}, -- Black Temple
-    [14] = {groups = {{{658}, {679}}}}, -- The Mechanar
-    [15] = {groups = {{{659}, {680}}}}, -- The Botanica
-    [16] = {groups = {{{660}, {681}}}}, -- The Arcatraz
+    [14] = {normal = {658}, heroic = {679}}, -- The Mechanar
+    [15] = {normal = {659}, heroic = {680}}, -- The Botanica
+    [16] = {normal = {660}, heroic = {681}}, -- The Arcatraz
     [17] = {696}, -- The Eye
     [18] = {692}, -- Gruul's Lair
     [19] = {865, 1696}, -- Gruul's Lair
@@ -425,9 +425,9 @@ AzerothRouteCredit = {
     [266] = {851, 1406}, -- Sandsorrow Watch
     [267] = {groups = {{{639}}}}, -- Zul’Farrak
     [268] = {851, 1427}, -- Zul'Farrak
-    [269] = {groups = {{{652}, {673}}}}, -- Old Hillsbrad Foothills
-    [270] = {groups = {{{655}, {676}}}}, -- The Black Morass
-    [271] = {groups = {{{479}, {500}}}}, -- The Culling of Stratholme
+    [269] = {normal = {652}, heroic = {673}}, -- Old Hillsbrad Foothills
+    [270] = {normal = {655}, heroic = {676}}, -- The Black Morass
+    [271] = {normal = {479}, heroic = {500}}, -- The Culling of Stratholme
     [272] = {854, 1457}, -- The Marshlands
     [273] = {854, 1453}, -- Fire Plume Ridge
     [274] = {854, 1459}, -- Lakkari Tar Pits
@@ -442,14 +442,14 @@ AzerothRouteCredit = {
     [283] = {856, 1470}, -- The Scarab Wall
     [284] = {856, 1469}, -- Hive'Regal
     [285] = {856, 1460}, -- The Crystal Vale
-    [286] = {groups = {{{4396}, {4397}, {684}}}, note = "Onyxia: either Wrath raid size or an earned level 60 legacy clear."},
+    [286] = {groups = {{{4396}, {4397}}}, note = "Defeat level 80 Onyxia in either raid size."},
     [287] = {689}, -- Ruins of Ahn'Qiraj: Ossirian the Unscarred
     [288] = {687}, -- Temple of Ahn'Qiraj: C'Thun
     [289] = {695}, -- The Battle for Mount Hyjal
   },
   Azeroth = {
     [2] = {868, 1789}, -- Sun's Reach Harbor
-    [3] = {groups = {{{661}, {682}}}}, -- Magisters' Terrace
+    [3] = {normal = {661}, heroic = {682}}, -- Magisters' Terrace
     [4] = {859, 1515}, -- Stillwhisper Pond
     [5] = {859, 1521}, -- Silvermoon City
     [6] = {859, 1530}, -- Thuron's Livery
@@ -944,5 +944,28 @@ AzerothRouteCredit = {
     [129] = {1265, 4177}, -- Scarlet Point
     [130] = {1265, 4165}, -- Light's Trust
     [131] = {1265, 4164}, -- Naxxramas
+    [132] = {groups = {{{576}, {577}}}}, -- Naxxramas
+    [133] = {normal = {477}, heroic = {489}}, -- Utgarde Keep
+    [134] = {normal = {488}, heroic = {499}}, -- Utgarde Pinnacle
+    [135] = {normal = {482}, heroic = {493}}, -- Drak'Tharon Keep
+    [136] = {normal = {484}, heroic = {495}}, -- Gundrak
+    [137] = {normal = {485}, heroic = {496}}, -- Halls of Stone
+    [138] = {normal = {486}, heroic = {497}}, -- Halls of Lightning
+    [139] = {groups = {{{2894}, {2895}}}}, -- Ulduar
+    [140] = {normal = {Horde = {3778}, Alliance = {4296}}, heroic = {Horde = {4297}, Alliance = {4298}}}, -- Trial of the Champion
+    [141] = {normal = {groups = {{{3917}, {3916}}}}, heroic = {groups = {{{3918}, {3812}}}}}, -- Trial of the Crusader
+    [142] = {normal = {4516}, heroic = {4519}}, -- The Forge of Souls
+    [143] = {normal = {4517}, heroic = {4520}}, -- Pit of Saron
+    [144] = {normal = {4518}, heroic = {4521}}, -- Halls of Reflection
+    [145] = {normal = {groups = {{{4532}, {4608}}}}, heroic = {groups = {{{4636}, {4637}}}}}, -- Icecrown Citadel
+    [146] = {normal = {483}, heroic = {494}}, -- The Violet Hold
+    [147] = {groups = {{{1722}, {1721}}, {{3136}, {3137}}, {{3836}, {3837}}, {{4585}, {4586}}}, note = "Defeat Archavon, Emalon, Koralon and Toravon. Either raid size counts for each keeper."}, -- Vault of Archavon
+    [148] = {normal = {480}, heroic = {491}}, -- Azjol-Nerub
+    [149] = {normal = {481}, heroic = {492}}, -- Ahn'kahet: The Old Kingdom
+    [150] = {groups = {{{1876}, {625}}}}, -- The Obsidian Sanctum
+    [151] = {normal = {groups = {{{4817}, {4815}}}}, heroic = {groups = {{{4818}, {4816}}}}}, -- The Ruby Sanctum
+    [152] = {normal = {478}, heroic = {490}}, -- The Nexus
+    [153] = {normal = {487}, heroic = {498}}, -- The Oculus
+    [154] = {groups = {{{622}, {623}}}}, -- The Eye of Eternity
   },
 }

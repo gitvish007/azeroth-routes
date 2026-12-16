@@ -59,7 +59,13 @@ function progress.DungeonAttempt(key, number)
     local id = objectiveKey(key, number)
     if not id or not overrides or overrides[id] ~= 'redo'
        or not instanceKeys[id] then return end
-    if type(dungeonRepeats[id]) ~= 'table' then dungeonRepeats[id] = {} end
+    local attempt = dungeonRepeats[id]
+    local rule = AzerothRouteCredit[key][number]
+    local heroic = rule and rule.heroic ~= nil
+    if type(attempt) ~= 'table' or (heroic and attempt.heroic ~= true) then
+        -- Older attempts may contain Normal kills and a Normal achievement baseline.
+        dungeonRepeats[id] = {heroic = heroic or nil}
+    end
     return dungeonRepeats[id]
 end
 
@@ -102,6 +108,11 @@ end
 
 local function evaluate(cache, rule)
     if not rule then return unknown end
+    if rule.Horde then
+        local faction = UnitFactionGroup and UnitFactionGroup('player')
+        if rule[faction] then return readTest(cache, rule[faction]) end
+        return anyTest(cache, {rule.Horde, rule.Alliance})
+    end
     if not rule.groups then return readTest(cache, rule) end
     local state = 'done'
     for _, alternatives in ipairs(rule.groups) do
@@ -110,6 +121,22 @@ local function evaluate(cache, rule)
         if result == unknown then state = unknown end
     end
     return state
+end
+
+local function characterStatus(cache, rule, previous)
+    local heroic = rule and rule.heroic
+    local state = evaluate(cache, heroic or rule)
+    if state == unknown and previous == 'done' then return 'done' end
+    if heroic and state == 'open' then
+        local normal = evaluate(cache, rule.normal)
+        if normal == 'done' or (normal == unknown and previous == 'partial') then return 'partial' end
+    end
+    return state
+end
+
+local function checkClearStatistic(key, number, attempt)
+    local runs = AzerothRouteDungeonRuns
+    return runs and runs.CheckClearStatistic and runs.CheckClearStatistic(key, number, attempt)
 end
 
 function progress.SetOverride(key, number, mode)
@@ -122,8 +149,11 @@ function progress.SetOverride(key, number, mode)
         -- Standby may defer the next full scan until leaving the instance.
         -- Snapshot just this objective so a newly awarded clear is distinguishable
         -- from one the character had already earned when the repeat began.
-        local baseline = evaluate({}, AzerothRouteCredit[key][number])
-        if baseline ~= unknown then dungeonRepeats[id] = {startedOpen = baseline == 'open'} end
+        local row = results[key]
+        local baseline = characterStatus({}, AzerothRouteCredit[key][number], row and row.native[number])
+        local attempt = progress.DungeonAttempt(key, number)
+        if baseline ~= unknown then attempt.startedOpen = baseline ~= 'done' end
+        checkClearStatistic(key, number, attempt)
     end
     return true
 end
@@ -132,23 +162,22 @@ function progress.Refresh()
     local cache, changed = {}, false
     for key, route in pairs(AzerothRouteData) do
         local old = results[key]
-        local row = {done = 0, total = 0, unknown = 0, credited = {}}
+        local row = {done = 0, total = 0, unknown = 0, native = {}}
         for n = 1, route.numbered do
             local kind = route.stops[n][4]
             if kind == 'start' or kind == 'deferred' then
                 row[n] = kind
             else
-                local state = evaluate(cache, AzerothRouteCredit[key][n])
-                -- Only a real achievement clear survives a temporarily unavailable response.
-                if state == unknown and old and old.credited[n] then state = 'done' end
-                if state ~= unknown then row.credited[n] = state == 'done' end
+                local state = characterStatus(cache, AzerothRouteCredit[key][n], old and old.native[n])
+                row.native[n] = state
                 local choice = progress.Override(key, n)
                 if choice == 'redo' and instanceTypes[kind] then
                     local attempt = progress.DungeonAttempt(key, n)
+                    local freshClear = checkClearStatistic(key, n, attempt)
                     if attempt.startedOpen == nil and state ~= unknown then
-                        attempt.startedOpen = state == 'open'
-                    elseif attempt.startedOpen and state == 'done' then
-                        -- The character newly earned the relevant achievement or wing.
+                        attempt.startedOpen = state ~= 'done'
+                    end
+                    if state == 'done' and (attempt.startedOpen or freshClear) then
                         progress.SetOverride(key, n, 'auto')
                         choice = nil
                     end
@@ -177,10 +206,19 @@ function progress.Status(key, number)
     return row and row[number] or unknown
 end
 
+function progress.CanMakeCurrent(key, number)
+    local id = objectiveKey(key, number)
+    if not id then return false end
+    if instanceKeys[id] then return true end
+    local choice = progress.Override(key, number)
+    return choice == 'redo' or (choice ~= 'done' and progress.Status(key, number) ~= 'done')
+end
+
 -- Character credit before manual overrides. An unavailable response stays unknown.
 function progress.HasEarnedCredit(key, number)
     local row = results[key]
-    if row then return row.credited[number] end
+    local state = row and row.native[number]
+    if state and state ~= unknown then return state == 'done' end
 end
 
 function progress.Next(key)

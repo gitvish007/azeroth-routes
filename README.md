@@ -1,6 +1,6 @@
 # Azeroth Routes
 
-A World of Warcraft 3.3.5a add-on that points to the nearest unfinished exploration area in Kalimdor, the Eastern Kingdoms, Outland and Northrend. Kalimdor, the Eastern Kingdoms and Outland also have dungeon and raid routes. The add-on detects your continent and reads your character’s Wrath achievement credit.
+A World of Warcraft 3.3.5a add-on that points to the nearest unfinished exploration area, dungeon or raid in Kalimdor, the Eastern Kingdoms, Outland and Northrend. It detects your continent and reads your character’s achievement credit.
 
 ## Install
 
@@ -17,7 +17,9 @@ Click the **Azeroth Routes minimap icon** or type `/aroute options` to open the 
 - **Exploration** shows **Continent → Region → Area**. With only Kalimdor checked, you can browse its regions and areas even when **Track exploration** is off. Select a region to change progress for every area in it.
 - **Dungeons** and **Raids** show **Expansion → Dungeon** and **Expansion → Raid**. They share the expansion checkboxes. Check the expansions you want to browse, then select one in the first column to see its instances. Search works within the checked expansions even when tracking is off.
 
-Completed entries stay in settings. Select one and choose **Reset / redo** to put it back on the map when its tracking filters are enabled. **Mark done** removes its pin. **Use achievement** restores the progress reported by your character.
+Completed entries stay in settings. Choose **Make current** on a completed dungeon or raid to start a farm run. **Reset / redo** queues any stop for a repeat, **Mark done** removes its pin, and **Use achievement** restores the progress reported by your character.
+
+Burning Crusade and Wrath dungeons use the Heroic achievement for completion. **Partial** means your character has the Normal clear and still needs Heroic. Hover the entry for the reason. One row and one map pin cover both difficulties. The same rule applies to Wrath raids with a Heroic difficulty. Either 10- or 25-player Heroic counts for those raids.
 
 ## Follow the navigation window
 
@@ -45,7 +47,7 @@ Entering a dungeon or raid puts navigation in standby. The map overlay and arrow
 | Kalimdor | Onyxia’s Lair, Ruins of Ahn’Qiraj (AQ20), Temple of Ahn’Qiraj (AQ40) |
 | Eastern Kingdoms | Molten Core, Blackwing Lair, Zul’Gurub |
 
-Onyxia’s original raid location hosts the level 80 encounter in Wrath. The tracker accepts an earned level 60 clear or the 10- or 25-player achievement. Naxxramas is in Northrend in this client. [Blizzard’s Onyxia update](https://worldofwarcraft.blizzard.com/en-us/news/23969410/heed-the-call-of-the-crusade-update-raid-dungeons-now-live) · [Naxxramas in Wrath](https://worldofwarcraft.blizzard.com/en-us/news/23837381/wrath-classic-naxxramas-eye-of-eternity-and-obsidian-sanctum-now-live)
+Onyxia’s Lair in Dustwallow Marsh shares one pin and completion record between the Classic and Wrath filters. A level 80 kill in either the 10- or 25-player raid completes it. Naxxramas is in Dragonblight in this client. [Blizzard’s Onyxia update](https://worldofwarcraft.blizzard.com/en-us/news/23969410/heed-the-call-of-the-crusade-update-raid-dungeons-now-live) · [Naxxramas in Wrath](https://worldofwarcraft.blizzard.com/en-us/news/23837381/wrath-classic-naxxramas-eye-of-eternity-and-obsidian-sanctum-now-live)
 
 ## Burning Crusade
 
@@ -63,17 +65,38 @@ Outland includes 137 exploration areas across Hellfire Peninsula, Zangarmarsh, T
 
 Each waypoint was checked against the outdoor terrain area IDs accepted by its Wrath exploration criterion. [Build 12340 terrain data](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/maps)
 
-The expansion filter uses each instance’s original expansion. Onyxia appears under Classic and The Culling of Stratholme appears under Wrath.
+## Wrath dungeons and raids
+
+Check **Wrath** in the **Dungeons** or **Raids** tab to browse all 16 dungeons and nine raids. Northrend pins **132–154** mark the instance entrances. Two Wrath instances are in Kalimdor.
+
+| Entrance zone | Dungeons | Raids |
+| --- | --- | --- |
+| Borean Tundra | The Nexus, The Oculus | The Eye of Eternity |
+| Dalaran | The Violet Hold (street level) | — |
+| Dragonblight | Azjol-Nerub, Ahn’kahet: The Old Kingdom | Naxxramas, The Obsidian Sanctum, The Ruby Sanctum |
+| Grizzly Hills | Drak’Tharon Keep | — |
+| Howling Fjord | Utgarde Keep, Utgarde Pinnacle | — |
+| Icecrown | Trial of the Champion, The Forge of Souls, Pit of Saron, Halls of Reflection | Trial of the Crusader, Icecrown Citadel |
+| The Storm Peaks | Halls of Stone, Halls of Lightning | Ulduar |
+| Wintergrasp | — | Vault of Archavon (requires faction control) |
+| Zul’Drak | Gundrak | — |
+| Kalimdor | The Culling of Stratholme (Tanaris, #271) | Onyxia’s Lair (Dustwallow Marsh, #286) |
+
+For a Wrath dungeon, open the built-in **Dungeon Finder**, choose **Specific Dungeons**, and select the Heroic dungeon if your character is eligible. Accept the invitation when the party is ready to teleport inside. The map pin also shows the entrance for travelling there yourself. [Blizzard’s Dungeon Finder overview](https://worldofwarcraft.blizzard.com/en-us/news/24013830)
+
+The Northrend pins use outdoor portal coordinates from build 12340 and their corresponding instance destinations. The Violet Hold uses Dalaran’s street-level map. [AzerothCore portal destination records](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/areatrigger_teleport.sql)
 
 ## Explore Northrend
 
 In `/aroute options`, select **Exploration** and **Continent → Northrend**. To track Northrend exploration alone, enter `/aroute filter exploration`, then `/aroute continent northrend`. Open the numbered overview with `/aroute northrend`, or click the tracker to see your nearest unfinished area on its zone map.
 
-The 131 pins cover the nine zone achievements for **Explore Northrend**. The arrow skips areas your character has discovered and advances when WoW awards the next criterion. Named landmarks such as Utgarde Keep, Ulduar and Icecrown Citadel use outdoor exploration credit. [Explore Northrend](https://www.wowhead.com/wotlk/achievement=45/explore-northrend)
+Pins **1–131** cover the nine zone achievements for **Explore Northrend**. The arrow skips areas your character has discovered and advances when WoW awards the next criterion. Landmarks such as Utgarde Keep, Ulduar and Icecrown Citadel have separate outdoor discovery and instance-clear objectives. [Explore Northrend](https://www.wowhead.com/wotlk/achievement=45/explore-northrend)
 
 ## Repeat a dungeon or raid
 
-Type `/aroute redo "Ragefire Chasm"` or select the dungeon in the route window and click **Reset / redo**. Killing Taragaman the Hungerer on the repeat completes the objective. The tracker shows the next stop when you leave the instance. First clears use the character’s earned achievement or wing criteria. Repeats use fresh encounter credit seen by the add-on. Use `"Scarlet Monastery"` for all four wings or `"Scarlet Monastery Library"` for just the Library.
+Choose a completed instance and click **Make current** to farm it. The add-on follows its entrance and waits for fresh encounter credit. If you click **Reset Navigation** or choose another destination before finishing, the instance returns to its previous completion status. To queue a repeat that stays active after switching destinations, use **Reset / redo** or `/aroute redo "name"`.
+
+On a repeat, the add-on checks new boss credit or an increase in the matching clear statistic. Instances with a Heroic completion rule also require Heroic difficulty on repeats. For Ragefire Chasm, your group’s Taragaman the Hungerer kill finishes the repeat, and the tracker shows the next stop on exit. Use `"Scarlet Monastery"` for all four wings or `"Scarlet Monastery Library"` for just the Library.
 
 | Command | What it does |
 | --- | --- |
@@ -98,4 +121,4 @@ Run `python3 tools/package.py` from the repository to create an installable ZIP 
 for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 ```
 
-The routes track 937 objectives across 879 exploration stops, 43 dungeon entrances and 15 raid entrances. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. Expanded map controls, dungeon wing rules, and travel instructions are in [the in-game add-on guide](AzerothRoutes/README.txt).
+The routes track 960 objectives across 879 exploration stops, 58 dungeon entrances and 23 raid entrances. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. [In-game add-on guide](AzerothRoutes/README.txt)

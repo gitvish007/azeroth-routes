@@ -14,6 +14,19 @@ local windowWidth, windowHeight = 780, 648
 local listHeight = 24 + perPage * 20 + 24
 local activityTitles = {exploration = 'Exploration', dungeons = 'Dungeons', raids = 'Raids'}
 
+function options.AddInstanceTooltip(tooltip, key, number)
+    local stop = AzerothRouteData[key].stops[number]
+    if stop[4] ~= 'portal' and stop[4] ~= 'raid' then return end
+    if AzerothRouteProgress.Status(key, number) == 'partial' then
+        tooltip:AddLine('Partial — Normal complete. Clear this instance on Heroic to finish.', 1, 0.84, 0.45, true)
+    elseif AzerothRouteCredit[key][number] and AzerothRouteCredit[key][number].heroic then
+        tooltip:AddLine('Heroic clear required for completion.', 1, 0.84, 0.45, true)
+    end
+    if stop[4] == 'portal' and AzerothRoutePointer:Expansion(key, stop) == 'wrath' then
+        tooltip:AddLine('Open Dungeon Finder, choose Specific Dungeons and select this dungeon on Heroic if eligible. When your group is ready, accept the invitation to teleport inside.', 0.75, 0.88, 0.87, true)
+    end
+end
+
 local function status(item)
     if item.numbers then
         local done = 0
@@ -27,6 +40,7 @@ local function status(item)
     if mode == 'done' then return 'Marked done' end
     local state = AzerothRouteProgress.Status(item.key, item.number)
     if state == 'done' then return 'Complete' end
+    if state == 'partial' then return 'Partial' end
     if state == 'open' then return 'Unfinished' end
     return 'Unverified'
 end
@@ -54,8 +68,7 @@ local function setSelection(item)
     end
     local canSelect = false
     if item and item.number and (key ~= item.key or number ~= item.number) then
-        local mode = AzerothRouteProgress.Override(item.key, item.number)
-        canSelect = mode == 'redo' or (mode ~= 'done' and AzerothRouteProgress.Status(item.key, item.number) ~= 'done')
+        canSelect = AzerothRouteProgress.CanMakeCurrent(item.key, item.number)
     end
     if canSelect then makeCurrent:Enable() else makeCurrent:Disable() end
 end
@@ -225,7 +238,7 @@ local function buildWidgets()
         options.Refresh()
     end)
     makeCurrent:SetScript('OnEnter', function(self)
-        tip(self, 'Make current', 'Follow this stop until it is finished, even if another stop is closer.')
+        tip(self, 'Make current', 'Follow this stop until it is finished. Selecting a completed dungeon or raid queues a fresh run.')
     end)
     makeCurrent:SetScript('OnLeave', hideTip)
     actionButton('redo', 'Reset / redo', 151, 101, 'Queue the selection again, even if it already has achievement credit.')
@@ -307,6 +320,7 @@ local function createWindow()
     panel:SetScript('OnShow', function()
         fitWindow()
         if not search then buildWidgets() end
+        bindings.refreshBrowserCredit()
         local track = bindings.getFilter()
         selectTab(activeTab or (track.exploration and 'exploration') or (track.dungeons and 'dungeons') or (track.raids and 'raids') or 'exploration')
     end)

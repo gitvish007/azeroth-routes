@@ -64,13 +64,17 @@ local function buildInstances(activity)
             if stop[4] == kind then
                 local group = byExpansion[AzerothRoutePointer:Expansion(key, stop)]
                 local location = route.zones[stop[2]][1] .. ' • ' .. AzerothRoutePointer.ContinentNames[key]
-                local search = normalized(stop[3] .. ' ' .. location .. ' ' .. group.name)
+                local otherGroup = byExpansion[stop.alsoExpansion]
+                local expansions = otherGroup and (group.name .. ' / ' .. otherGroup.name) or group.name
+                local search = normalized(stop[3] .. ' ' .. location .. ' ' .. expansions)
                 local aliases = AzerothRouteCommands.NameAliases[normalized(stop[3])]
                 if aliases then search = search .. ' ' .. table.concat(aliases, ' ') end
-                table.insert(group.items, {
+                local item = {
                     key = key, number = number, name = stop[3], search = search,
-                    info = label .. ' #' .. number .. ' • ' .. location .. ' • ' .. group.name,
-                })
+                    info = label .. ' #' .. number .. ' • ' .. location .. ' • ' .. expansions,
+                }
+                table.insert(group.items, item)
+                if otherGroup then table.insert(otherGroup.items, item) end
             end
         end
     end
@@ -122,6 +126,7 @@ local function tip(self)
     elseif item.number then
         local stop = AzerothRouteData[item.key].stops[item.number]
         GameTooltip:AddLine(('%s  %.1f, %.1f'):format(AzerothRouteData[item.key].zones[stop[2]][1], stop[5], stop[6]), 1, 1, 1)
+        AzerothRouteOptions.AddInstanceTooltip(GameTooltip, item.key, item.number)
     end
     GameTooltip:Show()
 end

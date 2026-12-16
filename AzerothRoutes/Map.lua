@@ -135,6 +135,7 @@ local function mapped(key, point)
     SetMapByID(id)
     -- Some clients expose map-area IDs with a one-based index adjustment.
     if GetMapInfo() ~= point[2] then SetMapByID(id + 1) end
+    if point.floor and SetDungeonMapLevel and GetMapInfo() == point[2] then SetDungeonMapLevel(point.floor) end
 end
 
 local function selectStop(key, point, zoom)
@@ -193,8 +194,14 @@ local function updateTargets()
     return changed
 end
 
-local function clearCurrent()
-    if currentKey then following[currentKey] = true end
+local function clearCurrent(restoreFarm)
+    if currentKey then
+        following[currentKey] = true
+        local previous = settings.currentObjective.beforeFarm
+        if restoreFarm and previous and previous ~= (progress.Override(currentKey, currentNumber) or 'auto') then
+            progress.SetOverride(currentKey, currentNumber, previous)
+        end
+    end
     settings.currentObjective = nil
     currentKey, currentNumber = nil, nil
 end
@@ -219,14 +226,14 @@ local function reconcileCurrent()
         settings.currentObjective.awaitingDiscovery = nil
     end
     if progress.Status(currentKey, currentNumber) == 'done' then
-        clearCurrent()
+        clearCurrent(true)
         return true
     end
 end
 
 local function syncProgress(forceRender)
     if suspended then
-        if currentKey and progress.Override(currentKey, currentNumber) == 'done' then clearCurrent() end
+        if currentKey and progress.Override(currentKey, currentNumber) == 'done' then clearCurrent(true) end
         updateCombatListener()
         AzerothRouteOptions.Refresh()
         return
@@ -252,12 +259,17 @@ local function syncProgress(forceRender)
 end
 
 local function setCurrent(key, number)
-    local id = progress.ObjectiveKey(key, number)
-    if not id then return false end
+    if not progress.CanMakeCurrent(key, number) then return false end
+    if key == currentKey and number == currentNumber then return true end
+    clearCurrent(true)
     local override = progress.Override(key, number)
-    if override == 'done' or (override ~= 'redo' and progress.Status(key, number) == 'done') then return false end
+    local beforeFarm
+    if override == 'done' or (override ~= 'redo' and progress.Status(key, number) == 'done') then
+        beforeFarm = override or 'auto'
+        progress.SetOverride(key, number, 'redo')
+    end
     currentKey, currentNumber = key, number
-    settings.currentObjective = {key = key, id = id}
+    settings.currentObjective = {key = key, id = progress.ObjectiveKey(key, number), beforeFarm = beforeFarm}
     settings.enabled, following[key] = true, true
     syncProgress(true)
     return true
@@ -298,8 +310,14 @@ local overrideMessages = {
     auto = "Following achievement credit",
 }
 
+local function setStopOverride(key, number, mode)
+    if not progress.SetOverride(key, number, mode) then return false end
+    if key == currentKey and number == currentNumber then settings.currentObjective.beforeFarm = nil end
+    return true
+end
+
 local function changeOverride(key, number, mode)
-    if not progress.SetOverride(key, number, mode) then
+    if not setStopOverride(key, number, mode) then
         DEFAULT_CHAT_FRAME:AddMessage("Choose a numbered exploration stop, dungeon or raid entrance on "..displayNames[key]..".")
         return
     end
@@ -310,7 +328,7 @@ end
 
 local function changeDungeon(matches, mode, name)
     for _, match in ipairs(matches) do
-        progress.SetOverride(match[1], match[2], mode)
+        setStopOverride(match[1], match[2], mode)
     end
     syncProgress(true)
     DEFAULT_CHAT_FRAME:AddMessage(("%s — %s (%d dungeon entrances)."):format(name, overrideMessages[mode], #matches))
@@ -393,6 +411,7 @@ local function showTip(self)
         tip:AddLine('Next objective', 1, 0.83, 0.35)
     end
     local rule = AzerothRouteCredit[self.routeKey][number]
+    AzerothRouteOptions.AddInstanceTooltip(tip, self.routeKey, number)
     if rule and rule.note then tip:AddLine(rule.note, 0.85, 0.91, 0.86, true) end
     if p[13] ~= "" then tip:AddLine(p[13], 0.92, 0.89, 0.83, true) end
     if self.continent then
@@ -550,8 +569,9 @@ render = function()
     local width, height = canvas:GetWidth(), canvas:GetHeight()
     if width <= 0 or height <= 0 then return end
     local used = 0
+    local floor = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel()
     for _, point in ipairs(route.stops) do
-        if (continent or point[2] == file) and pendingStop(key, point) then
+        if (continent or (point[2] == file and (not point.floor or point.floor == floor))) and pendingStop(key, point) then
             used = used + 1
             showPin(used, point, key, continent, width, height)
         end
@@ -665,6 +685,14 @@ local function bindControls()
         syncProgress(true)
     end
     AzerothRouteOptions.Initialize({
+        refreshBrowserCredit = function()
+            -- A login inside an instance skips the outdoor achievement scan.
+            if suspended then
+                progress.Refresh()
+                reconcileCurrent()
+                updateCombatListener()
+            end
+        end,
         getMinimapAngle = function() return settings.minimapAngle end,
         setMinimapAngle = function(angle) settings.minimapAngle = angle end,
         getFilter = function() return settings.filter end,
@@ -676,7 +704,7 @@ local function bindControls()
         getContinent = getContinent,
         getCurrent = function() return currentKey, currentNumber end,
         setCurrent = setCurrent,
-        resetCurrent = function() clearCurrent(); syncProgress(true) end,
+        resetCurrent = function() clearCurrent(true); syncProgress(true) end,
         resetAll = resetAll,
         getLocked = function() return settings.pointerLocked end,
         setLocked = setLocked, resetPosition = resetPosition,

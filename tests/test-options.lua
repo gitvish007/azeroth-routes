@@ -129,10 +129,19 @@ local locked, resets = true, 0
 local changes = {}
 local currentKey, currentNumber
 local savedAngle, globalResets = math.pi / 2, 0
-function GetAchievementInfo(id) return id, 'Achievement', 10, id == 629 end -- Ragefire Chasm earned
+local earned = {[629] = true, [647] = true, [479] = true, [4817] = true}
+function GetAchievementInfo(id) return id, 'Achievement', 10, earned[id] end
+GameTooltip = {SetOwner = function() end, Show = function() end}
+function GameTooltip:SetText(value) self.lines = {value} end
+function GameTooltip:AddLine(value) self.lines[#self.lines + 1] = value end
+local function tooltipText(row)
+    row.scripts.OnEnter(row)
+    return table.concat(GameTooltip.lines, '\n')
+end
 p.BindOverrides({})
 p.Refresh()
 AzerothRouteOptions.Initialize({
+    refreshBrowserCredit = function() p.Refresh() end,
     getMinimapAngle = function() return savedAngle end,
     setMinimapAngle = function(value) savedAngle = value end,
     resetAll = function()
@@ -141,7 +150,7 @@ AzerothRouteOptions.Initialize({
     end,
     getCurrent = function() return currentKey, currentNumber end,
     setCurrent = function(key, number)
-        assert(p.Status(key, number) ~= 'done')
+        assert(p.CanMakeCurrent(key, number))
         currentKey, currentNumber = key, number
         AzerothRouteOptions.Refresh()
     end,
@@ -452,19 +461,29 @@ local function verifyInstances(scopeColumn, instanceColumn, kind)
             local item = w.item
             local stop = AzerothRouteData[item.key].stops[item.number]
             local key = item.key..':'..item.number
-            assert(stop[3] == item.name and stop[4] == kind and not found[key])
-            assert(AzerothRoutePointer:Expansion(item.key, stop) == expansion)
-            found[key] = true
+            local scopes = found[key] or {}
+            assert(stop[3] == item.name and stop[4] == kind and not scopes[expansion])
+            assert(AzerothRoutePointer:Expansion(item.key, stop) == expansion or stop.alsoExpansion == expansion)
+            scopes[expansion] = true
+            found[key] = scopes
         end)
     end
     for key, route in pairs(AzerothRouteData) do
         for n = 1, route.numbered do
             local stop = route.stops[n]
-            if stop[4] == kind then assert(found[key..':'..n], 'missing entry '..stop[3]) end
+            if stop[4] == kind then
+                local scopes = assert(found[key..':'..n], 'missing entry '..stop[3])
+                assert(scopes[AzerothRoutePointer:Expansion(key, stop)] and (not stop.alsoExpansion or scopes[stop.alsoExpansion]))
+            end
         end
     end
 end
 verifyInstances(dungeonExpansions, dungeons, 'portal')
+search:SetText('culling of stratholme')
+local culling = assert(row(dungeons, 'The Culling of Stratholme'))
+assert(culling.state.text == 'Partial' and tooltipText(culling):find('Dungeon Finder', 1, true))
+assert(tooltipText(culling):find('Heroic', 1, true))
+search:SetText('')
 row(dungeonExpansions, 'Classic'):click()
 local previous, advance = button('<', dungeons), button('>', dungeons)
 assert(not previous.enabled and advance.enabled)
@@ -482,7 +501,9 @@ search:SetText('ragefire')
 local ragefire = assert(row(dungeons, 'Ragefire Chasm'))
 assert(ragefire.state.text == 'Complete' and not filter.dungeons, 'completed instances stay manageable')
 ragefire:click()
-assert(not makeCurrent.enabled, 'completed dungeons require a repeat first')
+makeCurrent:click()
+assert(currentKey == 'Kalimdor' and currentNumber == 2, 'completed dungeons can be selected for farming directly')
+resetCurrent:click()
 redo:click()
 expectChange('Kalimdor', 2, 'redo')
 assert(ragefire.state.text == 'Redo')
@@ -506,7 +527,11 @@ search:SetText("magister's terrace")
 local terrace = assert(row(dungeons, 'Magisters’ Terrace'))
 assert(terrace.item.key == 'Azeroth' and terrace.item.number == 3)
 search:SetText('ramparts')
-assert(row(dungeons, 'Hellfire Ramparts').item.key == 'Expansion01')
+local ramparts = assert(row(dungeons, 'Hellfire Ramparts'))
+assert(ramparts.item.key == 'Expansion01' and ramparts.state.text == 'Partial')
+local rampartsTip = tooltipText(ramparts)
+assert(rampartsTip:find('Normal complete', 1, true) and rampartsTip:find('Heroic', 1, true))
+assert(not rampartsTip:find('Dungeon Finder', 1, true))
 search:SetText('karazhan')
 assert(countVisibleRows(dungeons) == 0, 'raid hidden from dungeon catalog')
 tabs.raids:click()
@@ -517,6 +542,11 @@ assert(row(raidExpansions, 'Burning Crusade') and not row(raidExpansions, 'Class
 classic:click()
 wrath:click()
 verifyInstances(raidExpansions, raids, 'raid')
+search:SetText('ruby sanctum')
+local ruby = assert(row(raids, 'The Ruby Sanctum'))
+assert(ruby.state.text == 'Partial' and tooltipText(ruby):find('Normal complete', 1, true))
+assert(not tooltipText(ruby):find('Dungeon Finder', 1, true))
+search:SetText('')
 classic:click()
 wrath:click()
 search:SetText('karazhan')
@@ -539,7 +569,7 @@ local raid = assert(row(raids, 'Molten Core'))
 raid:click()
 done:click()
 expectChange('Azeroth', 359, 'done')
-assert(raid.state.text == 'Marked done')
+assert(raid.state.text == 'Marked done' and makeCurrent.enabled)
 search:SetText('ragefire')
 assert(countVisibleRows(raids) == 0, 'dungeon hidden from raid catalog')
 tabs.dungeons:click()

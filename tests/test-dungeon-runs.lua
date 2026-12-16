@@ -3,8 +3,11 @@ local folder = 'AzerothRoutes/'
 dofile(folder..'Data.lua')
 dofile(folder..'CreditData.lua')
 local earned, kind, difficulty = true, 'party', 1
-function GetInstanceInfo() return 'Instance', kind, difficulty end
-function GetAchievementInfo(id) return id, 'Dungeon', 10, earned end
+local playerDifficulty, isDynamic
+local statistics, missing = {}, {}
+function GetStatistic(id) return statistics[id] end
+function GetInstanceInfo() return 'Instance', kind, difficulty, '', nil, playerDifficulty, isDynamic end
+function GetAchievementInfo(id) return id, 'Dungeon', 10, earned and not missing[id] end
 function IsInInstance() return kind ~= 'none', kind end
 local character = {}
 local function login()
@@ -64,6 +67,8 @@ mode(kal, 178, 'redo'); mode(kal, 180, 'redo'); assert(kill(12201))
 assert(not active(kal, 178) and not active(kal, 180), 'one kill through a shared entrance')
 
 mode(kal, 271, 'redo')
+assert(not kill(26529), 'normal Culling cannot advance a heroic repeat')
+difficulty = 2
 for _, boss in ipairs({26529, 26530, 26532}) do assert(not kill(boss)) end
 assert(not kill(26533), "Mal'Ganis escapes")
 assert(not combat('SPELL_CAST_SUCCESS', 26533, 0, guid(26533), 58630), 'unengaged cast')
@@ -119,6 +124,7 @@ for _, entry in ipairs({
 end
 
 kind = 'party'
+difficulty = 1
 for _, entry in ipairs({
     {outland,2,17377,18607}, {outland,3,16808,20597}, {outland,5,17942,19894},
     {outland,6,17882,20184}, {outland,7,17798,20633}, {outland,9,18344,20266},
@@ -127,17 +133,108 @@ for _, entry in ipairs({
     {kal,269,18096,20531}, {kal,270,17881,20737}, {ek,3,24664,24857},
 }) do
     local key, n, normalBoss, heroicBoss = unpack(entry)
+    difficulty = 1
+    mode(key, n, 'redo')
+    assert(not kill(normalBoss) and active(key, n), 'normal TBC clear cannot complete heroic repeat')
+    difficulty = 2
     for _, boss in ipairs({normalBoss, heroicBoss}) do
         mode(key, n, 'redo')
         assert(kill(boss), 'TBC dungeon kill '..boss)
     end
 end
 mode(outland, 1, 'redo')
-assert(kill(17308), 'normal Ramparts criterion is Omor')
-mode(outland, 1, 'redo')
-assert(not kill(17537), 'normal Vazruden is not heroic encounter evidence')
+difficulty = 1
+assert(not kill(17308) and not kill(17537), 'normal Ramparts cannot accumulate heroic evidence')
 difficulty = 2
 assert(not kill(18433) and active(outland,1), 'heroic Ramparts also needs both final bosses')
 assert(not kill(18432) and active(outland,1), 'Vazruden still alive')
 assert(kill(18434), 'all heroic Ramparts kill criteria')
-print('Passed Classic and Burning Crusade repeats, heroic variants, player attribution and scripted deaths.')
+
+local north = 'Northrend'
+-- One farm run ends on its final encounter after the full achievement has
+-- already been earned. Either eligible raid size has its own counter.
+for _, entry in ipairs({
+    {132,1377,1390}, {133,1504}, {134,1514}, {135,1508}, {136,1510},
+    {137,1511}, {138,1512}, {139,2869,2883}, {140,4027}, {141,4045,4047},
+    {142,4716}, {143,4721}, {144,4727}, {145,4686,4688}, {146,1509},
+    {147,4657,4658}, {148,1506}, {149,1507}, {150,1392,1393}, {151,4822,4823},
+    {152,1505}, {153,1513}, {154,1391,1394},
+}) do
+    local n = entry[1]
+    for index = 2, #entry do
+        local id = entry[index]
+        statistics[id] = '11'
+        mode(north, n, 'redo')
+        assert(active(north, n), 'historical kill cannot finish farm run')
+        statistics[id] = '12'
+        AzerothRouteProgress.Refresh()
+        assert(not active(north, n) and AzerothRouteProgress.Status(north, n) == 'done',
+            'fresh qualifying statistic '..id..' finishes pin '..n)
+    end
+end
+
+statistics[4727] = '--'
+mode(north, 144, 'redo')
+statistics[4727] = '12'
+login()
+assert(active(north, 144), 'first valid counter after a missing baseline is historical')
+statistics[4726] = '99'
+statistics[4727] = '0'
+AzerothRouteProgress.Refresh()
+statistics[4727] = '12'
+AzerothRouteProgress.Refresh()
+assert(active(north, 144), 'normal escape or a temporary counter drop cannot complete a heroic repeat')
+statistics[4727] = '13'
+AzerothRouteProgress.Refresh()
+assert(not active(north, 144), 'heroic escape after relog completes farm run')
+
+-- Test comma/period-formatted counts without depending on the client locale.
+statistics[4727] = '1.234'
+function GetAchievementNumCriteria(id) return id == 4727 and 1 or 0 end
+local quantity = 1234
+function GetAchievementCriteriaInfo() return 'Lich King', 28, false, quantity end
+mode(north, 144, 'redo')
+statistics[4727] = '1.235'
+quantity = 1235
+AzerothRouteProgress.Refresh()
+assert(not active(north, 144), 'formatted personal encounter statistic uses numeric criteria')
+
+kind = 'party'
+for _, escort in ipairs({36955, 37554}) do
+    mode(north, 144, 'redo')
+    difficulty = 1
+    assert(not combat('SPELL_CAST_SUCCESS', escort, 0, guid(escort), 72830))
+    difficulty = 2
+    assert(not combat('SPELL_CAST_SUCCESS', escort, 0, guid(37225), 72830), 'wrong escort')
+    assert(combat('SPELL_CAST_SUCCESS', escort, 0, guid(escort), 72830), 'faction escort signals heroic escape')
+end
+kind, difficulty = 'raid', 2
+mode(north, 151, 'redo')
+assert(not kill(39863) and active(north, 151), '25-player normal is not Heroic')
+difficulty = 4
+assert(kill(39945), '25-player heroic Halion alternate GUID')
+isDynamic = true
+for _, entry in ipairs({{145, 36597, 1, 3}, {151, 39863, 2, 4}}) do
+    local n, boss, normalID, heroicID = unpack(entry)
+    mode(north, n, 'redo')
+    difficulty, playerDifficulty = heroicID, 0
+    assert(not kill(boss) and active(north, n), 'dynamic Normal encounter retains farm target')
+    difficulty, playerDifficulty = normalID, 1
+    assert(kill(boss), 'dynamic Heroic encounter clears farm target in either raid size')
+end
+isDynamic, playerDifficulty = nil, nil
+kind, difficulty = 'party', 1
+mode(north, 146, 'redo')
+assert(not kill(31134), 'normal Violet Hold repeat is skipped')
+difficulty = 2
+assert(kill(31506), 'heroic Cyanigosa alternate GUID')
+missing[492] = true
+mode(north, 149, 'redo')
+assert(not kill(29311), 'first Heroic Old Kingdom clear still requires all bosses')
+statistics[1507] = '40'
+AzerothRouteProgress.Refresh()
+assert(active(north, 149), 'a final-boss statistic alone cannot imply a first full achievement')
+missing[492] = false
+AzerothRouteProgress.Refresh()
+assert(not active(north, 149), 'the native Heroic achievement finishes the first clear')
+print('Passed Classic, Burning Crusade and Wrath repeats, Heroic gating, fresh farm statistics and scripted encounters.')

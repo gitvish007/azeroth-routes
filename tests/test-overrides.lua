@@ -162,8 +162,7 @@ end
 session.Refresh()
 check(session.Override(kal, 2), nil, 'rejected command preserves settings')
 check(session.Next(kal), 2, 'rejected command preserves target')
--- Historical clears use the finishing encounter's own achievement, with
--- either raid size or the old level-60 clear qualifying for Onyxia.
+-- Historical clears use the finishing encounter's own achievement.
 relog({overrides = {["Azeroth|Sunwell|portal|Magisters’ Terrace"] = 'redo'}})
 check(session.HasInstanceRepeats('party'), true, 'restored Magisters’ Terrace repeat from older save')
 check(session.Override(east,3), 'redo', 'stable restored entrance key')
@@ -179,34 +178,104 @@ for _, entry in ipairs({{kal,287,689}, {kal,288,687}, {east,359,686}, {east,360,
     session.Refresh()
     check(session.Status(key, n), 'done', 'earned raid achievement '..achievement)
 end
-for _, id in ipairs({4396,4397,684}) do
-    record[4396], record[4397], record[684] = 'open', 'open', 'open'
+for _, id in ipairs({4396,4397}) do
+    record[4396], record[4397], record[684] = 'open', 'open', nil
     session.Refresh()
-    check(session.Status(kal, 286), 'open', 'no Onyxia clear')
+    check(session.Status(kal, 286), 'open', 'level 60 alone does not complete the active Onyxia encounter')
     record[id] = nil
     session.Refresh()
     check(session.Status(kal, 286), 'done', 'Onyxia clear '..id)
 end
--- Normal and heroic achievements both prove the same entrance clear. In
--- particular, a Terrace clear does not complete The Eye or vice versa.
+-- Each paired dungeon has one objective. Normal-only credit leaves it pending.
 for _, rule in ipairs({
     {outland,1,647,667}, {outland,2,648,668}, {outland,3,657,678},
     {outland,5,649,669}, {outland,6,650,670}, {outland,7,656,677},
     {outland,9,651,671}, {outland,10,666,672}, {outland,11,653,674},
     {outland,12,654,675}, {outland,14,658,679}, {outland,15,659,680},
-    {outland,16,660,681}, {kal,269,652,673}, {kal,270,655,676}, {east,3,661,682},
+    {outland,16,660,681}, {kal,269,652,673}, {kal,270,655,676}, {east,3,661,682}, {kal,271,479,500},
 }) do
     local key, n, normal, heroic = unpack(rule)
     record[normal], record[heroic] = 'open', 'open'
     session.Refresh()
-    check(session.Status(key,n), 'open', 'unearned TBC achievements '..normal)
+    check(session.Status(key,n), 'open', 'unearned Normal and Heroic achievements '..normal)
     record[heroic] = nil
     session.Refresh()
-    check(session.Status(key,n), 'done', 'TBC heroic clear '..heroic)
+    check(session.Status(key,n), 'done', 'Heroic clear '..heroic)
     record[normal], record[heroic] = nil, 'open'
     session.Refresh()
-    check(session.Status(key,n), 'done', 'TBC normal clear '..normal)
+    check(session.Status(key,n), 'partial', 'Normal clear with Heroic pending '..normal)
+    check(session.HasEarnedCredit(key,n), false, 'paired objective requires Heroic')
+    check(session.CanMakeCurrent(key,n), true, 'can target an unfinished Heroic')
     record[heroic] = nil
+end
+
+-- A 3.12 Ramparts repeat may already contain kills or a baseline from a Normal run.
+-- The queue survives the upgrade, and only new Heroic evidence can finish it.
+record[647], record[667] = nil, 'open'
+local ramparts = session.ObjectiveKey(outland, 1)
+relog({overrides = {[ramparts] = 'redo'}, dungeonRepeats = {[ramparts] = {[17308] = true, startedOpen = false}}})
+local attempt = session.DungeonAttempt(outland, 1)
+check(attempt[17308], nil, 'discard a pre-upgrade Normal boss kill')
+check(attempt.startedOpen, true, 'rebuild the Heroic baseline after upgrade')
+check(session.Override(outland, 1), 'redo', 'keep the queued repeat')
+set(outland, 1, 'auto')
+check(session.Status(outland, 1), 'partial', 'Hellfire Ramparts screenshot')
+check(session.Next(outland), 1, 'a Normal-only dungeon is the next pending stop')
+totals(outland, outlandTotal - 1, outlandTotal, 0)
+record[647] = 'missing'
+session.Refresh()
+check(session.Status(outland, 1), 'partial', 'keep verified Normal credit during a missing Normal response')
+record[647], record[667] = nil, 'missing'
+session.Refresh()
+check(session.Status(outland, 1), 'unknown', 'unavailable Heroic data does not prove a Normal-only clear')
+record[667] = 'open'
+session.Refresh()
+set(outland, 1, 'done')
+check(session.CanMakeCurrent(outland, 1), true, 'can farm a manually completed dungeon')
+set(outland, 1, 'auto')
+check(session.Status(outland, 1), 'partial', 'restore the character’s Normal-only status')
+set(outland, 1, 'redo')
+record[667] = nil
+session.Refresh()
+check(session.Override(outland, 1), nil, 'new Heroic credit completes a repeat from Partial')
+check(session.Status(outland, 1), 'done', 'Heroic completes the dungeon')
+check(session.CanMakeCurrent(outland, 1), true, 'can farm a Heroic-complete dungeon')
+check(session.CanMakeCurrent(east, 359), true, 'can farm a completed raid')
+check(session.CanMakeCurrent(kal, 3), false, 'completed exploration still needs an explicit redo')
+set(kal, 3, 'redo')
+check(session.CanMakeCurrent(kal, 3), true, 'reopened exploration can be current')
+set(kal, 3, 'auto')
+for _, args in ipairs({{kal, 1}, {kal, 0}, {outland, -2}, {'BadContinent', 1}}) do
+    check(session.CanMakeCurrent(unpack(args)), false, 'cannot target an ineligible stop')
+end
+
+-- Trial of the Champion has separate achievement IDs for Horde and Alliance.
+-- Some cores expose only the achievements available to the logged-in faction.
+for _, fixture in ipairs({{'Horde',3778,4297,4296,4298}, {'Alliance',4296,4298,3778,4297}}) do
+    local faction, normal, heroic, otherNormal, otherHeroic = unpack(fixture)
+    UnitFactionGroup = function() return faction end
+    record[normal], record[heroic], record[otherNormal], record[otherHeroic] = nil, 'open', 'missing', 'missing'
+    relog({})
+    check(session.Status('Northrend', 140), 'partial', faction..' Normal Trial of the Champion')
+    record[heroic] = nil
+    session.Refresh()
+    check(session.Status('Northrend', 140), 'done', faction..' Heroic Trial of the Champion')
+end
+UnitFactionGroup = nil
+-- Each raid supports either raid size at the selected difficulty.
+for _, rule in ipairs({
+    {141,3917,3916,3918,3812}, {145,4532,4608,4636,4637}, {151,4817,4815,4818,4816},
+}) do
+    local number, n10, n25, h10, h25 = unpack(rule)
+    record[n10], record[n25], record[h10], record[h25] = 'open', nil, 'open', 'open'
+    session.Refresh()
+    check(session.Status('Northrend', number), 'partial', 'only 25-player Normal cleared')
+    record[h10] = nil
+    session.Refresh()
+    check(session.Status('Northrend', number), 'done', '10-player Heroic completes the shared raid entry')
+    record[n10], record[n25], record[h10], record[h25] = 'open', 'open', 'open', nil
+    session.Refresh()
+    check(session.Status('Northrend', number), 'done', '25-player Heroic also completes the shared raid entry')
 end
 for _, rule in ipairs({
     {outland,4,693}, {outland,8,694}, {outland,13,697}, {outland,17,696}, {outland,18,692},

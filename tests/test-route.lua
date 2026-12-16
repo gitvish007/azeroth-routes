@@ -34,12 +34,15 @@ function CreateFrame(kind,name,parent) return object(kind,parent) end
 WorldMapFrame=object('Frame');WorldMapButton=object('Button',WorldMapFrame)
 GameTooltip=object('Tooltip'); DEFAULT_CHAT_FRAME=object('Frame');SlashCmdList={};STANDARD_TEXT_FONT='font'
 
-local here, mapFile, instanceType, instanceName, currentZone
+local here, mapFile, instanceType, instanceName, currentZone, floor
+local difficulty = 1
 local files = {[1]='Kalimdor',[2]='Azeroth',[3]='Expansion01',[4]='Northrend'}
 local function setLocation(file, name, instance, dungeon)
     here, currentZone, instanceType, instanceName = file, name, instance, dungeon
 end
 function GetMapInfo() return mapFile end
+function SetDungeonMapLevel(level) floor = level end
+function GetCurrentMapDungeonLevel() return floor or 0 end
 function SetMapZoom(n) mapFile=assert(files[n]) end
 function SetMapToCurrentZone() mapFile=here end
 function GetCurrentMapContinent()
@@ -62,7 +65,7 @@ function GetMapZones(n)
 end
 function GetRealZoneText() return currentZone end
 function GetZoneText() return currentZone end
-function GetInstanceInfo() return instanceName,instanceType,1,'Normal',5 end
+function GetInstanceInfo() return instanceName,instanceType,difficulty,nil,5 end
 function GetLFGDungeonInfo(id) if id==198 then return 'Terrasse der Magister' end end
 function ShowUIPanel(o) o:Show();if o.scripts.OnShow then o.scripts.OnShow(o) end end
 function methods:SetTexture(s) self.textureFile=s end
@@ -109,18 +112,21 @@ function AzerothRouteOptions.Initialize(api)
     initializeOptions(api)
 end
 local function addCriterion(rule)
-    if rule[2] then
+    if rule.normal then
+        addCriterion(rule.normal)
+        addCriterion(rule.heroic)
+    elseif rule.groups then
+        for _, alternatives in ipairs(rule.groups) do
+            for _, test in ipairs(alternatives) do addCriterion(test) end
+        end
+    elseif rule[2] then
         children[rule[1]] = children[rule[1]] or {}
         table.insert(children[rule[1]], rule[2])
     end
 end
 for _,rules in pairs(AzerothRouteCredit) do
     for _,rule in pairs(rules) do
-        if rule.groups then
-            for _, alternatives in ipairs(rule.groups) do
-                for _, test in ipairs(alternatives) do addCriterion(test) end
-            end
-        else addCriterion(rule) end
+        addCriterion(rule)
     end
 end
 local function fire(e, ...)
@@ -165,6 +171,16 @@ command('unlock'); assert(AzerothRoutesSettings.pointerLocked == false)
 command('lock'); assert(AzerothRoutesSettings.pointerLocked)
 command('kalimdor 2'); command('show'); tick(60)
 assert(mapFile == nil and scans == 0 and #objects == beforeLogin)
+-- Explicitly opening settings immediately after logging in inside an instance
+-- reads the character's achievements even though outdoor polling has never run.
+complete[686] = true
+controls.refreshBrowserCredit()
+assert(AzerothRouteProgress.Status('Azeroth',359) == 'done')
+assert(controls.setCurrent('Azeroth',359) and AzerothRouteProgress.Override('Azeroth',359) == 'redo')
+assert(handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
+controls.resetCurrent()
+assert(not AzerothRouteProgress.Override('Azeroth',359) and not handlers.COMBAT_LOG_EVENT_UNFILTERED)
+complete[686] = nil
 setLocation('Ogrimmar','Orgrimmar');complete[629]=true
 fire('PLAYER_ENTERING_WORLD')
 assert(handlers.WORLD_MAP_UPDATE and not handlers.COMBAT_LOG_EVENT_UNFILTERED)
@@ -182,7 +198,9 @@ fire('MAP_EXPLORATION_UPDATED');tick(.3);pointerIs('Next #5');assert(AzerothRout
 command('next');assert(mapFile=='Durotar' and AzerothRoutesSettings.indices.Kalimdor==5)
 setLocation('SilvermoonCity','Silvermoon City');fire('ZONE_CHANGED_NEW_AREA');tick(.3);pointerIs('Next #2');command('next');assert(mapFile=='Sunwell')
 complete[868]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #3');assert(mapFile=='Sunwell')
-complete[661]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #4');assert(mapFile=='EversongWoods')
+complete[661]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #3')
+assert(AzerothRouteProgress.Status('Azeroth',3)=='partial')
+complete[682]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #4');assert(mapFile=='EversongWoods')
 command('hide');local _,tracker=widgetHeading();assert(not tracker:IsShown());command('show');assert(tracker:IsShown());pointerIs('Next #4')
 assert(tracker.clamped and not tracker.movable and tracker.lastAnchor[1] == 'CENTER')
 tracker.scripts.OnMouseDown(tracker); tracker.scripts.OnDragStart(tracker)
@@ -301,7 +319,10 @@ command('ek')
 assert(not pinShown('Azeroth', 2) and pinShown('Azeroth', 3))
 complete[661] = true
 fire('ACHIEVEMENT_EARNED'); tick(.3)
-assert(not pinShown('Azeroth', 3), 'earning dungeon credit removes the continent pin')
+assert(pinShown('Azeroth', 3), 'normal-only dungeon credit keeps the pin')
+complete[682] = true
+fire('ACHIEVEMENT_EARNED'); tick(.3)
+assert(not pinShown('Azeroth', 3), 'earning Heroic credit removes the continent pin')
 allDone = true
 tick(21)
 print('Passed route loading, active numbered map lookups, progress events, raid/dungeon standby, repeat credit while suspended, and automatic resume with per-character visibility.')
@@ -388,19 +409,26 @@ local function trackerText(text)
     end
 end
 command('filter all'); command('expansion all')
-assert(trackerText('Northrend exploration complete'))
+assert(trackerText('Northrend route complete'))
 for _, kind in ipairs({'dungeons', 'raids'}) do
     command('filter '..kind)
-    assert(trackerText('No objectives match your filters here.') and not arrow.visible)
+    assert(trackerText('Selected objectives complete') and not arrow.visible)
     command('northrend next'); assert(mapFile == 'Northrend')
 end
-print('Passed Northrend map browsing, localized detection, live navigation, discovery credit and exploration-only tracking.')
+print('Passed Northrend map browsing, localized detection, live navigation, discovery credit and activity filtering.')
 
 -- Explicitly choosing a stop is independent of ordinary map browsing and the
 -- saved tracking mix, even when a transfer to another continent is required.
 GetAchievementInfo = achievementInfo
 allDone, complete, criterionDone, unavailable = false, {}, {}, {}
 command('continent all'); command('expansion all')
+command('filter dungeons')
+command('northrend 146')
+assert(mapFile == 'Dalaran' and floor == 1 and pinShown('Northrend',146))
+SetDungeonMapLevel(2); fire('WORLD_MAP_UPDATE')
+assert(not pinShown('Northrend',146), 'the street entrance must not appear on the sewer map')
+command('northrend 146')
+assert(floor == 1 and pinShown('Northrend',146))
 local function onlyCurrentPin(key, number)
     assert(pinShown(key, number), 'the current objective must stay visible on '..mapFile)
     for _, pin in ipairs(objects) do
@@ -451,7 +479,11 @@ fire('ZONE_CHANGED_NEW_AREA'); tick(.3)
 assert(arrow:IsShown(), 'bearing resumes on the destination continent')
 complete[686] = true
 fire('ACHIEVEMENT_EARNED', 686); tick(.3)
-assert(not controls.getCurrent() and not controls.setCurrent('Azeroth', 359))
+assert(not controls.getCurrent() and controls.setCurrent('Azeroth', 359))
+assert(AzerothRouteProgress.Override('Azeroth',359) == 'redo', 'one-click farming reopens an earned raid')
+command('next'); assert(pinShown('Azeroth',359))
+controls.resetCurrent()
+assert(AzerothRouteProgress.Status('Azeroth',359) == 'done' and not AzerothRouteProgress.Override('Azeroth',359))
 assert(not tracker:IsShown() and not AzerothRoutesSettings.filter.raids, 'default empty selection restored')
 
 command('expansion classic'); command('filter dungeons')
@@ -463,7 +495,10 @@ assert(AzerothRouteProgress.Status('Kalimdor', 2) ~= 'done', 'reset preserves du
 assert(controls.setCurrent('Kalimdor', 2))
 controls.setStop('Kalimdor', 2, 'done')
 assert(not controls.getCurrent() and widgetHeading() == expectedHeading)
+assert(controls.setCurrent('Kalimdor', 2) and AzerothRouteProgress.Override('Kalimdor',2) == 'redo',
+    'a manually completed dungeon can be farmed directly')
 assert(controls.setCurrent('Expansion01', 17)) -- The Eye, unearned and outside the dungeon filter.
+assert(AzerothRouteProgress.Override('Kalimdor',2) == 'done', 'switching away restores the original manual completion')
 complete[696] = true
 command('next') -- No achievement event delivered yet; the navigation request scans credit.
 assert(not controls.getCurrent() and AzerothRouteData.Azeroth.zones[mapFile], 'next immediately returns to the physical continent')
@@ -483,6 +518,7 @@ tick(2); assert(controls.getCurrent() == 'Northrend', 'first discovery requires 
 criterionDone[rule[2]] = true
 fire('MAP_EXPLORATION_UPDATED'); tick(.3)
 assert(not controls.getCurrent() and AzerothRouteProgress.Override('Northrend', n) == nil)
+assert(not controls.setCurrent('Northrend', n), 'a completed exploration area still requires an explicit redo')
 command('redo "Wyrmrest Temple"')
 x, y = .2, .2
 assert(controls.setCurrent('Northrend', n))
@@ -491,6 +527,29 @@ x, y = discovery[5] / 100, discovery[6] / 100
 tick(2)
 assert(not controls.getCurrent() and AzerothRouteProgress.Status('Northrend', n) == 'done')
 print('Passed current destination, cross-continent travel, reset, repeat encounters and exploration revisits.')
+
+-- From the config browser, farm a previously earned Heroic instance while inside.
+controls.resetAll()
+setLocation('HellfireRamparts', 'Hellfire Ramparts', 'party', 'Hellfire Ramparts')
+fire('PLAYER_ENTERING_WORLD')
+complete[647], complete[667] = true, true
+controls.refreshBrowserCredit()
+assert(AzerothRouteProgress.Status('Expansion01',1) == 'done')
+assert(controls.setCurrent('Expansion01',1) and handlers.COMBAT_LOG_EVENT_UNFILTERED)
+local function killRampartsBosses()
+    for _, npc in ipairs({17308,17536,17537}) do
+        fire('COMBAT_LOG_EVENT_UNFILTERED', 1, 'PARTY_KILL', 'player', 'Player', 1,
+            ('0xF130%06X000001'):format(npc), 'Boss', 0)
+    end
+end
+killRampartsBosses()
+assert(controls.getCurrent() == 'Expansion01', 'a Normal clear cannot finish a Heroic farm')
+difficulty = 2
+fire('PLAYER_ENTERING_WORLD')
+killRampartsBosses()
+assert(not controls.getCurrent() and not handlers.COMBAT_LOG_EVENT_UNFILTERED)
+assert(not AzerothRouteProgress.Override('Expansion01',1), 'a successful farm resumes native Heroic tracking')
+difficulty = 1
 
 -- In both reported cases the character is in Orgrimmar and the destination is on
 -- Kalimdor. Opening a different map must preserve both the viewed map and bearing.

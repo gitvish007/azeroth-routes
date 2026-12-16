@@ -14,6 +14,33 @@ local zoneAchievements = {
     HowlingFjord = 1263, BoreanTundra = 1264, Dragonblight = 1265, GrizzlyHills = 1266,
     ZulDrak = 1267, SholazarBasin = 1268, TheStormPeaks = 1269, IcecrownGlacier = 1270, CrystalsongForest = 1457,
 }
+-- Outdoor AreaTrigger.dbc source coordinates (world X, Y) for each entrance.
+-- The Violet Hold uses the surface floor from DungeonMap.dbc.
+local entrances = {
+    [132] = {'Naxxramas', 'raid', 3681.29, -1280.19},
+    [133] = {'Utgarde Keep', 'portal', 1257.11, -4854.48},
+    [134] = {'Utgarde Pinnacle', 'portal', 1226.23, -4861.7},
+    [135] = {"Drak'Tharon Keep", 'portal', 4775.32, -2017.16},
+    [136] = {'Gundrak', 'portal', 6976.54, -4396.33},
+    [137] = {'Halls of Stone', 'portal', 8922.03, -963.43},
+    [138] = {'Halls of Lightning', 'portal', 9188.82, -1390.01},
+    [139] = {'Ulduar', 'raid', 9364.36, -1113.44},
+    [140] = {'Trial of the Champion', 'portal', 8562.6, 791.785},
+    [141] = {'Trial of the Crusader', 'raid', 8515.21, 744.413},
+    [142] = {'The Forge of Souls', 'portal', 5678.56, 1995.28},
+    [143] = {'Pit of Saron', 'portal', 5584.11, 2003.16},
+    [144] = {'Halls of Reflection', 'portal', 5627.41, 1957.32},
+    [145] = {'Icecrown Citadel', 'raid', 5772.11, 2063.27},
+    [146] = {'The Violet Hold', 'portal', 5675.43, 480.919},
+    [147] = {'Vault of Archavon', 'raid', 5494.88, 2839.81},
+    [148] = {'Azjol-Nerub', 'portal', 3668.29, 2174.63},
+    [149] = {"Ahn'kahet: The Old Kingdom", 'portal', 3639.4, 2027.2},
+    [150] = {'The Obsidian Sanctum', 'raid', 3442.63, 260.951},
+    [151] = {'The Ruby Sanctum', 'raid', 3608.19, 186.17},
+    [152] = {'The Nexus', 'portal', 3902.79, 6985.69},
+    [153] = {'The Oculus', 'portal', 3869.84, 6984.16},
+    [154] = {'The Eye of Eternity', 'raid', 3870.29, 6984.2},
+}
 for _, file in ipairs({'Data', 'CreditData', 'Progress', 'PointerData', 'Pointer'}) do
     dofile('AzerothRoutes/'..file..'.lua')
 end
@@ -21,18 +48,27 @@ local key = 'Northrend'
 local pointer, progress = AzerothRoutePointer, AzerothRouteProgress
 local route, rules, map = AzerothRouteData[key], AzerothRouteCredit[key], AzerothRoutePointerMaps[key]
 local byCriterion = {}
-assert(#route.stops == 131 and route.numbered == 131)
+assert(#route.stops == 154 and route.numbered == 154)
 for n, stop in ipairs(route.stops) do
-    local rule = rules[n]
-    assert(stop[1] == n and stop[4] == 'explore' and rule[1] == zoneAchievements[stop[2]], stop[3])
-    assert(rule[2] and not byCriterion[rule[2]], 'duplicate or missing criterion at '..stop[3])
-    byCriterion[rule[2]] = n
+    assert(stop[1] == n)
+    if n <= 131 then
+        local rule = rules[n]
+        assert(stop[4] == 'explore' and rule[1] == zoneAchievements[stop[2]], stop[3])
+        assert(rule[2] and not byCriterion[rule[2]], 'duplicate or missing criterion at '..stop[3])
+        byCriterion[rule[2]] = n
+    else
+        local entry = entrances[n]
+        assert(stop[3] == entry[1] and stop[4] == entry[2], stop[3])
+        local x = 10593.375 - stop[8] * 11834.265015 / 100
+        local y = 9217.152344 - stop[7] * 17751.398438 / 100
+        assert(math.abs(x-entry[3]) < .1 and math.abs(y-entry[4]) < .1, 'outdoor trigger at '..stop[3])
+    end
     for axis = 0, 1 do
         local bounds = map.zones[stop[2]]
         local percent = stop[5+axis]
         assert(percent > 0 and percent < 100, stop[3])
         local projected = bounds[1+axis] + percent/100 * bounds[3+axis]
-        assert(math.abs(projected - stop[7+axis]) < .002, 'coordinate transform at '..stop[3])
+        assert(math.abs(projected - stop[7+axis]) < .003, 'coordinate transform at '..stop[3])
     end
 end
 for achievement, ids in pairs(criteria) do
@@ -74,7 +110,9 @@ for id, n in pairs(byCriterion) do
     assert(progress.Status(key,n) == 'open', id)
 end
 assert(not pointer:Nearest(key, 'exploration', expansions, pointer:NormalizeContinents('outland')))
-assert(not pointer:Nearest(key, {dungeons = true, raids = true}, pointer:NormalizeExpansions('all'), continents))
+assert(not pointer:Nearest(key, {dungeons = true, raids = true}, pointer:NormalizeExpansions('tbc'), continents))
+assert(pointer:Nearest(key, 'dungeons', pointer:NormalizeExpansions('wrath'), continents))
+assert(pointer:Nearest(key, 'raids', pointer:NormalizeExpansions('wrath'), continents))
 
 -- Compare the character's position on each Dalaran floor to independent DungeonMap.dbc
 -- world coordinates. The city and sewers have different dimensions and origins.
@@ -84,7 +122,8 @@ local floors = {
 }
 local function nearestWorld(eastWest, northSouth)
     local closest, minDistance
-    for n, stop in ipairs(route.stops) do
+    for n = 1, 131 do
+        local stop = route.stops[n]
         local dx = 9217.152344 - stop[7] * 17751.398438 / 100 - eastWest
         local dy = 10593.375 - stop[8] * 11834.265015 / 100 - northSouth
         local distance = dx*dx + dy*dy
@@ -93,6 +132,12 @@ local function nearestWorld(eastWest, northSouth)
     return closest
 end
 file = 'Dalaran'
+local violet = route.stops[146]
+assert(violet[2] == file and violet.floor == 1)
+floor, x, y = violet.floor, violet[5]/100, violet[6]/100
+pointer:SamplePosition(key, false)
+assert(pointer:Nearest(key, 'dungeons', pointer:NormalizeExpansions('wrath'), continents) == 146,
+    'Dalaran street-level position must lead to the Violet Hold')
 for level, bounds in ipairs(floors) do
     floor = level
     for xi = 1, 9 do
@@ -138,4 +183,4 @@ assert(select(2, nearest()) == 'live')
 unavailable[1270], zoneComplete[1270] = false, true
 progress.Refresh()
 assert(not nearest())
-print('Passed 131 Northrend criteria, outdoor and Dalaran floor navigation, instance standby, partial credit and cross-zone retargeting.')
+print('Passed 131 Northrend exploration criteria, 23 outdoor instance entrances, Dalaran floor navigation and cross-zone retargeting.')

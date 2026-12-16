@@ -8,6 +8,7 @@ commands.NameAliases = {
     ["magisters' terrace"] = {"magister's terrace", "magistrate's terrace"},
     ["the eye"] = {"tempest keep"},
     ["the battle for mount hyjal"] = {"mount hyjal", "hyjal summit"},
+    ["trial of the crusader"] = {"trial of the grand crusader"},
 }
 local aliasTargets = {}
 for name, aliases in pairs(commands.NameAliases) do

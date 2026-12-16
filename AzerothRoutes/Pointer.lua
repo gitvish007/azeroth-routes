@@ -151,7 +151,7 @@ function pointer:Matches(key, point, activities, expansions, continents)
     if kind == "explore" or kind == "start" then
         return not continents or continents[key]
     end
-    return not expansions or expansions[self:Expansion(key, point)]
+    return not expansions or expansions[self:Expansion(key, point)] or expansions[point.alsoExpansion] == true
 end
 
 local function completionLabel(filter)
@@ -367,6 +367,7 @@ function pointer:Initialize(savedSettings, onClick)
         if target then
             GameTooltip:AddLine(("#%d  %s"):format(target[1], target[3]), 1, 0.84, 0.44, true)
             if target[13] ~= "" then GameTooltip:AddLine(target[13], 1, 1, 1, true) end
+            AzerothRouteOptions.AddInstanceTooltip(GameTooltip, routeKey, target[1])
             if status == "redo" then
                 local hint = (target[4] == "portal" or target[4] == "raid") and "Defeat the required boss or bosses to finish this repeat."
                     or "Make this area current and visit its waypoint, or mark it done in Azeroth Routes."
@@ -412,7 +413,7 @@ function pointer:Update(key, number, newStatus, enabled, filter, manual, travel)
             detail:SetText(continentNames[key])
             arrow:Hide()
         elseif status == "complete" then
-            local label = key == "Northrend" and "exploration" or completionLabel(filter)
+            local label = completionLabel(filter)
             heading:SetText(continentNames[key] .. " " .. label .. " complete")
             detail:SetText("All objectives in this selection are complete.")
             arrow:Hide()

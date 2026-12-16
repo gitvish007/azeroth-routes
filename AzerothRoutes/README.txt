@@ -1,4 +1,4 @@
-Azeroth Routes v3.12 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.13 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -28,8 +28,9 @@ or expansion filters directly below.
 The browser uses your checked continents or expansions even when the tab's
 Track checkbox is off. Map pins follow the activities and locations you track.
 Your manually chosen current destination stays visible on both map views.
-Completed entries remain in settings. Select an entry and click
-Reset / redo, Mark done or Use achievement to change its progress.
+Completed entries remain in settings. Make current starts a farm run for a
+completed dungeon or raid. Reset / redo queues a repeat, Mark done counts a
+stop as finished, and Use achievement restores your character's earned credit.
 
 Choose your current destination
 On a continent map, left-click or right-click a pin to open its zone map.
@@ -77,11 +78,10 @@ enables tracking and restores its default location near the top center of the
 screen. It preserves the character’s lock setting, filters and progress.
 
 Classic raid entrances
-Kalimdor: Onyxia's Lair, Ruins of Ahn'Qiraj (AQ20), Temple of Ahn'Qiraj (AQ40).
-Eastern Kingdoms: Molten Core, Blackwing Lair and Zul'Gurub.
-Onyxia uses the level 80 encounter in 3.3.5a; a previously earned level 60
-achievement also counts. Onyxia is listed under Classic. The Culling of
-Stratholme is listed under Wrath.
+• Kalimdor — Onyxia's Lair, Ruins of Ahn'Qiraj (AQ20), Temple of Ahn'Qiraj (AQ40).
+• Eastern Kingdoms — Molten Core, Blackwing Lair and Zul'Gurub.
+Onyxia's Lair in Dustwallow Marsh shares one pin under Classic and Wrath.
+Defeat level 80 Onyxia in either the 10- or 25-player raid for completion.
 
 Explore Outland
 Open the route window, choose Exploration and select Outland under Continent.
@@ -96,8 +96,8 @@ Choose Exploration and Northrend under Continent. To track only Northrend
 exploration from chat, enter /aroute filter exploration followed by
 /aroute continent northrend. Use /aroute northrend for the numbered overview.
 The arrow follows the nearest missing discovery across the nine Northrend
-zone achievements. All 131 stops use exploration credit, including outdoor
-landmarks named for instances.
+zone achievements. Pins 1–131 use exploration credit, including outdoor
+landmarks named for instances. Pins 132–154 mark instance entrances.
 
 Burning Crusade dungeon and raid entrances
 Outland has 13 dungeons and five raids. The tour begins at Hellfire Citadel.
@@ -109,6 +109,28 @@ and Magisters' Terrace (Eastern Kingdoms #3) use their original pin numbers.
 The four additional raids in Azeroth are The Battle for Mount Hyjal, Karazhan,
 Zul'Aman, and Sunwell Plateau.
 
+Wrath dungeon and raid entrances
+In the Dungeons or Raids tab, check Wrath and choose it in the Expansion
+column. The 16 Wrath dungeons and nine Wrath raids have entrances in these zones.
+
+• Borean Tundra — The Nexus, The Oculus and the Eye of Eternity raid.
+• Dalaran — The Violet Hold, on the street level.
+• Dragonblight — Azjol-Nerub and Ahn'kahet: The Old Kingdom.
+  Raids include Naxxramas, The Obsidian Sanctum and The Ruby Sanctum.
+• Grizzly Hills — Drak'Tharon Keep.
+• Howling Fjord — Utgarde Keep and Utgarde Pinnacle.
+• Icecrown — Trial of the Champion, The Forge of Souls, Pit of Saron and
+  Halls of Reflection. Raids include Trial of the Crusader and Icecrown Citadel.
+• The Storm Peaks — Halls of Stone, Halls of Lightning and the Ulduar raid.
+• Wintergrasp — Vault of Archavon, accessible when your faction holds the fortress.
+• Zul'Drak — Gundrak.
+• Kalimdor — The Culling of Stratholme in Tanaris (#271) and Onyxia's
+  Lair in Dustwallow Marsh (#286).
+
+For a Wrath dungeon, open Dungeon Finder, choose Specific Dungeons, and
+select the Heroic dungeon if eligible. Accept the invitation when the party
+is ready to teleport inside. The waypoint also shows the physical entrance.
+
 Inside dungeons and raids
 The add-on hides the map pins and tracker, releases the active route overlay,
 and stops position polling and full achievement scans. A combat listener
@@ -116,9 +138,14 @@ records boss credit when a repeat is queued for this instance type. Leaving
 the instance refreshes your credit and restores your tracking preferences.
 
 Dungeon, raid and exploration credit
-Clear history comes from your character’s Wrath dungeon achievements or their
-individual boss criteria. Qualifying heroic clears also count. Scarlet
-Monastery’s four wings, Dire Maul’s three wings, and both sides of Stratholme
+For Burning Crusade and Wrath dungeons, a Heroic achievement completes the
+entry. Partial means your character has cleared Normal and still needs
+Heroic. Hover the row for the reason. Both difficulties share one entry.
+Wrath raids with a Heroic difficulty also accept a Heroic clear in either
+raid size. Your manual Mark done and Reset / redo choices take priority.
+
+Clear history comes from your character’s achievements or boss criteria.
+Scarlet Monastery’s four wings, Dire Maul’s three wings, and both sides of Stratholme
 are checked separately. The two Maraudon paths share the Princess Theradras
 achievement. The common Blackrock Spire entrance requires both Lower and Upper
 Blackrock Spire. On Quel’Danas, the single island exploration stop is satisfied
@@ -126,10 +153,16 @@ by the zone achievement, which accepts any one of the island’s six areas.
 Private servers can differ in the historical credit their client reports.
 
 Repeat a dungeon, raid or exploration stop
-Use /aroute redo "Ragefire Chasm" to reopen the dungeon. When the add-on sees
-your group defeat Taragaman the Hungerer on that repeat, it marks the stop done.
-The next destination appears on exit. Use /aroute redo "Molten Core" to
-queue a raid repeat; Ragnaros is its completion boss.
+Choose a completed dungeon or raid and click Make current to farm it.
+Reset Navigation or selecting a different destination cancels that farm
+run and restores the previous completion status. Repeats you queued with
+Reset / redo or /aroute redo "name" stay queued when you switch destinations.
+
+The add-on checks for fresh encounter credit from your group's boss kills
+or an increase in the matching clear statistic. Use Heroic difficulty when
+repeating a Heroic objective. On a Ragefire Chasm repeat, defeat Taragaman
+the Hungerer. On a Molten Core repeat, defeat Ragnaros. The tracker shows
+the next destination when you leave the instance.
 Earned achievements remain on your character. Use the full name for a wing,
 such as "Scarlet Monastery Library". If a server omits fresh encounter credit,
 Mark done is available in the options panel. Revisited exploration stops can
@@ -167,7 +200,9 @@ presets are ek, kalimdor, outland, northrend, all and none. The zone command als
 auto. Numbered pins still work with /aroute. Browsing another continent keeps
 the tracker on the character’s physical continent.
 
-The route uses build 12340 WorldMapArea, WorldMapTransforms, AreaTrigger,
-Achievement and Achievement_Criteria records. It matches dungeon portals to
-AzerothCore destinations and exploration stops to Wrath zone achievements.
+The 960 objectives cover 879 exploration areas, 58 dungeon entrances and
+23 raid entrances. The route uses build 12340 WorldMapArea, WorldMapTransforms,
+DungeonMap, AreaTrigger, Achievement and Achievement_Criteria records.
+It matches outdoor portal triggers to AzerothCore instance destinations
+and exploration stops to Wrath zone achievements.
 The game supplies its native map artwork.
