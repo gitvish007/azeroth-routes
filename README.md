@@ -2,9 +2,11 @@
 
 A World of Warcraft 3.3.5a add-on that points to the nearest unfinished exploration area, dungeon or raid in Kalimdor, the Eastern Kingdoms, Outland and Northrend. It detects your continent and reads your character’s achievement credit.
 
+For a walkthrough of tracking, map controls and chat commands, see the [Azeroth Routes player wiki](https://github.com/gitvish007/azeroth-routes/wiki).
+
 ## Install
 
-Download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gvishaal7/azeroth-routes/releases/latest).
+Download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gitvish007/azeroth-routes/releases/latest).
 
 Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection.
 
