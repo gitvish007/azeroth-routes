@@ -1,4 +1,4 @@
-Azeroth Routes v3.13 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.14 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
