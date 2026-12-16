@@ -216,9 +216,12 @@ Minimap.scripts.OnSizeChanged(Minimap, 180, 180)
 checkLauncher(-90 / math.sqrt(2), -90 / math.sqrt(2))
 local hasIcon = false
 for _, element in ipairs(widgets) do
-    if element.parent == launcher and element.kind == 'Texture' and element.texture then hasIcon = true end
+    if element.parent == launcher and element.texture == 'Interface\\AddOns\\AzerothRoutes\\MinimapIcon' then
+        hasIcon = true
+        break
+    end
 end
-assert(hasIcon, 'minimap launcher displays an icon')
+assert(hasIcon, 'minimap launcher displays the Azeroth Routes compass')
 assert(not AzerothRoutesOptionsPanel and not AzerothRoutesExploreAreaColumn, 'catalog allocated before opening')
 launcher:click()
 local window = assert(AzerothRoutesOptionsPanel)
