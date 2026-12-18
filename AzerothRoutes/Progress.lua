@@ -123,11 +123,25 @@ local function evaluate(cache, rule)
     return state
 end
 
-local function characterStatus(cache, rule, previous)
-    local heroic = rule and rule.heroic
-    local state = evaluate(cache, heroic or rule)
+local function difficultyStatus(cache, rule, previous)
+    local state = evaluate(cache, rule)
     if state == unknown and previous == 'done' then return 'done' end
-    if heroic and state == 'open' then
+    return state
+end
+
+local function characterStatus(cache, key, number, old)
+    local rule = AzerothRouteCredit[key][number]
+    local heroicRule = rule and rule.heroic
+    if heroicRule and AzerothRouteData[key].stops[number][4] == 'portal' then
+        local normal = difficultyStatus(cache, rule.normal, old and old.normal[number])
+        local heroic = difficultyStatus(cache, heroicRule, old and old.heroic[number])
+        if normal == unknown or heroic == unknown then return unknown, normal, heroic end
+        if normal == heroic then return normal, normal, heroic end
+        return 'partial', normal, heroic
+    end
+    local previous = old and old.native[number]
+    local state = difficultyStatus(cache, heroicRule or rule, previous)
+    if heroicRule and state == 'open' then
         local normal = evaluate(cache, rule.normal)
         if normal == 'done' or (normal == unknown and previous == 'partial') then return 'partial' end
     end
@@ -149,8 +163,7 @@ function progress.SetOverride(key, number, mode)
         -- Standby may defer the next full scan until leaving the instance.
         -- Snapshot just this objective so a newly awarded clear is distinguishable
         -- from one the character had already earned when the repeat began.
-        local row = results[key]
-        local baseline = characterStatus({}, AzerothRouteCredit[key][number], row and row.native[number])
+        local baseline = characterStatus({}, key, number, results[key])
         local attempt = progress.DungeonAttempt(key, number)
         if baseline ~= unknown then attempt.startedOpen = baseline ~= 'done' end
         checkClearStatistic(key, number, attempt)
@@ -158,23 +171,36 @@ function progress.SetOverride(key, number, mode)
     return true
 end
 
+-- A repeat kill on Heroic does not prove the separate Normal achievement.
+-- Check just this dungeon during standby, including repeats saved by older versions.
+function progress.FinishInstanceRepeat(key, number)
+    local rule = AzerothRouteCredit[key][number]
+    if rule.heroic and AzerothRouteData[key].stops[number][4] == 'portal'
+       and characterStatus({}, key, number, results[key]) ~= 'done' then return false end
+    return progress.SetOverride(key, number, 'done')
+end
+
 function progress.Refresh()
     local cache, changed = {}, false
     for key, route in pairs(AzerothRouteData) do
         local old = results[key]
-        local row = {done = 0, total = 0, unknown = 0, native = {}}
+        local row = {done = 0, total = 0, unknown = 0, native = {}, normal = {}, heroic = {}}
         for n = 1, route.numbered do
             local kind = route.stops[n][4]
             if kind == 'start' or kind == 'deferred' then
                 row[n] = kind
             else
-                local state = characterStatus(cache, AzerothRouteCredit[key][n], old and old.native[n])
+                local state, normal, heroic = characterStatus(cache, key, n, old)
                 row.native[n] = state
+                if normal then row.normal[n], row.heroic[n] = normal, heroic end
                 local choice = progress.Override(key, n)
                 if choice == 'redo' and instanceTypes[kind] then
                     local attempt = progress.DungeonAttempt(key, n)
                     local freshClear = checkClearStatistic(key, n, attempt)
-                    if attempt.startedOpen == nil and state ~= unknown then
+                    if normal and (state == 'partial' or state == 'open') then
+                        -- A saved Heroic-only baseline may still need Normal.
+                        attempt.startedOpen = true
+                    elseif attempt.startedOpen == nil and state ~= unknown then
                         attempt.startedOpen = state ~= 'done'
                     end
                     if state == 'done' and (attempt.startedOpen or freshClear) then
@@ -184,7 +210,9 @@ function progress.Refresh()
                 end
                 if choice == 'redo' then state = 'open'
                 elseif choice == 'done' then state = 'done' end
-                if not old or old[n] ~= state then changed = true end
+                if not old or old[n] ~= state or (normal and (old.normal[n] ~= normal or old.heroic[n] ~= heroic)) then
+                    changed = true
+                end
                 row[n] = state
                 row.total = row.total + 1
                 if state == 'done' then
@@ -198,6 +226,11 @@ function progress.Refresh()
         results[key] = row
     end
     return changed
+end
+
+function progress.DungeonDifficulties(key, number)
+    local row = results[key]
+    if row then return row.normal[number], row.heroic[number] end
 end
 
 function progress.Status(key, number)

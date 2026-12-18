@@ -186,13 +186,14 @@ for _, id in ipairs({4396,4397}) do
     session.Refresh()
     check(session.Status(kal, 286), 'done', 'Onyxia clear '..id)
 end
--- Each paired dungeon has one objective. Normal-only credit leaves it pending.
+-- One entrance tracks the two character achievements independently.
 for _, rule in ipairs({
     {outland,1,647,667}, {outland,2,648,668}, {outland,3,657,678},
     {outland,5,649,669}, {outland,6,650,670}, {outland,7,656,677},
     {outland,9,651,671}, {outland,10,666,672}, {outland,11,653,674},
     {outland,12,654,675}, {outland,14,658,679}, {outland,15,659,680},
     {outland,16,660,681}, {kal,269,652,673}, {kal,270,655,676}, {east,3,661,682}, {kal,271,479,500},
+    {'Northrend',137,485,496}, -- Halls of Stone
 }) do
     local key, n, normal, heroic = unpack(rule)
     record[normal], record[heroic] = 'open', 'open'
@@ -200,14 +201,30 @@ for _, rule in ipairs({
     check(session.Status(key,n), 'open', 'unearned Normal and Heroic achievements '..normal)
     record[heroic] = nil
     session.Refresh()
-    check(session.Status(key,n), 'done', 'Heroic clear '..heroic)
+    check(session.Status(key,n), 'partial', 'Heroic clear with Normal pending '..heroic)
+    check(session.HasEarnedCredit(key,n), false, 'Heroic alone leaves a pending objective')
     record[normal], record[heroic] = nil, 'open'
     session.Refresh()
     check(session.Status(key,n), 'partial', 'Normal clear with Heroic pending '..normal)
     check(session.HasEarnedCredit(key,n), false, 'paired objective requires Heroic')
     check(session.CanMakeCurrent(key,n), true, 'can target an unfinished Heroic')
     record[heroic] = nil
+    session.Refresh()
+    check(session.Status(key,n), 'done', 'both achievements earned '..normal)
 end
+
+-- Temporary missing replies must preserve previously confirmed credit by difficulty.
+record[485], record[496] = 'open', nil
+relog({})
+record[496] = 'missing'
+session.Refresh()
+check(session.Status('Northrend', 137), 'partial', 'remember confirmed Heroic with Normal outstanding')
+record[485], record[496] = 'missing', nil
+session.Refresh()
+check(session.Status('Northrend', 137), 'unknown', 'Heroic alone cannot establish the missing Normal status')
+record[485] = nil
+session.Refresh()
+check(session.Status('Northrend', 137), 'done', 'live Normal and Heroic confirm Halls of Stone')
 
 -- A 3.12 Ramparts repeat may already contain kills or a baseline from a Normal run.
 -- The queue survives the upgrade, and only new Heroic evidence can finish it.

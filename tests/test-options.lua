@@ -129,7 +129,7 @@ local locked, resets = true, 0
 local changes = {}
 local currentKey, currentNumber
 local savedAngle, globalResets = math.pi / 2, 0
-local earned = {[629] = true, [647] = true, [479] = true, [4817] = true}
+local earned = {[629] = true, [647] = true, [479] = true, [496] = true, [4817] = true}
 function GetAchievementInfo(id) return id, 'Achievement', 10, earned[id] end
 GameTooltip = {SetOwner = function() end, Show = function() end}
 function GameTooltip:SetText(value) self.lines = {value} end
@@ -485,7 +485,11 @@ verifyInstances(dungeonExpansions, dungeons, 'portal')
 search:SetText('culling of stratholme')
 local culling = assert(row(dungeons, 'The Culling of Stratholme'))
 assert(culling.state.text == 'Partial' and tooltipText(culling):find('Dungeon Finder', 1, true))
-assert(tooltipText(culling):find('Heroic', 1, true))
+assert(tooltipText(culling):find('Normal complete. Clear this dungeon on Heroic', 1, true))
+search:SetText('halls of stone')
+local halls = assert(row(dungeons, 'Halls of Stone'))
+assert(halls.state.text == 'Partial')
+assert(tooltipText(halls):find('Heroic complete. Clear this dungeon on Normal', 1, true))
 search:SetText('')
 row(dungeonExpansions, 'Classic'):click()
 local previous, advance = button('<', dungeons), button('>', dungeons)

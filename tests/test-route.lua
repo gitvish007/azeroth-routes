@@ -417,6 +417,26 @@ for _, kind in ipairs({'dungeons', 'raids'}) do
 end
 print('Passed Northrend map browsing, localized detection, live navigation, discovery credit and activity filtering.')
 
+-- A previously completed Halls of Stone listing must reappear when the
+-- client reports that only Heroic is complete, even with an open map.
+do
+    local hasNormal = false
+    function GetAchievementInfo(id)
+        if id == 485 then return id, 'Halls of Stone', 10, hasNormal end
+        return achievementInfo(id)
+    end
+    command('filter dungeons')
+    openContinent('Northrend')
+    fire('CRITERIA_UPDATE'); tick(.3)
+    assert(AzerothRouteProgress.Status('Northrend', 137) == 'partial')
+    assert(pinShown('Northrend', 137) and AzerothRouteProgress.Next('Northrend') == 137)
+    assert(controls.setCurrent('Northrend', 137))
+    hasNormal = true
+    fire('ACHIEVEMENT_EARNED', 485); tick(.3)
+    assert(AzerothRouteProgress.Status('Northrend', 137) == 'done' and not pinShown('Northrend', 137))
+    assert(not controls.getCurrent() and not AzerothRouteProgress.Next('Northrend'))
+end
+
 -- Explicitly choosing a stop is independent of ordinary map browsing and the
 -- saved tracking mix, even when a transfer to another continent is required.
 GetAchievementInfo = achievementInfo

@@ -98,7 +98,7 @@ local function recordStop(stop, criterion)
     for _, needed in ipairs(required) do
         if not attempt[needed] then return false end
     end
-    return progress.SetOverride(stop.key, stop.number, 'done')
+    return progress.FinishInstanceRepeat(stop.key, stop.number)
 end
 
 local function record(criterion)

@@ -17,13 +17,30 @@ local activityTitles = {exploration = 'Exploration', dungeons = 'Dungeons', raid
 function options.AddInstanceTooltip(tooltip, key, number)
     local stop = AzerothRouteData[key].stops[number]
     if stop[4] ~= 'portal' and stop[4] ~= 'raid' then return end
-    if AzerothRouteProgress.Status(key, number) == 'partial' then
-        tooltip:AddLine('Partial — Normal complete. Clear this instance on Heroic to finish.', 1, 0.84, 0.45, true)
-    elseif AzerothRouteCredit[key][number] and AzerothRouteCredit[key][number].heroic then
-        tooltip:AddLine('Heroic clear required for completion.', 1, 0.84, 0.45, true)
+    local rule = AzerothRouteCredit[key][number]
+    if rule and rule.heroic then
+        local partial = AzerothRouteProgress.Status(key, number) == 'partial'
+        local message
+        if stop[4] == 'portal' then
+            if partial then
+                local normal = AzerothRouteProgress.DungeonDifficulties(key, number)
+                if normal == 'done' then
+                    message = 'Partial — Normal complete. Clear this dungeon on Heroic to finish.'
+                else
+                    message = 'Partial — Heroic complete. Clear this dungeon on Normal to finish.'
+                end
+            else
+                message = 'Both Normal and Heroic achievements are required for completion.'
+            end
+        elseif partial then
+            message = 'Partial — Normal complete. Clear this instance on Heroic to finish.'
+        else
+            message = 'Heroic clear required for completion.'
+        end
+        tooltip:AddLine(message, 1, 0.84, 0.45, true)
     end
     if stop[4] == 'portal' and AzerothRoutePointer:Expansion(key, stop) == 'wrath' then
-        tooltip:AddLine('Open Dungeon Finder, choose Specific Dungeons and select this dungeon on Heroic if eligible. When your group is ready, accept the invitation to teleport inside.', 0.75, 0.88, 0.87, true)
+        tooltip:AddLine('Open Dungeon Finder, choose Specific Dungeons and queue for the difficulty you need if eligible. When your group is ready, accept the invitation to teleport inside.', 0.75, 0.88, 0.87, true)
     end
 end
 

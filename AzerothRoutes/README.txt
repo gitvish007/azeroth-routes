@@ -128,8 +128,9 @@ column. The 16 Wrath dungeons and nine Wrath raids have entrances in these zones
   Lair in Dustwallow Marsh (#286).
 
 For a Wrath dungeon, open Dungeon Finder, choose Specific Dungeons, and
-select the Heroic dungeon if eligible. Accept the invitation when the party
-is ready to teleport inside. The waypoint also shows the physical entrance.
+queue for the Normal or Heroic dungeon you need if eligible. Accept the
+invitation when the party is ready to teleport inside. The waypoint also
+shows the physical entrance.
 
 Inside dungeons and raids
 The add-on hides the map pins and tracker, releases the active route overlay,
@@ -138,11 +139,12 @@ records boss credit when a repeat is queued for this instance type. Leaving
 the instance refreshes your credit and restores your tracking preferences.
 
 Dungeon, raid and exploration credit
-For Burning Crusade and Wrath dungeons, a Heroic achievement completes the
-entry. Partial means your character has cleared Normal and still needs
-Heroic. Hover the row for the reason. Both difficulties share one entry.
-Wrath raids with a Heroic difficulty also accept a Heroic clear in either
-raid size. Your manual Mark done and Reset / redo choices take priority.
+Burning Crusade and Wrath dungeons require both Normal and Heroic achievements
+for Complete. If you have earned one, the dungeon shows Partial and stays
+on the route. Hover the row to see which difficulty you still need.
+Both difficulties share one entry. Wrath raids with a Heroic difficulty
+accept a Heroic clear in either raid size. Your manual Mark done and
+Reset / redo choices take priority.
 
 Clear history comes from your character’s achievements or boss criteria.
 Scarlet Monastery’s four wings, Dire Maul’s three wings, and both sides of Stratholme

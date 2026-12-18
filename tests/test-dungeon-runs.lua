@@ -237,4 +237,21 @@ assert(active(north, 149), 'a final-boss statistic alone cannot imply a first fu
 missing[492] = false
 AzerothRouteProgress.Refresh()
 assert(not active(north, 149), 'the native Heroic achievement finishes the first clear')
+
+-- A v3.14 Heroic-only clear counted as a finished dungeon when the farm
+-- started. Reload inside before a full progress scan and repeat the last boss.
+local halls = AzerothRouteProgress.ObjectiveKey(north, 137)
+character.overrides[halls] = 'redo'
+character.dungeonRepeats[halls] = {heroic = true, startedOpen = false}
+missing[485] = true -- Normal Halls of Stone
+dofile(folder..'Progress.lua')
+dofile(folder..'DungeonRuns.lua')
+AzerothRouteProgress.BindOverrides(character)
+kill(27978)
+AzerothRouteProgress.Refresh()
+assert(not AzerothRouteProgress.HasEarnedCredit(north, 137))
+assert(AzerothRouteProgress.Status(north, 137) ~= 'done', 'a Heroic farm cannot cover up a missing Normal')
+missing[485] = false
+AzerothRouteProgress.Refresh()
+assert(AzerothRouteProgress.Status(north, 137) == 'done' and not active(north, 137))
 print('Passed Classic, Burning Crusade and Wrath repeats, Heroic gating, fresh farm statistics and scripted encounters.')

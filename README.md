@@ -21,7 +21,7 @@ Click the **Azeroth Routes minimap icon** or type `/aroute options` to open the 
 
 Completed entries stay in settings. Choose **Make current** on a completed dungeon or raid to start a farm run. **Reset / redo** queues any stop for a repeat, **Mark done** removes its pin, and **Use achievement** restores the progress reported by your character.
 
-Burning Crusade and Wrath dungeons use the Heroic achievement for completion. **Partial** means your character has the Normal clear and still needs Heroic. Hover the entry for the reason. One row and one map pin cover both difficulties. The same rule applies to Wrath raids with a Heroic difficulty. Either 10- or 25-player Heroic counts for those raids.
+Burning Crusade and Wrath dungeons show **Complete** when your character has earned both the Normal and Heroic achievements. If you have earned one, the dungeon shows **Partial** and stays on the route. Hover its entry to see which difficulty you still need. One row and one map pin cover both difficulties. Wrath raids with a Heroic difficulty count either a 10- or 25-player Heroic clear.
 
 ## Follow the navigation window
 
@@ -84,7 +84,7 @@ Check **Wrath** in the **Dungeons** or **Raids** tab to browse all 16 dungeons a
 | Zul’Drak | Gundrak | — |
 | Kalimdor | The Culling of Stratholme (Tanaris, #271) | Onyxia’s Lair (Dustwallow Marsh, #286) |
 
-For a Wrath dungeon, open the built-in **Dungeon Finder**, choose **Specific Dungeons**, and select the Heroic dungeon if your character is eligible. Accept the invitation when the party is ready to teleport inside. The map pin also shows the entrance for travelling there yourself. [Blizzard’s Dungeon Finder overview](https://worldofwarcraft.blizzard.com/en-us/news/24013830)
+For a Wrath dungeon, open **Dungeon Finder**, choose **Specific Dungeons**, and queue for the Normal or Heroic dungeon you need if your character is eligible. Accept the invitation when the party is ready to teleport inside. The map pin also shows the entrance for travelling there yourself. [Blizzard’s Dungeon Finder overview](https://worldofwarcraft.blizzard.com/en-us/news/24013830)
 
 The Northrend pins use outdoor portal coordinates from build 12340 and their corresponding instance destinations. The Violet Hold uses Dalaran’s street-level map. [AzerothCore portal destination records](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/areatrigger_teleport.sql)
 
