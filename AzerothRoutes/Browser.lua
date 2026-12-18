@@ -237,6 +237,16 @@ function browser.Create(parent, activity, onSelection, pageSize, instanceStatus)
     local root, region, leaf
     local catalog, roots, children, selected
     local lastQuery, lastScopes, rootMessage, leafMessage
+    local finderHint
+    if activity == 'dungeons' then
+        -- Use the line between Search and the column headings so all rows still fit.
+        finderHint = parent:CreateFontString(nil, 'ARTWORK', 'GameFontHighlightSmall')
+        finderHint:SetPoint('BOTTOMLEFT', parent, 'TOPLEFT', 2, 3)
+        finderHint:SetPoint('BOTTOMRIGHT', parent, 'TOPRIGHT', -2, 3)
+        finderHint:SetJustifyH('LEFT')
+        finderHint:SetText('|cffffd100Dungeon Finder|r   Queue for the difficulty you need under Specific Dungeons. Accept the invitation to teleport inside.')
+        finderHint:Hide()
+    end
 
     local function visibleChildren(item)
         return item and (children[item] or item.items) or empty
@@ -244,6 +254,9 @@ function browser.Create(parent, activity, onSelection, pageSize, instanceStatus)
 
     local function draw()
         root.items = roots
+        if finderHint then
+            if root.selected and root.selected.key == 'wrath' then finderHint:Show() else finderHint:Hide() end
+        end
         if region then
             region.items = visibleChildren(root.selected)
             leaf.items = visibleChildren(region.selected)

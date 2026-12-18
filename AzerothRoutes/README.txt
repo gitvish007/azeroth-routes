@@ -1,4 +1,4 @@
-Azeroth Routes v3.14 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes v3.15 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -127,10 +127,11 @@ column. The 16 Wrath dungeons and nine Wrath raids have entrances in these zones
 • Kalimdor — The Culling of Stratholme in Tanaris (#271) and Onyxia's
   Lair in Dustwallow Marsh (#286).
 
-For a Wrath dungeon, open Dungeon Finder, choose Specific Dungeons, and
-queue for the Normal or Heroic dungeon you need if eligible. Accept the
-invitation when the party is ready to teleport inside. The waypoint also
-shows the physical entrance.
+Select Wrath in the Dungeons tab's Expansion column to see the Dungeon
+Finder tip below Search. To skip the trip to the entrance, open Dungeon
+Finder, choose Specific Dungeons, and queue for the Normal or Heroic
+difficulty you need if eligible. When the group is ready, accept the
+invitation to teleport inside.
 
 Inside dungeons and raids
 The add-on hides the map pins and tracker, releases the active route overlay,

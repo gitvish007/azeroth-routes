@@ -84,7 +84,7 @@ Check **Wrath** in the **Dungeons** or **Raids** tab to browse all 16 dungeons a
 | Zul’Drak | Gundrak | — |
 | Kalimdor | The Culling of Stratholme (Tanaris, #271) | Onyxia’s Lair (Dustwallow Marsh, #286) |
 
-For a Wrath dungeon, open **Dungeon Finder**, choose **Specific Dungeons**, and queue for the Normal or Heroic dungeon you need if your character is eligible. Accept the invitation when the party is ready to teleport inside. The map pin also shows the entrance for travelling there yourself. [Blizzard’s Dungeon Finder overview](https://worldofwarcraft.blizzard.com/en-us/news/24013830)
+Select **Wrath** in the **Dungeons** tab’s Expansion column to see the **Dungeon Finder** tip below **Search**. To skip the trip to the entrance, open Dungeon Finder, choose **Specific Dungeons**, and queue for the Normal or Heroic difficulty you need if eligible. When the group is ready, accept the invitation to teleport inside. [Blizzard’s Dungeon Finder overview](https://worldofwarcraft.blizzard.com/en-us/news/24013830)
 
 The Northrend pins use outdoor portal coordinates from build 12340 and their corresponding instance destinations. The Violet Hold uses Dalaran’s street-level map. [AzerothCore portal destination records](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/areatrigger_teleport.sql)
 

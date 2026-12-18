@@ -39,9 +39,6 @@ function options.AddInstanceTooltip(tooltip, key, number)
         end
         tooltip:AddLine(message, 1, 0.84, 0.45, true)
     end
-    if stop[4] == 'portal' and AzerothRoutePointer:Expansion(key, stop) == 'wrath' then
-        tooltip:AddLine('Open Dungeon Finder, choose Specific Dungeons and queue for the difficulty you need if eligible. When your group is ready, accept the invitation to teleport inside.', 0.75, 0.88, 0.87, true)
-    end
 end
 
 local function status(item)
