@@ -192,7 +192,10 @@ function progress.Refresh()
             else
                 local state, normal, heroic = characterStatus(cache, key, n, old)
                 row.native[n] = state
-                if normal then row.normal[n], row.heroic[n] = normal, heroic end
+                if normal then
+                    row.normal[n], row.heroic[n] = normal, heroic
+                    if old and (normal ~= old.normal[n] or heroic ~= old.heroic[n]) then changed = true end
+                end
                 local choice = progress.Override(key, n)
                 if choice == 'redo' and instanceTypes[kind] then
                     local attempt = progress.DungeonAttempt(key, n)
@@ -210,9 +213,7 @@ function progress.Refresh()
                 end
                 if choice == 'redo' then state = 'open'
                 elseif choice == 'done' then state = 'done' end
-                if not old or old[n] ~= state or (normal and (old.normal[n] ~= normal or old.heroic[n] ~= heroic)) then
-                    changed = true
-                end
+                if not old or old[n] ~= state then changed = true end
                 row[n] = state
                 row.total = row.total + 1
                 if state == 'done' then
