@@ -8,6 +8,8 @@ For a walkthrough of tracking, map controls and chat commands, see the [Azeroth 
 
 For the stable build, download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gitvish007/azeroth-routes/releases/latest).
 
+For testing, choose a numbered **Pre-release** on [GitHub Releases](https://github.com/gitvish007/azeroth-routes/releases). Download the `AzerothRoutes-…-WoW-3.3.5a.zip` asset. The **Source code** archives contain the development repository.
+
 Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection.
 
 At login and after `/reload`, a chat message shows the installed version and the settings and help commands. Type `/aroute` to open your continent map. Click the tracker or type `/aroute next` to open your next stop’s zone map. Type `/aroute help` for the full command list.
@@ -43,6 +45,8 @@ The window starts locked and still opens the target map when clicked. To move it
 Entering a dungeon or raid pauses outdoor navigation and full achievement scans. A lightweight combat listener can record queued repeats of the current instance type. On exit the add-on refreshes credit and resumes your outdoor route.
 
 ### Internal maps in 3.16-snapshot
+
+[Snapshot 1](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.1) introduced internal maps and manual checkpoints. [Snapshot 2](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.2) added automatic positioning in three instances. Both original ZIPs display `3.16-snapshot` in game. Use the number in the download filename when reporting issues.
 
 Open `/aroute options` and check **Internal maps** on any tab. This optional feature covers Classic and Burning Crusade dungeons and raids as they appear in WoW 3.3.5a, including Onyxia’s Lair. Boss pins appear on the instance map, keeping the minimap clear.
 
@@ -136,6 +140,12 @@ Run `python3 tools/package.py` from the repository to create an installable ZIP 
 ```sh
 for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 ```
+
+### Publishing snapshots
+
+Give each new test build a unique version such as `3.16.0-snapshot.3` in the add-on manifest and bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.3` in this example). Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
+
+### Route data
 
 The routes track 960 objectives across 879 exploration stops, 58 dungeon entrances and 23 raid entrances. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. [In-game add-on guide](AzerothRoutes/README.txt)
 
