@@ -3,6 +3,8 @@
 local guide = {}
 AzerothRouteInstances = guide
 local atlas, runs = AzerothRouteInteriors, AzerothRouteDungeonRuns
+local position = AzerothRouteIndoorPosition
+local livePosition
 local settings, run, encounters, engaged
 local names = {
     stockades = 34, stormwindstockade = 34, stormwindstockades = 34,
@@ -49,6 +51,16 @@ local function initialWing(id, stop)
 end
 
 function guide:Active() return run ~= nil end
+function guide:Automatic() return run ~= nil and position.Supports(run.id) end
+
+function guide:PlayerPosition()
+    if not self:Automatic() then return end
+    local west, north, fi = position.Get()
+    local floor = self.map.floors[fi]
+    if not floor then return end
+    return fi, (floor.west - west) / floor.size, (floor.north - north) / floor.size,
+           GetPlayerFacing and GetPlayerFacing()
+end
 function guide:Available(boss) return not boss.heroic or run.difficulty == 2 end
 function guide:Done(boss) return run.done[boss[5][1]] == true end
 
@@ -103,6 +115,7 @@ function guide:Location(saved, kind, stop)
     end
     if not id then
         if run then
+            position.Stop()
             AzerothRouteInstanceMap:Close()
             AzerothRoutePointer:Instance(nil, false)
             self.id, self.map, self.boss, self.floor, self.targetFloor, self.targetIndex = nil, nil, nil, nil, nil, nil
@@ -130,12 +143,14 @@ function guide:Location(saved, kind, stop)
         end
     end
     self.floor = run.wing
+    position.Start(id, run, livePosition)
     refresh(true)
     AzerothRouteInstanceMap:Enter()
 end
 
 function guide:Browse(fi)
     if not run or not self.map.floors[fi] then return end
+    if self:Automatic() then AzerothRouteInstanceMap:ManualFloor(fi) end
     self.floor = fi
     local wing = wingFor(run.id, fi)
     if wing ~= 0 and wing ~= run.wing then
@@ -158,7 +173,7 @@ function guide:Target(fi, bi)
 end
 
 function guide:Checkpoint(x, y)
-    if not run or x < 0 or x > 1 or y < 0 or y > 1 then return end
+    if not run or self:Automatic() or x < 0 or x > 1 or y < 0 or y > 1 then return end
     run.origin = {floor = self.floor, x = x, y = y}
     refresh(false)
 end
@@ -202,12 +217,13 @@ function guide:CombatLog(_, event, _, _, flags, dest)
     if not info.boss.any then
         for _, npc in ipairs(info.boss[5]) do if not run.kills[npc] then return end end
     end
+    if self:Automatic() then position.Encounter(info.floor, info.boss) end
     self:Toggle(info.floor, info.index)
 end
 
 -- The world axes in the client data are west and north. Only use live
 -- coordinates if the displayed map and floor have a known projection.
-local function livePosition()
+livePosition = function()
     if not GetPlayerMapPosition or not GetMapInfo or (GetMapInfo() or ""):lower() ~= guide.map.file:lower() then return end
     local level = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0
     local b = guide.map.bounds[level]
@@ -224,10 +240,18 @@ end
 function guide:Direction()
     if not run or not self.boss then return nil, "Open the map to review this run." end
     local floor, origin = self.map.floors[self.targetFloor], run.origin
-    local west, north = livePosition()
     local label = "Floor " .. self.targetFloor
-    local live = west ~= nil
-    if not live then
+    local west, north, live
+    if self:Automatic() then
+        local fi
+        west, north, fi, live = position.Get()
+        if not west then return nil, label end
+        live = live and fi == self.targetFloor
+    else
+        west, north = livePosition()
+        live = west ~= nil
+    end
+    if not west then
         if not origin then return nil, label .. "  •  Click map to set position" end
         local start = self.map.floors[origin.floor]
         west, north = start.west - start.size * origin.x, start.north - start.size * origin.y

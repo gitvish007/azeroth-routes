@@ -3,6 +3,12 @@ local root = arg[1] or 'AzerothRoutes/'
 dofile(root..'Data.lua')
 dofile(root..'DungeonRuns.lua')
 dofile(root..'InteriorData.lua')
+dofile(root..'IndoorFloors.lua')
+dofile(root..'IndoorPosition.lua')
+local noop = function() end
+function CreateFrame()
+    return {RegisterEvent = noop, UnregisterEvent = noop, SetScript = noop}
+end
 local atlas = AzerothRouteInteriors
 local saved = {enabled = true, internalMaps = true}
 local name, difficulty, mapID, zone, kind
@@ -174,7 +180,7 @@ target(23035)
 
 -- A checkpoint supplies a bearing only. Yards require a matching, projected
 -- map and a valid live position, even while browsing another zone.
-enter('Ragefire Chasm')
+enter('The Stockade')
 local floor, boss = guide.map.floors[1], guide.boss
 local arrow, label = guide:Direction()
 assert(arrow and label:find('entrance') and not label:find(' yd'))

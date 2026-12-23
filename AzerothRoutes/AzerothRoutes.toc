@@ -13,6 +13,8 @@ Commands.lua
 Browser.lua
 Options.lua
 InteriorData.lua
+IndoorFloors.lua
+IndoorPosition.lua
 Instances.lua
 InstanceMap.lua
 Map.lua

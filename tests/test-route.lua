@@ -625,6 +625,12 @@ do
     end
     local guide = AzerothRouteInstances
     assert(not controls.getInternalMaps())
+    local speed, pingX, pingY = 0, .1, .2
+    Minimap = object('Minimap')
+    function Minimap:GetPingPosition() return pingX, pingY end
+    function Minimap:GetZoom() return 0 end
+    function GetCVar(k) return ({rotateMinimap='0', minimapInsideZoom='0', minimapZoom='1'})[k] end
+    function GetUnitSpeed() return speed end
     WorldMapFrame:Hide()
     controls.setInternalMaps(true)
     local outdoor = widgetHeading()
@@ -658,6 +664,40 @@ do
     click(b, 'RightButton')
     assert(not guide:Done(b.boss))
     local plan = b.parent
+    local player
+    for _, o in ipairs(objects) do
+        if o.parent and o.parent.parent == plan and o.kind == 'Texture' and
+           o.textureFile and type(o.textureFile) == 'string' and o.textureFile:find('Pointer') then
+            player = o.parent
+        end
+    end
+    assert(player and player:IsShown() and guide:Automatic() and handlers.MINIMAP_PING)
+    local priorX = player.lastAnchor[4]
+    speed, pingX = 7, pingX - .7 / 300
+    local sampler = handlers.MINIMAP_PING
+    sampler.scripts.OnUpdate(sampler, .1)
+    plan.scripts.OnUpdate(plan, .1)
+    speed = 0
+    assert(player.lastAnchor[4] > priorX and tracker:IsShown(), 'passive movement drives the map arrow')
+    click(plan)
+    assert(guide:Origin().index == 0 and not trackerText('Floor 1  •  From checkpoint'))
+    local beforeX = player.lastAnchor[4]
+    kill(guide.boss[5][1])
+    pointerIs('Taragaman')
+    click(button('Reset run'))
+    pointerIs('Oggleflint')
+    assert(guide:Origin().index == 0 and player.lastAnchor[4] == beforeX)
+    command('hide'); assert(not tracker:IsShown())
+    command('show'); assert(tracker:IsShown())
+    controls.setInternalMaps(false)
+    assert(not switch:IsShown() and not panel:IsShown() and not tracker:IsShown())
+    assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.MINIMAP_PING and not sampler.scripts.OnUpdate)
+    controls.setInternalMaps(true)
+    assert(panel:IsShown() and tracker:IsShown() and handlers.MINIMAP_PING)
+    -- Non-pilot maps retain the existing scaled checkpoint click.
+    setLocation('ShadowfangKeep', 'Shadowfang Keep', 'party', 'Shadowfang Keep')
+    fire('PLAYER_ENTERING_WORLD')
+    assert(not guide:Automatic() and not player:IsShown() and not handlers.MINIMAP_PING)
     function GetCursorPosition() return 2 * (40+136), 2 * (650-272) end
     function plan:GetLeft() return 40 end
     function plan:GetTop() return 650 end
@@ -665,18 +705,6 @@ do
     click(plan)
     assert(guide:Origin().x == .25 and guide:Origin().y == .5)
     assert(trackerText('Floor 1  •  From checkpoint'))
-    kill(guide.boss[5][1])
-    pointerIs('Taragaman')
-    click(button('Reset run'))
-    pointerIs('Oggleflint')
-    assert(guide:Origin().index == 0)
-    command('hide'); assert(not tracker:IsShown())
-    command('show'); assert(tracker:IsShown())
-    controls.setInternalMaps(false)
-    assert(not switch:IsShown() and not panel:IsShown() and not tracker:IsShown())
-    assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED)
-    controls.setInternalMaps(true)
-    assert(panel:IsShown() and tracker:IsShown())
     setLocation('Karazhan', 'Karazhan', 'raid', 'Karazhan')
     fire('PLAYER_ENTERING_WORLD')
     assert(menu:IsShown())
@@ -684,9 +712,12 @@ do
     buildMenu()
     assert(#entries == 10 and entries[10].text:find('Netherspace'))
     entries[10].func()
-    assert(guide.floor == 10)
+    plan.scripts.OnUpdate(plan, .1)
+    assert(guide.floor == 10 and not player:IsShown())
     click(pin('Prince Malchezaar'))
     pointerIs('Prince Malchezaar')
+    click(button('Follow player'))
+    assert(guide.floor == 1 and player:IsShown() and guide.targetFloor == 10)
     -- Reuse the panel through every layout and verify that even clustered
     -- encounters keep distinct hit targets inside the texture.
     local layouts = 0
@@ -713,7 +744,7 @@ do
     setLocation('Ulduar77', 'Halls of Stone', 'party', 'Halls of Stone')
     fire('PLAYER_ENTERING_WORLD')
     assert(not guide:Active() and not switch:IsShown() and not panel:IsShown() and not tracker:IsShown())
-    assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED)
+    assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.MINIMAP_PING)
     WorldMapFrame:Hide()
     setLocation('Ogrimmar', 'Orgrimmar')
     fire('PLAYER_ENTERING_WORLD')

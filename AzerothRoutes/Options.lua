@@ -220,7 +220,7 @@ local function buildWidgets()
         bindings.setInternalMaps(not not self:GetChecked())
     end)
     internalMapsButton:SetScript('OnEnter', function(self)
-        tip(self, 'Internal maps', 'In Classic and Burning Crusade dungeons and raids, opening the map (M) shows the instance layout. The tracker guides you to the next boss.')
+        tip(self, 'Internal maps', 'Press M in Classic and Burning Crusade instances to see the map and next boss. Your arrow follows you in Ragefire Chasm, Hellfire Ramparts and Karazhan. If needed, one automatic ping may be heard by your group.')
     end)
     internalMapsButton:SetScript('OnLeave', hideTip)
 

@@ -382,7 +382,11 @@ function pointer:Initialize(savedSettings, onClick)
             if instance.boss then
                 GameTooltip:AddLine(instance.map.floors[instance.targetFloor].name, 0.6, 0.9, 1, true)
                 GameTooltip:AddLine(instance.boss[2], 1, 1, 1, true)
-                GameTooltip:AddLine("Without live coordinates, the arrow points from the listed checkpoint. Click your position on the map to update it.", 1, 0.87, 0.58, true)
+                if instance:Automatic() then
+                    GameTooltip:AddLine("The arrow points toward the boss. Open the map to see your floor and the route.", 1, 0.87, 0.58, true)
+                else
+                    GameTooltip:AddLine("Without live coordinates, the arrow points from the listed checkpoint. Click your position on the map to update it.", 1, 0.87, 0.58, true)
+                end
             end
         elseif target then
             GameTooltip:AddLine(("#%d  %s"):format(target[1], target[3]), 1, 0.84, 0.44, true)

@@ -4,6 +4,7 @@ local view = {}
 AzerothRouteInstanceMap = view
 local guide = AzerothRouteInstances
 local panel, switch, plan, terrain, title, menu, subtitle, heading, objective, hint, originText, marker
+local player, followButton, instructions, manualFloor
 local pins, rows, dots = {}, {}, {}
 local side = 544
 local gold, ivory, mint, muted = {1, .8, .26}, {.96, .94, .85}, {.38, .94, .75}, {.68, .75, .79}
@@ -164,6 +165,57 @@ local function layout()
     if scale > 0 then panel:SetScale(scale) end
 end
 
+-- Keep the player above boss pins without intercepting clicks. The atlas is
+-- north-up even if the player's minimap rotates. The sprite sheet runs clockwise.
+local function drawPlayer(fi, x, y, facing)
+    if fi ~= guide.floor or not x or not y or not facing or x < 0 or x > 1 or y < 0 or y > 1 then
+        if player then player:Hide() end
+        return
+    end
+    if not player then
+        player = CreateFrame("Frame", nil, plan)
+        player:SetWidth(34)
+        player:SetHeight(34)
+        player:SetFrameLevel(plan:GetFrameLevel() + 5)
+        player:EnableMouse(false)
+        player.arrow = player:CreateTexture(nil, "OVERLAY")
+        player.arrow:SetAllPoints(player)
+        player.arrow:SetTexture("Interface\\AddOns\\AzerothRoutes\\Pointer")
+    end
+    if player.x ~= x or player.y ~= y then
+        player:ClearAllPoints()
+        player:SetPoint("CENTER", plan, "TOPLEFT", x * side, -y * side)
+        player.x, player.y = x, y
+    end
+    local index = math.floor(-facing * 8 / math.pi + .5) % 16
+    if player.index ~= index then
+        local col, row = index % 8, math.floor(index / 8)
+        player.arrow:SetTexCoord(col / 8, (col + 1) / 8, row / 2, (row + 1) / 2)
+        player.index = index
+    end
+    player:Show()
+end
+
+-- Position sampling belongs to the guide. Update just the marker between
+-- floor changes, without reloading terrain, menu entries, pins or paths.
+local sinceUpdate = 0
+local function updatePlayer(_, elapsed)
+    sinceUpdate = sinceUpdate + elapsed
+    if sinceUpdate < .04 then return end
+    sinceUpdate = 0
+    if not guide:Active() or not guide:Automatic() then return end
+    local fi, x, y, facing = guide:PlayerPosition()
+    if fi and not manualFloor and fi ~= guide.floor and guide.map.floors[fi] then
+        view:Refresh()
+    else
+        drawPlayer(fi, x, y, facing)
+    end
+end
+
+function view:ManualFloor(fi)
+    manualFloor = fi
+end
+
 local function build()
     panel = CreateFrame("Frame", "AzerothRoutesInstancePanel", WorldMapButton)
     panel:SetFrameLevel(WorldMapButton:GetFrameLevel() + 120)
@@ -180,6 +232,7 @@ local function build()
     terrain = fill(plan, "BACKGROUND", 0, 0, 0, 1)
     plan:RegisterForClicks("LeftButtonUp")
     plan:SetScript("OnClick", function(self)
+        if guide:Automatic() then return end
         local x, y = GetCursorPosition()
         local scale = self:GetEffectiveScale()
         guide:Checkpoint((x / scale - self:GetLeft()) / side, (self:GetTop() - y / scale) / side)
@@ -199,14 +252,22 @@ local function build()
     fill(focus, "BACKGROUND", .05, .08, .095, .9)
     fill(focus, "HIGHLIGHT", 1, .84, .46, .12)
     objective = text(focus, 10, 0, 368, 40, "GameFontNormal", gold)
-    focus:SetScript("OnClick", function() guide:Open() end)
+    focus:SetScript("OnClick", function()
+        if guide:Automatic() and guide.targetFloor and guide.targetFloor ~= guide.floor then
+            guide:Browse(guide.targetFloor)
+        else
+            guide:Open()
+        end
+    end)
     hint = text(panel, 600, 505, 365, 61)
     originText = text(panel, 600, 569, 370, 34, "GameFontHighlightSmall", mint)
+    followButton = box(panel, 148, 24, 600, 574, "Button", "UIPanelButtonTemplate")
+    followButton:SetText("Follow player")
+    followButton:SetScript("OnClick", function() view:Open() end)
     local reset = box(panel, 112, 24, 866, 623, "Button", "UIPanelButtonTemplate")
     reset:SetText("Reset run")
     reset:SetScript("OnClick", function() guide:Reset() end)
-    text(panel, 147, 614, 707, 40, "GameFontHighlightSmall", ivory, "CENTER"):SetText(
-        "Left-click a boss to target it. Right-click to mark defeated or reopen.\nClick your location on the map to set a checkpoint.")
+    instructions = text(panel, 147, 614, 707, 40, "GameFontHighlightSmall", ivory, "CENTER")
     switch = CreateFrame("Button", nil, WorldMapButton, "UIPanelButtonTemplate")
     switch:SetFrameLevel(panel:GetFrameLevel() + 5)
     switch:SetWidth(118)
@@ -220,7 +281,11 @@ local function build()
             view:Open()
         end
     end)
-    panel:SetScript("OnHide", function() terrain:SetTexture(nil) end)
+    panel:SetScript("OnHide", function()
+        plan:SetScript("OnUpdate", nil)
+        if player then player:Hide() end
+        terrain:SetTexture(nil)
+    end)
     WorldMapFrame:HookScript("OnShow", function()
         if guide:Active() then view:Open() end
     end)
@@ -230,6 +295,16 @@ end
 
 function view:Refresh()
     if not panel or not panel:IsShown() or not WorldMapFrame:IsShown() or not guide:Active() then return end
+    local automatic = guide:Automatic()
+    if automatic then
+        local fi, x, y, facing = guide:PlayerPosition()
+        local viewed = manualFloor or fi
+        if viewed and guide.map.floors[viewed] then guide.floor = viewed end
+        drawPlayer(fi, x, y, facing)
+    elseif player then
+        player:Hide()
+    end
+    plan:SetScript("OnUpdate", automatic and updatePlayer or nil)
     local floor, boss = guide.map.floors[guide.floor], guide.boss
     title:SetText(guide.map.name)
     terrain:SetTexture(("Interface\\AddOns\\AzerothRoutes\\Interiors\\%d-%d"):format(guide.id, guide.floor))
@@ -262,6 +337,26 @@ function view:Refresh()
     local here = origin and origin.floor == guide.floor
     local path = here and boss and guide.targetFloor == guide.floor and boss.from == origin.index and boss.path
     drawPath(path)
+    local help = "Left-click a boss to target it. Right-click to mark defeated or reopen."
+    if automatic then
+        marker:Hide()
+        if manualFloor then
+            originText:Hide()
+            followButton:Show()
+        else
+            followButton:Hide()
+            originText:SetText(path and "The dotted line marks the approach to this boss." or "")
+            originText:Show()
+        end
+        if boss and guide.targetFloor ~= guide.floor then
+            help = help .. "\nClick the next boss below the list to view its floor."
+        end
+        instructions:SetText(help)
+        return
+    end
+    instructions:SetText(help .. "\nClick your location on the map to set a checkpoint.")
+    followButton:Hide()
+    originText:Show()
     if here then
         marker:ClearAllPoints()
         marker:SetPoint("CENTER", plan, "TOPLEFT", side * origin.x, -side * origin.y)
@@ -279,6 +374,7 @@ end
 
 function view:Open()
     if not guide:Active() then return end
+    manualFloor = nil
     if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame); return end
     panel:Show()
     switch:SetText("World map")
@@ -286,6 +382,7 @@ function view:Open()
 end
 
 function view:Enter()
+    manualFloor = nil
     if not panel then build() end
     switch:Show()
     if WorldMapFrame:IsShown() then self:Open() end
@@ -295,5 +392,7 @@ function view:Close()
     if not panel then return end
     switch:Hide()
     panel:Hide()
+    plan:SetScript("OnUpdate", nil)
+    if player then player:Hide() end
     terrain:SetTexture(nil)
 end

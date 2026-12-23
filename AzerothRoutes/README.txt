@@ -138,12 +138,26 @@ Outdoor navigation and full achievement scans pause inside an instance.
 A combat listener records boss credit when a repeat is queued for this
 instance type. Leaving refreshes your credit and resumes your outdoor route.
 
-Internal maps (local 3.16-snapshot)
+Internal maps (3.16-snapshot)
 Open /aroute options and check Internal maps on any tab. This optional
 feature covers Classic and Burning Crusade dungeons and raids as they
 appear in WoW 3.3.5a, including Onyxia's Lair. Boss pins appear on the
 instance map, keeping the minimap clear.
 
+Automatic positioning in Ragefire Chasm, Hellfire Ramparts and Karazhan
+• Enable Internal maps before entering through the portal. Press M to see
+  the moving player arrow. No position clicks are needed in these three
+  instances. Choose a floor to browse it. Use Follow player or reopen M
+  to resume following your floor.
+• Your minimap zoom and rotation stay as configured. If native coordinates
+  and passive movement are unavailable, the tracker can send one center
+  ping per visit. The stock UI on your client silences this automatic ping.
+  Other group members may hear it. Other add-ons can play their own alerts.
+• Movement estimates can drift, especially after a teleport, death or
+  mid-run activation. Overlapping floors can be ambiguous. A fresh portal
+  entry provides the most reliable starting point.
+
+All internal maps
 • Press M inside a supported instance to open its map. Choose World map to
   browse elsewhere and Instance map to return. Use the dropdown to choose
   a floor or wing. If you used another entrance, select its wing. The
@@ -153,16 +167,17 @@ instance map, keeping the minimap clear.
   Right-click to mark it defeated for this run, or right-click again to
   reopen it. Scripted encounters and encounters with variable bosses may
   need manual confirmation.
-• On a stock 3.3.5a client, the tracker uses your facing and estimates a
+• Outside the pilot, the stock 3.3.5a tracker uses your facing and estimates a
   bearing from the entrance or your last boss kill. Click your location on
   empty map terrain to set a new checkpoint as you move. The tracker can
   use live coordinates when a compatible client supplies them. A dotted
   line appears when a path is available from the checkpoint to your boss.
   The automatic route skips optional bosses.
-• Reset run clears the instance checklist and checkpoint. Leaving or
-  entering a different instance also clears the run. Using /reload in the
-  same instance preserves it. Boss marks apply only to this run. The game
-  awards your character's achievements separately.
+• Reset run clears the checklist and manual checkpoint while preserving
+  automatic positioning. Leaving the instance or entering a different
+  one clears the run. Using /reload in the same instance preserves it.
+  Boss marks apply only to this run. The game awards your character's
+  achievements separately.
 
 Dungeon, raid and exploration credit
 Burning Crusade and Wrath dungeons require both Normal and Heroic achievements
