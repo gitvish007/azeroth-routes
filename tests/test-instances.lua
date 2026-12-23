@@ -1,0 +1,221 @@
+-- Lua 5.1, with 3.3.5a combat log arguments and no WoW frames.
+local root = arg[1] or 'AzerothRoutes/'
+dofile(root..'Data.lua')
+dofile(root..'DungeonRuns.lua')
+dofile(root..'InteriorData.lua')
+local atlas = AzerothRouteInteriors
+local saved = {enabled = true, internalMaps = true}
+local name, difficulty, mapID, zone, kind
+local mapFile, level, px, py, facing = '', 0, 0, 0, 0
+function GetInstanceInfo() return name, kind, difficulty, '', nil, nil, nil, mapID end
+function GetRealZoneText() return zone end
+function GetZoneText() return zone end
+function GetMapInfo() return mapFile end
+function GetCurrentMapDungeonLevel() return level end
+function GetPlayerMapPosition(unit) assert(unit == 'player'); return px, py end
+function GetPlayerFacing() return facing end
+
+local pointer, view = {}, {entries = 0, updates = 0}
+AzerothRoutePointer, AzerothRouteInstanceMap = pointer, view
+function pointer:Instance(guide, enabled) self.guide, self.enabled = guide, enabled end
+function view:Enter() self.entries = self.entries + 1 end
+function view:Refresh() self.updates = self.updates + 1 end
+function view:Open() self.open = true end
+function view:Close() self.open = false end
+
+local guide
+local function reload()
+    dofile(root..'Instances.lua')
+    guide = AzerothRouteInstances
+    guide:Location(saved, kind)
+end
+local function enter(instance, mode, stop, instanceType)
+    name, difficulty, kind = instance, mode or 1, instanceType or 'party'
+    guide:Location(saved, kind, stop)
+    assert(guide:Active() and pointer.guide == guide and pointer.enabled, name)
+end
+local function combat(event, npc, flags)
+    guide:CombatLog(12345, event, '0x0000000000123456', 'party member', flags,
+        ('0xF130%06XABCDEF'):format(npc), 'localized name', 0x10a48)
+end
+local function kill(npc) combat('PARTY_KILL', npc, 0x512) end
+local function target(npc)
+    assert(guide.boss and guide.boss[5][1] == npc, 'expected target '..npc)
+    assert(guide.map.floors[guide.targetFloor].bosses[guide.targetIndex] == guide.boss)
+end
+local function inside(x, y)
+    assert(x >= 0 and x <= 1 and y >= 0 and y <= 1, 'position outside floor')
+end
+reload()
+assert(not guide:Active())
+
+-- Each instance must resolve by its stock name without a numeric ID. Verify
+-- every image, position, route segment, NPC and variant in the shipped atlas.
+local maps, floors, encounters = 0, 0, 0
+for id, map in pairs(atlas) do
+    enter(map.name)
+    assert(guide.map == map and guide.boss and #map.floors > 0, map.name)
+    assert(#map.file > 0 and next(map.bounds) and map.floors[1].entry)
+    maps = maps + 1
+    local npcs = {}
+    for fi, floor in ipairs(map.floors) do
+        floors = floors + 1
+        local image = assert(io.open(root..'Interiors/'..id..'-'..fi..'.tga', 'rb'))
+        local header = image:read(18)
+        assert(#header == 18 and header:byte(3) == 2 and header:byte(17) == 24, 'expected uncompressed RGB')
+        assert(header:sub(13,16) == string.char(0,2,0,2), 'expected a 512 by 512 plan')
+        assert(image:seek('end') >= 18 + 512 * 512 * 3, 'truncated plan')
+        image:close()
+        assert(#floor.name > 0 and floor.size > 0 and floor.west and floor.north)
+        if floor.entry then inside(unpack(floor.entry)) end
+        for bi, boss in ipairs(floor.bosses) do
+            encounters = encounters + 1
+            assert(#boss[1] > 0 and #boss[2] > 0 and #boss[5] > 0)
+            inside(boss[3], boss[4])
+            for _, npc in ipairs(boss[5]) do
+                assert(npc > 0 and not npcs[npc], 'ambiguous encounter '..npc)
+                npcs[npc] = true
+            end
+            if boss.path then
+                assert(#boss.path >= 4 and #boss.path % 2 == 0)
+                assert(boss.from < bi and (boss.from == 0 and floor.entry or floor.bosses[boss.from]))
+                for p = 1, #boss.path, 2 do inside(boss.path[p], boss.path[p+1]) end
+            end
+        end
+    end
+    for variant, npc in pairs(map.variants) do
+        assert(npcs[npc] and not npcs[variant], 'unknown or duplicate variant '..variant)
+    end
+end
+assert(maps == 50 and floors >= 113 and encounters >= 363, 'incomplete catalog')
+
+-- An ordinary floor preview leaves navigation alone. Switching wings changes
+-- the route, and even optional encounters can be selected explicitly.
+enter('The Stockades')
+assert(guide.map == atlas[34])
+enter('Shadowfang Keep')
+guide:Browse(2)
+assert(guide.floor == 2 and guide.targetFloor == 1)
+guide:Open()
+assert(view.open and guide.floor == 1)
+kill(3914)
+target(3886)
+guide:Target(1, 2)
+target(36296)
+enter('Scarlet Monastery', 1, 'Scarlet Monastery Library')
+target(3974)
+guide:Browse(3)
+target(3975)
+assert(guide:Origin().floor == 3)
+guide:Browse(4)
+target(3976)
+kill(3977)
+target(3976)
+reload()
+target(3976)
+kill(3976)
+assert(guide:Done(atlas[189].floors[4].bosses[2]) and not guide.boss, 'both kills across reload')
+guide:Toggle(4, 2)
+kill(3976)
+target(3976) -- undo clears both kills
+guide:Reset()
+assert(guide.floor == 4 and guide:Origin().index == 0 and not next(saved.instanceRun.kills))
+guide:Browse(2)
+target(3974)
+
+-- Group-tagged damage followed by death advances a boss once. An unrelated
+-- death, outsider damage, or a tag from before Reset cannot advance it.
+enter('Hellfire Ramparts', 2)
+target(17306)
+local updates = view.updates
+combat('SPELL_DAMAGE', 18436, 0x548)
+combat('UNIT_DIED', 18436)
+combat('PARTY_KILL', 18436, 0x548)
+kill(11520)
+assert(view.updates == updates)
+combat('SPELL_DAMAGE', 18436, 0x514)
+guide:Reset()
+combat('UNIT_DIED', 18436)
+target(17306)
+combat('SWING_DAMAGE', 18436, 0x512)
+combat('UNIT_DIED', 18436)
+target(17308)
+assert(guide.floor == 2 and guide:Origin().floor == 1)
+updates = view.updates
+kill(18436)
+assert(view.updates == updates)
+kill(18433)
+target(17537)
+kill(18434)
+target(17537)
+kill(18432)
+assert(not guide.boss and not guide:Direction())
+
+enter('Sethekk Halls')
+local anzu = guide.map.floors[2].bosses[1]
+assert(not guide:Available(anzu))
+guide:Target(2, 1)
+kill(23035)
+assert(not guide:Done(anzu))
+kill(18472)
+target(18473)
+enter('Sethekk Halls', 2)
+target(18472)
+assert(guide:Available(anzu))
+guide:Target(2, 1)
+reload()
+target(23035)
+saved.internalMaps = false
+guide:Location(saved, kind)
+assert(not guide:Active() and not pointer.enabled and saved.instanceRun)
+saved.internalMaps = true
+enter('Sethekk Halls', 2)
+target(23035)
+
+-- A checkpoint supplies a bearing only. Yards require a matching, projected
+-- map and a valid live position, even while browsing another zone.
+enter('Ragefire Chasm')
+local floor, boss = guide.map.floors[1], guide.boss
+local arrow, label = guide:Direction()
+assert(arrow and label:find('entrance') and not label:find(' yd'))
+guide:Checkpoint(boss[3] - 0.1, boss[4])
+guide:Checkpoint(-1, 0.5)
+arrow, label = guide:Direction()
+assert(arrow == 4 and label:find('checkpoint') and not label:find(' yd'))
+mapFile, level = guide.map.file, 1
+assert(guide:Direction() == 4, 'unavailable (0,0) must fall back')
+local bounds = guide.map.bounds[level]
+px = (bounds[1] - floor.west + floor.size * boss[3]) / bounds[3]
+py = (bounds[2] - floor.north + floor.size * boss[4] + 30) / bounds[4]
+inside(px, py)
+arrow, label = guide:Direction()
+assert(arrow == 0 and label:find('30 yd') and not label:find('checkpoint'))
+facing = math.pi / 2
+assert(guide:Direction() == 4)
+facing = 0
+py = py - 30 / bounds[4]
+assert(not guide:Direction(), 'stop steering at the target')
+mapFile = 'Durotar'
+assert(guide:Direction() == 4)
+
+-- Alternate names and backported numeric IDs. Never take over a Wrath map.
+enter('Tempest Keep', 1, nil, 'raid')
+assert(guide.map == atlas[550])
+mapID = 409
+enter('Localized raid', 1, nil, 'raid')
+assert(guide.map == atlas[409])
+guide:Open()
+guide:Location(saved, nil)
+assert(not guide:Active() and not saved.instanceRun and not view.open and not pointer.guide)
+mapID, zone = nil, 'The Deadmines'
+enter('Unknown')
+assert(guide.map == atlas[36])
+local entries = view.entries
+guide:Location(saved, kind)
+assert(view.entries == entries)
+name, zone, mapID = 'Halls of Stone', 'Halls of Stone', 599
+guide:Location(saved, kind)
+assert(not guide:Active() and not saved.instanceRun and not pointer.enabled)
+kill(644)
+assert(not guide:Origin() and not guide:Direction())
+print(('Instance guide passed for %d instances, %d floors and %d encounters.'):format(maps, floors, encounters))

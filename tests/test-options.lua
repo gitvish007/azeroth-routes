@@ -126,6 +126,7 @@ local filter = {dungeons = true, raids = true, exploration = true}
 local expansions = {classic = true, tbc = true, wrath = true}
 local continents = {Azeroth = true, Kalimdor = true, Expansion01 = true, Northrend = true}
 local locked, resets = true, 0
+local internalMaps = false
 local changes = {}
 local currentKey, currentNumber
 local savedAngle, globalResets = math.pi / 2, 0
@@ -160,6 +161,8 @@ AzerothRouteOptions.Initialize({
     end,
     getLocked = function() return locked end,
     setLocked = function(value) locked = value end,
+    getInternalMaps = function() return internalMaps end,
+    setInternalMaps = function(value) internalMaps = value end,
     resetPosition = function() resets = resets + 1 end,
     getFilter = function() return filter end,
     setFilter = function(value)
@@ -292,6 +295,7 @@ end
 local done, redo, auto = button('Mark done'), button('Reset / redo'), button('Use achievement')
 local makeCurrent, resetCurrent = button('Make current'), button('Reset Navigation')
 local globalReset = button('Global Reset')
+local maps = button('Internal maps')
 local classic, tbc, wrath = button('Classic'), button('Burning Crusade'), button('Wrath')
 local eastern, kalimdor = button('Eastern Kingdoms'), button('Kalimdor')
 local outland, northrend = button('Outland'), button('Northrend')
@@ -305,8 +309,13 @@ local function checkFilterRows(track, scope)
     local scopeTop = scope.parent.anchors.TOPLEFT[3] + scope.anchors.TOPLEFT[3]
     assert(scopeTop < trackBottom, 'scope filters occupy their own row below tracking')
     assert(globalReset:IsVisible() and globalReset.enabled, 'global reset is available on each tab')
+    assert(maps:IsVisible() and maps.enabled and maps.checked == internalMaps)
+    assert(maps.anchors.TOPLEFT[3] == track.anchors.TOPLEFT[3], 'internal maps shares the tracking row')
 end
 checkFilterRows(trackExplore, outland)
+assert(not maps.checked and tooltipText(maps):find('next boss', 1, true))
+maps:click()
+assert(internalMaps == true)
 
 -- Visiting each tab must not silently change the character's tracking mix.
 tabs.dungeons:click()
@@ -512,6 +521,11 @@ assert(not done.enabled and not makeCurrent.enabled, 'paging away clears actions
 previous:click()
 assert(firstRow.item == first)
 trackDungeons:click()
+maps:click()
+assert(internalMaps == false and not filter.dungeons, 'indoor maps can be toggled while dungeon tracking is off')
+internalMaps = true
+AzerothRouteOptions.Refresh()
+assert(maps.checked, 'the checkbox reflects current character settings')
 search:SetText('Halls of Stone')
 assert(not filter.dungeons and visibleTextIncludes('Dungeon Finder'), 'travel help follows the browsed scope even with tracking off')
 wrath:click()

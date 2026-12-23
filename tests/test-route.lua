@@ -3,7 +3,13 @@ local handlers={}
 local noop=function() end
 local methods={}
 function methods:SetScript(kind,callback) self.scripts[kind]=callback end
-function methods:HookScript(kind,callback) self.scripts[kind]=callback end
+function methods:HookScript(kind,callback)
+    local previous=self.scripts[kind]
+    self.scripts[kind]=function(...)
+        if previous then previous(...) end
+        callback(...)
+    end
+end
 function methods:RegisterEvent(event) handlers[event]=self end
 function methods:UnregisterEvent(event) handlers[event]=nil end
 function methods:SetWidth(w) self.width=w end
@@ -590,3 +596,129 @@ for _, scenario in ipairs({{288, 'ek', 'Azeroth'}, {93, 'kalimdor 93', 'Ashenval
     assert(mapFile == scenario[3], 'navigation changed the viewed map')
 end
 assert(loginMessages == 1, 'zone, map and instance changes never repeat the login message')
+
+-- Drive the indoor guide through real frame scripts and the route event handler.
+-- The WoW map remains open while switching between the two views.
+do
+    local menu, buildMenu, entries
+    function UIDropDownMenu_Initialize(widget, callback) menu, buildMenu = widget, callback end
+    function UIDropDownMenu_SetWidth() end
+    function UIDropDownMenu_SetText(widget, value) widget:SetText(value) end
+    function UIDropDownMenu_CreateInfo() return {} end
+    function UIDropDownMenu_AddButton(info) entries[#entries+1] = info end
+    local function button(label)
+        for _, o in ipairs(objects) do
+            if o.kind == 'Button' and o.textValue == label and o:IsShown() then return o end
+        end
+        error('Missing button '..label)
+    end
+    local function click(b, mouse) b.scripts.OnClick(b, mouse or 'LeftButton') end
+    local function pin(name)
+        for _, o in ipairs(objects) do
+            if o.kind == 'Button' and o.boss and o.boss[1] == name and o.width == 24 and o:IsShown() then return o end
+        end
+        error('Missing pin '..name)
+    end
+    local function kill(id)
+        fire('COMBAT_LOG_EVENT_UNFILTERED', 1, 'PARTY_KILL', 'player', 'player', 1,
+             ('0xF130%06X000001'):format(id), 'Boss', 0)
+    end
+    local guide = AzerothRouteInstances
+    assert(not controls.getInternalMaps())
+    WorldMapFrame:Hide()
+    controls.setInternalMaps(true)
+    local outdoor = widgetHeading()
+    setLocation('Ragefire', 'Ragefire Chasm', 'party', 'Ragefire Chasm')
+    fire('PLAYER_ENTERING_WORLD')
+    pointerIs('Oggleflint')
+    assert(tracker:IsShown() and arrow:IsShown() and handlers.COMBAT_LOG_EVENT_UNFILTERED)
+    assert(not handlers.WORLD_MAP_UPDATE and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
+    ShowUIPanel(WorldMapFrame)
+    local panel = menu.parent
+    assert(panel:IsShown() and not menu:IsShown())
+    local switch = button('World map')
+    click(switch)
+    assert(not panel:IsShown() and WorldMapFrame:IsShown() and switch.textValue == 'Instance map')
+    click(switch)
+    assert(panel:IsShown())
+    click(switch)
+    WorldMapFrame:Hide()
+    clickPointer()
+    assert(panel:IsShown() and switch.textValue == 'World map')
+    local b = pin('Jergosh the Invoker')
+    b.scripts.OnEnter(b)
+    assert(GameTooltip:IsShown())
+    b.scripts.OnLeave(b)
+    assert(not GameTooltip:IsShown())
+    click(b)
+    pointerIs('Jergosh')
+    click(b, 'RightButton')
+    assert(guide:Done(b.boss))
+    pointerIs('Oggleflint')
+    click(b, 'RightButton')
+    assert(not guide:Done(b.boss))
+    local plan = b.parent
+    function GetCursorPosition() return 2 * (40+136), 2 * (650-272) end
+    function plan:GetLeft() return 40 end
+    function plan:GetTop() return 650 end
+    function plan:GetEffectiveScale() return 2 end
+    click(plan)
+    assert(guide:Origin().x == .25 and guide:Origin().y == .5)
+    assert(trackerText('Floor 1  •  From checkpoint'))
+    kill(guide.boss[5][1])
+    pointerIs('Taragaman')
+    click(button('Reset run'))
+    pointerIs('Oggleflint')
+    assert(guide:Origin().index == 0)
+    command('hide'); assert(not tracker:IsShown())
+    command('show'); assert(tracker:IsShown())
+    controls.setInternalMaps(false)
+    assert(not switch:IsShown() and not panel:IsShown() and not tracker:IsShown())
+    assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED)
+    controls.setInternalMaps(true)
+    assert(panel:IsShown() and tracker:IsShown())
+    setLocation('Karazhan', 'Karazhan', 'raid', 'Karazhan')
+    fire('PLAYER_ENTERING_WORLD')
+    assert(menu:IsShown())
+    entries = {}
+    buildMenu()
+    assert(#entries == 10 and entries[10].text:find('Netherspace'))
+    entries[10].func()
+    assert(guide.floor == 10)
+    click(pin('Prince Malchezaar'))
+    pointerIs('Prince Malchezaar')
+    -- Reuse the panel through every layout and verify that even clustered
+    -- encounters keep distinct hit targets inside the texture.
+    local layouts = 0
+    difficulty = 2
+    for id, map in pairs(AzerothRouteInteriors) do
+        setLocation(map.file, map.name, 'party', map.name)
+        fire('PLAYER_ENTERING_WORLD')
+        for fi, floor in ipairs(map.floors) do
+            guide:Browse(fi)
+            local placed = {}
+            for _, boss in ipairs(floor.bosses) do
+                local p = pin(boss[1])
+                assert(p.boss == boss and p.x >= 12 and p.x <= 532 and p.y >= 12 and p.y <= 532)
+                for _, other in ipairs(placed) do
+                    assert(math.abs(p.x-other.x) >= 24 or math.abs(p.y-other.y) >= 24, boss[1])
+                end
+                placed[#placed+1] = p
+            end
+            layouts = layouts + 1
+        end
+    end
+    assert(layouts == 113)
+    difficulty = 1
+    setLocation('Ulduar77', 'Halls of Stone', 'party', 'Halls of Stone')
+    fire('PLAYER_ENTERING_WORLD')
+    assert(not guide:Active() and not switch:IsShown() and not panel:IsShown() and not tracker:IsShown())
+    assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED)
+    WorldMapFrame:Hide()
+    setLocation('Ogrimmar', 'Orgrimmar')
+    fire('PLAYER_ENTERING_WORLD')
+    assert(handlers.WORLD_MAP_UPDATE and tracker:IsShown() and widgetHeading() == outdoor)
+    ShowUIPanel(WorldMapFrame)
+    assert(not panel:IsShown() and not switch:IsShown() and not AzerothRoutesSettings.instanceRun)
+    print('Passed indoor map controls, boss targeting, checkpoint scaling, toggles and outdoor route restoration.')
+end

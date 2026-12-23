@@ -1,4 +1,4 @@
-Azeroth Routes v3.15 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes 3.16-snapshot — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -54,7 +54,7 @@ Find the nearest unfinished objective
 The tracker compares your position to unfinished entrance and discovery
 coordinates. It checks as you move and prefers objectives on the same landmass.
 From Thunder Bluff, Wailing Caverns is closer than Ragefire Chasm when both are
-unfinished. Inside dungeons and raids, navigation pauses automatically.
+unfinished. Inside dungeons and raids, outdoor navigation pauses automatically.
 While you browse another map outdoors, the arrow can use the last position
 in your current zone or estimate a bearing from its center. Without a usable
 location it falls back to numbered route order.
@@ -134,10 +134,35 @@ difficulty you need if eligible. When the group is ready, accept the
 invitation to teleport inside.
 
 Inside dungeons and raids
-The add-on hides the map pins and tracker, releases the active route overlay,
-and stops position polling and full achievement scans. A combat listener
-records boss credit when a repeat is queued for this instance type. Leaving
-the instance refreshes your credit and restores your tracking preferences.
+Outdoor navigation and full achievement scans pause inside an instance.
+A combat listener records boss credit when a repeat is queued for this
+instance type. Leaving refreshes your credit and resumes your outdoor route.
+
+Internal maps (local 3.16-snapshot)
+Open /aroute options and check Internal maps on any tab. This optional
+feature covers Classic and Burning Crusade dungeons and raids as they
+appear in WoW 3.3.5a, including Onyxia's Lair. Boss pins appear on the
+instance map, keeping the minimap clear.
+
+• Press M inside a supported instance to open its map. Choose World map to
+  browse elsewhere and Instance map to return. Use the dropdown to choose
+  a floor or wing. If you used another entrance, select its wing. The
+  layouts and some moving or summoned boss positions are approximate.
+  The original client needs English instance names for detection.
+• Left-click a boss row or pin to target it, including optional bosses.
+  Right-click to mark it defeated for this run, or right-click again to
+  reopen it. Scripted encounters and encounters with variable bosses may
+  need manual confirmation.
+• On a stock 3.3.5a client, the tracker uses your facing and estimates a
+  bearing from the entrance or your last boss kill. Click your location on
+  empty map terrain to set a new checkpoint as you move. The tracker can
+  use live coordinates when a compatible client supplies them. A dotted
+  line appears when a path is available from the checkpoint to your boss.
+  The automatic route skips optional bosses.
+• Reset run clears the instance checklist and checkpoint. Leaving or
+  entering a different instance also clears the run. Using /reload in the
+  same instance preserves it. Boss marks apply only to this run. The game
+  awards your character's achievements separately.
 
 Dungeon, raid and exploration credit
 Burning Crusade and Wrath dungeons require both Normal and Heroic achievements
@@ -208,4 +233,6 @@ The 960 objectives cover 879 exploration areas, 58 dungeon entrances and
 DungeonMap, AreaTrigger, Achievement and Achievement_Criteria records.
 It matches outdoor portal triggers to AzerothCore instance destinations
 and exploration stops to Wrath zone achievements.
-The game supplies its native map artwork.
+The game supplies its outdoor map artwork. The optional interior plans
+use walkable terrain and encounter locations. See the repository README
+for the data sources and limitations.

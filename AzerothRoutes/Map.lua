@@ -3,6 +3,7 @@
 local routes = AzerothRouteData
 local progress = AzerothRouteProgress
 local pointer = AzerothRoutePointer
+local instances = AzerothRouteInstances
 local following = {}
 local targets, counts = {}, {}
 local nextButton
@@ -15,10 +16,11 @@ local currentKey, currentNumber
 local canvas, toolbar, visibility, previous, upcoming, overview, title, routeTexture
 local drawn = {}
 local events = CreateFrame("Frame")
-local suspended, combatListening, textureKey
+local suspended, combatListening, repeatListening, textureKey, updateInterior, entrance
 
 local function updateCombatListener()
-    local need = suspended and progress.HasInstanceRepeats(suspended) or false
+    repeatListening = suspended and progress.HasInstanceRepeats(suspended) or false
+    local need = instances:Active() or repeatListening
     if need == combatListening then return end
     combatListening = need
     if need then events:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
@@ -36,6 +38,10 @@ end
 local render
 local function updatePointer()
     if not settings then return end
+    if instances:Active() then
+        pointer:Instance(instances, settings.enabled)
+        return
+    end
     local key = currentKey or playerRoute
     local n = currentNumber or targets[key]
     local state = n and progress.Status(key, n) or 'complete'
@@ -234,6 +240,7 @@ end
 local function syncProgress(forceRender)
     if suspended then
         if currentKey and progress.Override(currentKey, currentNumber) == 'done' then clearCurrent(true) end
+        if forceRender then updatePointer() end
         updateCombatListener()
         AzerothRouteOptions.Refresh()
         return
@@ -632,6 +639,10 @@ local function initializeSettings()
     settings.index = nil
 end
 
+local function initializePointer()
+    pointer:Initialize(settings, function() followNext(nil, true) end)
+end
+
 local function createNavigation()
     if canvas then return end
     indexLocations()
@@ -664,9 +675,7 @@ local function createNavigation()
     title:SetPoint("LEFT", nextButton, "RIGHT", 5, 0)
     title:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
     title:SetTextColor(1, 0.88, 0.61)
-    pointer:Initialize(settings, function()
-        followNext(nil, true)
-    end)
+    initializePointer()
     WorldMapFrame:HookScript("OnShow", render)
     WorldMapButton:HookScript("OnSizeChanged", render)
 end
@@ -695,6 +704,12 @@ local function bindControls()
         end,
         getMinimapAngle = function() return settings.minimapAngle end,
         setMinimapAngle = function(angle) settings.minimapAngle = angle end,
+        getInternalMaps = function() return settings.internalMaps == true end,
+        setInternalMaps = function(value)
+            settings.internalMaps = value
+            if suspended then updateInterior() end
+            AzerothRouteOptions.Refresh()
+        end,
         getFilter = function() return settings.filter end,
         setFilter = setFilter,
         getExpansions = function() return settings.expansions end, setExpansions = setExpansions,
@@ -721,6 +736,7 @@ local function bindControls()
         end,
         browse = function(key, number, zoom)
             if suspended then
+                if instances:Active() then instances:Open(); return end
                 DEFAULT_CHAT_FRAME:AddMessage("Route navigation resumes when you leave the instance.")
                 return
             end
@@ -783,16 +799,32 @@ local function suspendNavigation()
     end
 end
 
+updateInterior = function()
+    instances:Location(settings, suspended, entrance)
+    if instances:Active() then
+        initializePointer()
+        updatePointer()
+    end
+    updateCombatListener()
+end
+
 local function changeLocation()
     local inside, kind = IsInInstance()
     local previousMode = suspended
     suspended = inside and (kind == 'party' or kind == 'raid') and kind or nil
     AzerothRouteDungeonRuns.ZoneChanged()
-    updateCombatListener()
     if suspended then
-        if suspended ~= previousMode then suspendNavigation() end
+        if suspended ~= previousMode then
+            local key = currentKey or playerRoute
+            local stop = key and routes[key].stops[currentNumber or targets[key]]
+            entrance = stop and stop[4] == "portal" and stop[3] or nil
+            suspendNavigation()
+        end
+        updateInterior()
         return
     end
+    entrance = nil
+    updateInterior()
 
     if previousMode or not canvas then
         createNavigation()
@@ -826,7 +858,8 @@ events:SetScript("OnEvent", function(_, event, ...)
     elseif event == 'PLAYER_ENTERING_WORLD' or event == 'ZONE_CHANGED_NEW_AREA' then
         changeLocation()
     elseif event == 'COMBAT_LOG_EVENT_UNFILTERED' then
-        if combatListening and AzerothRouteDungeonRuns.CombatLog(...) then
+        if instances:Active() then instances:CombatLog(...) end
+        if repeatListening and AzerothRouteDungeonRuns.CombatLog(...) then
             syncProgress()
         end
     elseif not suspended then

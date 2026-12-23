@@ -2,7 +2,7 @@
 local options = {}
 AzerothRouteOptions = options
 
-local panel, bindings, activeTab, search, detail, lockButton
+local panel, bindings, activeTab, search, detail, lockButton, internalMapsButton
 local expansionRow, continentRow
 local bodies, browsers = {}, {}
 local currentLabel, makeCurrent, resetCurrent
@@ -101,6 +101,7 @@ function options.Refresh()
     for key, check in pairs(expansionButtons) do check:SetChecked(expansions[key]) end
     for key, check in pairs(continentButtons) do check:SetChecked(continents[key]) end
     lockButton:SetChecked(bindings.getLocked())
+    internalMapsButton:SetChecked(bindings.getInternalMaps())
     local explore = activeTab == 'exploration'
     show(continentRow, explore)
     show(expansionRow, not explore)
@@ -215,6 +216,13 @@ local function buildWidgets()
         tabs[key] = tab
         checkbox(panel, key, 'Track '..key, 20, 83, trackingButtons, bindings.getFilter, bindings.setFilter)
     end
+    internalMapsButton = createCheckbox(panel, 'Internal maps', 628, 83, function(self)
+        bindings.setInternalMaps(not not self:GetChecked())
+    end)
+    internalMapsButton:SetScript('OnEnter', function(self)
+        tip(self, 'Internal maps', 'In Classic and Burning Crusade dungeons and raids, opening the map (M) shows the instance layout. The tracker guides you to the next boss.')
+    end)
+    internalMapsButton:SetScript('OnLeave', hideTip)
 
     continentRow = body(0, 111, 26)
     continentRow.hint = 'Show this continent in the browser and include its areas when tracking exploration.'

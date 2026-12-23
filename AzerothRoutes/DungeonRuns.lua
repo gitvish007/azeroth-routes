@@ -179,6 +179,11 @@ local function creatureID(guid)
     end
 end
 
+-- The indoor guide uses the same build 12340 event format, but tracks
+-- encounter deaths separately from permanent achievement and redo credit.
+runs.CreatureID = creatureID
+runs.DamageEvents = damageEvents
+
 local function inInstance(expected)
     local inside, kind = IsInInstance()
     return inside and kind == expected

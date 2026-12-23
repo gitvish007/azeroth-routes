@@ -3,7 +3,7 @@ AzerothRoutePointer = {}
 local pointer = AzerothRoutePointer
 local frame, heading, detail, arrow, settings, openTarget
 local routeKey, target, status, lastDetail, activeFilter
-local manualTarget, travelRequired
+local manualTarget, travelRequired, instance
 local elapsedSinceUpdate = 0
 local continentNames = {Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms", Expansion01 = "Outland", Northrend = "Northrend"}
 pointer.ContinentNames = continentNames
@@ -271,7 +271,23 @@ local function directionToStop()
     return index, yards
 end
 
+local function showArrow(index)
+    if index then
+        local col, row = index % 8, math.floor(index / 8)
+        arrow:SetTexCoord(col / 8, (col + 1) / 8, row / 2, (row + 1) / 2)
+        arrow:Show()
+    else
+        arrow:Hide()
+    end
+end
+
 local function renderDirection()
+    if instance then
+        local index, text = instance:Direction()
+        showArrow(index)
+        if text ~= lastDetail then detail:SetText(text); lastDetail = text end
+        return
+    end
     if not target then arrow:Hide(); return end
     if travelRequired then
         arrow:Hide()
@@ -280,13 +296,7 @@ local function renderDirection()
         return
     end
     local index, yards = directionToStop()
-    if index then
-        local col, row = index % 8, math.floor(index / 8)
-        arrow:SetTexCoord(col / 8, (col + 1) / 8, row / 2, (row + 1) / 2)
-        arrow:Show()
-    else
-        arrow:Hide()
-    end
+    showArrow(index)
     local zone = AzerothRouteData[routeKey].zones[target[2]][1]
     local text = ("%s  %.1f, %.1f"):format(zone, target[5], target[6])
     if yards then text = text .. ("   %d yd"):format(math.floor(yards + 0.5)) end
@@ -361,10 +371,20 @@ function pointer:Initialize(savedSettings, onClick)
     frame:SetScript("OnDragStop", function(self) if self.moving then savePosition() end end)
     frame:SetScript("OnHide", function(self) if self.moving then savePosition() end end)
     frame:SetScript("OnMouseDown", function(self) self.dragging = false end)
-    frame:SetScript("OnClick", function(self) if not self.dragging and openTarget then openTarget() end end)
+    frame:SetScript("OnClick", function(self)
+        if self.dragging then return end
+        if instance then instance:Open() elseif openTarget then openTarget() end
+    end)
     frame:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        if target then
+        if instance then
+            GameTooltip:AddLine(instance.map.name, 1, 0.84, 0.44, true)
+            if instance.boss then
+                GameTooltip:AddLine(instance.map.floors[instance.targetFloor].name, 0.6, 0.9, 1, true)
+                GameTooltip:AddLine(instance.boss[2], 1, 1, 1, true)
+                GameTooltip:AddLine("Without live coordinates, the arrow points from the listed checkpoint. Click your position on the map to update it.", 1, 0.87, 0.58, true)
+            end
+        elseif target then
             GameTooltip:AddLine(("#%d  %s"):format(target[1], target[3]), 1, 0.84, 0.44, true)
             if target[13] ~= "" then GameTooltip:AddLine(target[13], 1, 1, 1, true) end
             AzerothRouteOptions.AddInstanceTooltip(GameTooltip, routeKey, target[1])
@@ -388,8 +408,23 @@ function pointer:Initialize(savedSettings, onClick)
     frame:Hide()
 end
 
+function pointer:Instance(guide, enabled)
+    if not frame then return end
+    routeKey, target, status, lastDetail = nil, nil, nil, nil
+    instance = guide
+    if not guide or not enabled then frame:Hide(); return end
+    if guide.boss then
+        heading:SetText(("Next #%d  %s"):format(guide.targetIndex, guide.boss[1]))
+    else
+        heading:SetText("Boss route complete")
+    end
+    renderDirection()
+    frame:Show()
+end
+
 function pointer:Update(key, number, newStatus, enabled, filter, manual, travel)
     if not frame then return end
+    instance = nil
     if not enabled or not AzerothRouteData[key] then
         frame:Hide(); routeKey, target, status = nil, nil, nil
         return

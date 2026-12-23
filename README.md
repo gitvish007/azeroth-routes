@@ -6,7 +6,7 @@ For a walkthrough of tracking, map controls and chat commands, see the [Azeroth 
 
 ## Install
 
-Download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gitvish007/azeroth-routes/releases/latest).
+For the stable build, download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gitvish007/azeroth-routes/releases/latest).
 
 Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection.
 
@@ -40,7 +40,18 @@ You can keep another continent or zone open on the world map. If the client stop
 
 The window starts locked and still opens the target map when clicked. To move it, type `/aroute unlock`, drag it into place and type `/aroute lock`. **Reset position** in settings or `/aroute reset` enables tracking and restores the window near the top center of the screen. Your filters and completion progress are preserved.
 
-Entering a dungeon or raid puts navigation in standby. The map overlay and arrow disappear, position polling and full achievement scans stop, and the add-on releases its active route texture. A lightweight combat listener can record queued repeats of the current instance type. On exit the add-on refreshes credit and resumes your saved visibility and categories.
+Entering a dungeon or raid pauses outdoor navigation and full achievement scans. A lightweight combat listener can record queued repeats of the current instance type. On exit the add-on refreshes credit and resumes your outdoor route.
+
+### Internal maps in the local 3.16-snapshot
+
+Open `/aroute options` and check **Internal maps** on any tab. This optional feature covers Classic and Burning Crusade dungeons and raids as they appear in WoW 3.3.5a, including Onyxia’s Lair. Boss pins appear on the instance map, keeping the minimap clear.
+
+- **Open the layout.** Inside a supported instance, press **M** to open its map. Choose **World map** to browse elsewhere and **Instance map** to return. Use the dropdown to choose a floor or wing. Floor divisions are approximate.
+- **Choose a boss.** Left-click a boss row or pin to point the tracker at it. You can also target optional bosses. Right-click the row or pin to mark the boss defeated for this run, or right-click again to reopen it. Scripted encounters and encounters with variable bosses may need this manual confirmation.
+- **Update your position.** On a stock 3.3.5a client the arrow uses your facing and estimates a bearing from the entrance or your last boss kill. Click your location on empty map terrain to set a new checkpoint when you move. The tracker can use live coordinates when a compatible client supplies them.
+- **Start over.** **Reset run** clears the checklist and checkpoint. Leaving the instance or entering a different one also clears the run. Reloading the UI inside the same instance preserves it. Boss marks apply only to this run. The game awards your character’s achievements separately.
+
+The snapshot includes 113 floor and wing views for 50 instances. A cyan dotted line appears when the checkpoint and selected boss have a mapped path between them. Automatic navigation skips optional encounters. Choose another wing in the dropdown if you used a different entrance. The guide uses English instance names on the original client.
 
 ## Classic raids
 
@@ -124,3 +135,9 @@ for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 ```
 
 The routes track 960 objectives across 879 exploration stops, 58 dungeon entrances and 23 raid entrances. The add-on matches character credit by the numeric achievement and criterion IDs from Wrath build 12340. [In-game add-on guide](AzerothRoutes/README.txt)
+
+### Interior data
+
+`AzerothRoutes/InteriorData.lua` groups encounters by instance ID and floor. Each north-up plan in `Interiors/<id>-<floor>.tga` is a 512 × 512 texture drawn from [navigation polygons](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/mmaps). The plans group nearby walkways by encounter and elevation, so stairs, overlapping rooms and some boundaries are approximate. Pins for patrols, random encounters and summons mark a representative location or trigger.
+
+Encounter IDs, entrance locations and boss positions use [AzerothCore world data](https://github.com/azerothcore/azerothcore-wotlk/tree/master/data/sql/base/db_world) and [encounter scripts](https://github.com/azerothcore/azerothcore-wotlk/tree/master/src/server/scripts). Optional coordinate transforms use [WDM map bounds](https://github.com/Trimitor/WDM-patch). The snapshot needs no client patch or external add-on.
