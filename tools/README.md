@@ -21,13 +21,13 @@ For a quick preview of a single floor, use `dist/render-interiors dist/mesh dist
 
 ## Scenes and symbols
 
-The four illustrations in [atlas-scenes.png](atlas-scenes.png) are decorative backgrounds. Their edges are independent of the walkable surface. The built-in image generation tool created the original sheet. The compass and trail use vector shapes defined in `pack-scenes.cjs`. To pack these assets, use Node.js with the `sharp` module available.
+The four illustrations in [atlas-scenes.png](atlas-scenes.png) are decorative backgrounds. Their edges are independent of the walkable surface. The built-in image generation tool created the original sheet. The compass, trail and entrance portal use vector shapes defined in `pack-scenes.cjs`. To pack these assets, use Node.js with the `sharp` module available.
 
 ```sh
 node tools/pack-scenes.cjs tools/atlas-scenes.png
 ```
 
-This writes `SceneEmber.tga`, `SceneKeep.tga`, `SceneGrove.tga`, `SceneArcane.tga`, `Compass.tga` and `Trail.tga` in `AzerothRoutes/`. Only the scene for the current floor is assigned to the displayed map. The game uses the regular boss and player markers.
+This writes `SceneEmber.tga`, `SceneKeep.tga`, `SceneGrove.tga`, `SceneArcane.tga`, `Compass.tga`, `Trail.tga`, `Entrance.tga` and `Jergosh.tga` in `AzerothRoutes/`. Only the scene for the current floor is assigned to the displayed map. The game uses the regular boss and player markers.
 
 ### Original art prompt
 
@@ -37,4 +37,12 @@ TOP LEFT quarter: magma cavern, dark basalt spires and chains, a fierce spiked i
 TOP RIGHT: midnight blue gothic castle dungeon, looming stone masonry arches, tattered dark red banners, wrought-iron gate and little pools of candlelight on either side, torch sconces, dark misty blue middle.
 BOTTOM LEFT: jade and moss green flooded grotto, ancient carved ruins and tangled roots overhanging at the edges, tiny turquoise luminous fungi, light rays through leaves reaching a dark still pool, lost in central mist.
 BOTTOM RIGHT: enchanted purple astral citadel. Exquisitely engraved tall elven stone pillars and small luminous violet crystals anchored on the left and right ledges, starry motes in a dark indigo void in the center. Preserve the 2x2 layout with no margins and equal panels.
+```
+
+### Jergosh tooltip portrait
+
+The built-in image generation tool created [jergosh.png](jergosh.png), an illustration for clients that render the Orc mesh without skin textures. The live portrait takes priority. Run `node tools/pack-scenes.cjs` without arguments to rebuild just the portal and the fallback portrait. The addon ships a 128 × 128 TGA.
+
+```text
+Static square tiny icon illustration for an orc warlock boss tooltip in a fantasy dungeon guide. Original painted dark green orc warlock portrait with short black hair, heavy dark eyebrows, angular brow, broad pronounced lower jaw, two upturned ivory tusks, pointed ears, fiery amber eyes and a dark red-purple high collar with a subtle gold edge. Facing near front turned just a little to the right, intense stern look. Frame the face tightly to fill 90 percent of square, like a fantasy character select portrait, angled amber side-light from volcanic cave and subtle cool teal rim light. Almost-black, subtly warm dark background. Chunky stylized realistic 3D painted game-art shading. Prioritize legibility as a very small 36 pixel portrait. No border, text, symbols, weapons, headpiece, overlays or branding. No UI, no other figures.
 ```

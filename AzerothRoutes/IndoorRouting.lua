@@ -9,7 +9,7 @@ local function distance(a, b)
     return sqrt((a.w - b.w)^2 + (a.n - b.n)^2)
 end
 
-local function graph(id)
+local function graph(id, track)
     if active and active.id == id then return active end
     local map, data = AzerothRouteInteriors[id], AzerothRouteIndoorPaths[id]
     local g = {id = id, data = data, map = map, nodes = {}, edges = {}, floors = {}}
@@ -41,7 +41,8 @@ local function graph(id)
     connect(data.links)
     connect(data.transfers, "transfer")
     connect(data.gaps, "gap")
-    active = g
+    -- An unrelated distance lookup must not evict the visible route.
+    if track or not active or not active.last then active = g end
     return g
 end
 
@@ -95,13 +96,53 @@ local function targetTree(g, target)
     end
 end
 
--- Join the nearest corridor in either direction, including half way along
--- an edge. Project only onto this floor, never onto an overlapping stair.
-local function join(g, fi, x, y)
-    local best, score, u, v = nil, math.huge
+-- Parallel ledges can be a yard apart on the plan but hundreds of walking
+-- yards apart. Around the last projection, allow travel in BOTH directions
+-- and through nearby forks. Use physical edges, never remaining boss cost.
+local tolerance = 6
+local function reachable(g, fi, x, y)
+    local last = g.last
+    if not last or fi ~= last.fi then return end
+    local moved = sqrt((x-last.x)^2 + (y-last.y)^2) * g.map.floors[fi].size
+    if moved > 15 then return end -- teleport, checkpoint or missed samples
+    local budget = 2*moved + 4 -- bends and projection noise, in yards
+    local reach, queue = {}, {}
+    local function visit(node, d)
+        if d <= budget and (not reach[node] or d < reach[node]) then
+            reach[node] = d
+            queue[#queue+1] = node
+        end
+    end
+    local prior = last.edge
+    if prior then
+        visit(prior.a, last.t * prior.cost)
+        visit(prior.b, (1-last.t) * prior.cost)
+    else
+        visit(last.node, 0)
+    end
+    -- Only flood the small local neighborhood. A lift or an uncharted
+    -- break invalidates the walking assumption, even if its ends overlap.
+    for _, node in ipairs(queue) do
+        for _, link in ipairs(node) do
+            if link.kind then return end
+            if link.to.fi == fi then visit(link.to, reach[node] + link.cost) end
+        end
+    end
+    return function(node, edge, t)
+        if not edge then return reach[node] end
+        return (edge == prior and math.abs(t-last.t) * edge.cost <= budget)
+            or (reach[edge.a] and reach[edge.a] + t * edge.cost <= budget)
+            or (reach[edge.b] and reach[edge.b] + (1-t) * edge.cost <= budget)
+    end
+end
+
+-- Project onto a corridor, including halfway along long edges. If the
+-- local match drifts off course, reacquire from the entire current floor.
+local function join(g, fi, x, y, accept)
+    local best, score, u, v, edge, fraction = nil, math.huge
     for _, node in ipairs(g.floors[fi]) do
         local d = (node.x-x)^2 + (node.y-y)^2
-        if d < score then best, score, u, v = node, d, node.x, node.y end
+        if d < score and (not accept or accept(node)) then best, score, u, v = node, d, node.x, node.y end
     end
     local edges = g.edges[fi]
     if edges then
@@ -114,39 +155,76 @@ local function join(g, fi, x, y)
                 if t > 0 and t < 1 then
                     local px, py = a.x+t*dx, a.y+t*dy
                     local d = (px-x)^2 + (py-y)^2
-                    if d < score then
+                    if d < score and (not accept or accept(nil, e, t)) then
                         score, u, v = d, px, py
+                        edge, fraction = e, t
                         best = a.cost+t*e.cost < b.cost+(1-t)*e.cost and a or b
                     end
                 end
             end
         end
     end
-    return best, u, v, sqrt(score) * g.map.floors[fi].size
+    local offset = sqrt(score) * g.map.floors[fi].size
+    if accept and offset > tolerance then return join(g, fi, x, y) end
+    return best, u, v, offset, edge, fraction
+end
+
+-- Only a displayed path advances the match. Hovering another boss can
+-- rebuild the cost tree but cannot change the player's corridor.
+local function project(g, fi, x, y, track)
+    if g.origin ~= fi or g.x ~= x or g.y ~= y then
+        g.origin, g.x, g.y = fi, x, y
+        g.start, g.u, g.v, g.offset, g.edge, g.t = join(g, fi, x, y, reachable(g, fi, x, y))
+    end
+    if track then
+        g.last = g.offset <= tolerance and g.start and g.start.cost < math.huge and
+            {fi = fi, x = x, y = y, node = g.start, edge = g.edge, t = g.t} or nil
+    end
 end
 
 -- The map and the tracker use the same projection onto the graph. Cache the
 -- join so turning in place never has to rescan every segment on this floor.
-local function approach(id, fi, x, y, targetFloor, targetIndex)
+local function approach(id, fi, x, y, targetFloor, targetIndex, track, trail)
     if not fi or not x or not y or not targetFloor or not targetIndex then return end
-    local g = graph(id)
-    local target = g.nodes[g.data.targets[targetFloor][targetIndex]]
-    local boss = g.map.floors[targetFloor].bosses[targetIndex]
-    if not target or not g.floors[fi] then return end
-    targetTree(g, target)
-    if g.origin ~= fi or g.x ~= x or g.y ~= y then
-        g.origin, g.x, g.y = fi, x, y
-        g.start, g.u, g.v, g.offset = join(g, fi, x, y)
+    local g = graph(id, track)
+    local floor = g.map.floors[targetFloor]
+    if not floor or not g.floors[fi] then return end
+    -- Index zero is the portal. Every physical entrance already has a
+    -- graph node, including the distinct portals of multi-wing instances.
+    local target, tx, ty
+    if targetIndex == 0 then
+        if not floor.entry then return end
+        target = g.nodes[g.data.entries[targetFloor]]
+        tx, ty = floor.entry[1], floor.entry[2]
+    else
+        local boss = floor.bosses[targetIndex]
+        if not boss then return end
+        target = g.nodes[g.data.targets[targetFloor][targetIndex]]
+        tx, ty = boss[3], boss[4]
     end
-    local last = sqrt((target.x-boss[3])^2 + (target.y-boss[4])^2) * g.map.floors[targetFloor].size
-    return g, boss, last
+    if not target then return end
+    targetTree(g, target)
+    -- Replay the last few steps once when opening the map mid-corridor.
+    if track and not g.started then
+        g.started = true
+        if trail and trail.floor == fi then
+            local here = g.map.floors[fi]
+            for _, point in ipairs(trail) do
+                project(g, fi, (here.west-point[1])/here.size, (here.north-point[2])/here.size, true)
+            end
+        end
+    end
+    project(g, fi, x, y, track)
+    if targetIndex == 0 and (not g.start or g.start.cost == math.huge) then return end
+    local last = sqrt((target.x-tx)^2 + (target.y-ty)^2) * floor.size
+    return g, last, tx, ty
 end
 
 -- The graph's costs are horizontal yards, including between landings.
 -- A gap has an artificial pathfinding penalty, and lift travel is unknown.
 -- Reject both before displaying a distance. No need to allocate route legs.
 function routing.Distance(id, fi, x, y, targetFloor, targetIndex)
-    local g, _, last = approach(id, fi, x, y, targetFloor, targetIndex)
+    local g, last = approach(id, fi, x, y, targetFloor, targetIndex)
     if not g or not g.start or not g.start.walkable or g.offset > 10 or last > 10 then return end
     local node = g.start
     local partial = sqrt((node.x-g.u)^2 + (node.y-g.v)^2) * g.map.floors[fi].size
@@ -155,9 +233,12 @@ end
 
 -- Legs use floor-local coordinates. Never draw a straight line from a
 -- point on one floor to a point in a different coordinate system.
-function routing.Path(id, fi, x, y, targetFloor, targetIndex)
-    local g, boss, last = approach(id, fi, x, y, targetFloor, targetIndex)
-    if not g then return end
+function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail)
+    local g, last, tx, ty = approach(id, fi, x, y, targetFloor, targetIndex, true, trail)
+    if not g then
+        if active and active.id == id then active.last, active.origin, active.started = nil, nil, nil end
+        return
+    end
     local start, u, v, offset = g.start, g.u, g.v, g.offset
     local result = {}
     local leg
@@ -180,7 +261,7 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex)
     end
     add(fi, x, y)
     if not start or start.cost == math.huge then
-        add(targetFloor, boss[3], boss[4], "gap")
+        add(targetFloor, tx, ty, "gap")
         return result
     end
     add(fi, u, v, offset > 10 and "gap" or nil)
@@ -189,7 +270,7 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex)
         add(node.fi, node.x, node.y, kind)
         node, kind = node.next, node.kind
     end
-    add(targetFloor, boss[3], boss[4], last > 10 and "gap" or nil)
+    add(targetFloor, tx, ty, last > 10 and "gap" or nil)
     return result
 end
 

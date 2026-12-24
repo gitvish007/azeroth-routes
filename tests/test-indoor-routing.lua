@@ -8,9 +8,10 @@ dofile(root..'IndoorRouting.lua')
 local atlas, graphs = AzerothRouteInteriors, AzerothRouteIndoorPaths
 local route, walkable = AzerothRouteIndoorRouting.Path, AzerothRouteIndoorFloors.Walkable
 
-local maps, nodes, links, bosses = 0, 0, 0, 0
+local maps, nodes, links, bosses, entrances = 0, 0, 0, 0, 0
 local function path(id, fi, x, y, floor, index)
-    local boss = atlas[id].floors[floor].bosses[index]
+    local f = atlas[id].floors[floor]
+    local boss = index == 0 and {'Entrance', '', unpack(f.entry)} or f.bosses[index]
     local result = assert(route(id, fi, x, y, floor, index), boss[1])
     local first, last = result[1], result[#result]
     assert(first.floor == fi and first[1] == x and first[2] == y, 'player origin: '..boss[1])
@@ -80,6 +81,8 @@ for id, map in pairs(atlas) do
         if f.entry then
             local start = assert(points[graph.entries[fi]], f.name)
             assert(start.floor == fi, f.name)
+            assert(start.w == f.west-f.size*f.entry[1] and start.n == f.north-f.size*f.entry[2], f.name)
+            entrances = entrances + 1
             start.entry = fi
             queue[#queue+1] = start
         end
@@ -117,11 +120,13 @@ for id, map in pairs(atlas) do
                 end
             end
             assert(reached, 'missed target node: '..boss[1])
+            local back = path(id, fi, boss[3], boss[4], target.entry, 0)
+            assert(#back[#back] > 2, 'no way back from '..boss[1])
             bosses = bosses + 1
         end
     end
 end
-assert(maps == 50 and bosses == 363, 'incomplete route coverage')
+assert(maps == 50 and bosses == 364 and entrances == 59, 'incomplete route coverage')
 
 -- Select any Ragefire boss on a fresh visit. Switching targets does not
 -- require killing the previous encounter or moving to its location.
@@ -132,7 +137,7 @@ local function ragefire(x, y, index)
     return result[1]
 end
 local x, y = unpack(rfc.entry)
-for _, index in ipairs({2, 4, 1, 3}) do ragefire(x, y, index) end
+for _, index in ipairs({2, 4, 1, 3, 5}) do ragefire(x, y, index) end
 local full = ragefire(x, y, 2)
 local k = 2 * math.floor(#full / 4) - 1
 local midX, midY = (full[k]+full[k+2])/2, (full[k+1]+full[k+3])/2
@@ -144,6 +149,12 @@ assert(not yards(389,1,0,0,1,2), 'unknown approach from outside the floor')
 ragefire(midX, midY, 1)
 local second = rfc.bosses[2]
 ragefire(second[3], second[4], 1)
+local back = ragefire(midX, midY, 0)
+assert(back[3] == full[k] and back[4] == full[k+1], 'route back must reverse the corridor')
+assert(not route(389, 1, x, y, 2, 0), 'nonexistent entrance floor')
+assert(not route(543, 1, x, y, 2, 0), 'floor has no entrance')
+local sx, sy = unpack(atlas[189].floors[1].entry)
+assert(not route(189, 1, sx, sy, 2, 0), 'disconnected entrance has no return path')
 
 local function fromEntry(id, fi, bi)
     local px, py = unpack(atlas[id].floors[1].entry)
@@ -157,5 +168,58 @@ assert(#ramps == 2 and ramps[1].exit == 2 and not ramps.gap and not ramps.transf
 assert(fromEntry(554, 2, 1).transfer, 'Mechanar lift must stay distinct from a walking route')
 assert(fromEntry(409, 1, 10).gap, 'no walking shortcut through lava to Ragnaros')
 assert(fromEntry(189, 2, 1).gap, 'no walking shortcut between Scarlet Monastery wings')
+
+-- These walkable sidesteps along the path to Oggleflint are closer to
+-- another branch in XY. From that branch it takes hundreds of yards to
+-- get back. A continuous walk must stay on the original ledge in both
+-- directions. Querying loot/hover distances must not advance the match.
+local function checkLedge(ax, ay, bx, by, step)
+    AzerothRouteIndoorRouting.Clear()
+    local raw = yards(389, 1, bx, by, 1, 1)
+    local before = yards(389, 1, ax, ay, 1, 1)
+    local back = yards(389, 1, ax, ay, 1, 0)
+    assert(raw - before > 100, 'fixture no longer straddles different ledges')
+    path(389, 1, ax, ay, 1, 1)
+    yards(389, 1, x, y, 1, 3)
+    yards(543, 1, .1, .2, 2, 1)
+    local matched = yards(389, 1, bx, by, 1, 1)
+    assert(math.abs(matched - before - step) < .1, 'sidestep jumped to another ledge')
+    path(389, 1, bx, by, 1, 1)
+    assert(yards(389, 1, bx, by, 1, 1) == matched)
+    path(389, 1, bx, by, 1, 0)
+    assert(math.abs(yards(389, 1, bx, by, 1, 0) - back - step) < .1, 'return used a different corridor')
+    path(389, 1, ax, ay, 1, 0)
+    assert(math.abs(yards(389, 1, ax, ay, 1, 0) - back) < .1)
+    -- Reacquire the true nearest branch after teleporting or losing position.
+    path(389, 1, x, y, 1, 1)
+    path(389, 1, bx, by, 1, 1)
+    assert(yards(389, 1, bx, by, 1, 1) == raw)
+    assert(not route(389, nil, nil, nil, 1, 1))
+    path(389, 1, ax, ay, 1, 1)
+    assert(yards(389, 1, ax, ay, 1, 1) == before)
+end
+checkLedge(.60828, .47163, .60869, .46989, 1)
+checkLedge(.59928, .46948, .60052, .46427, 3)
+checkLedge(.59646, .46881, .59854, .46012, 5)
+checkLedge(.70311, .50502, .70138, .50459, 1)
+
+-- Walking backwards on a long edge must increase the remaining distance.
+local ax, ay, dx, dy = .7116, .4129, .7124-.7116, .4678-.4129
+local length = math.sqrt(dx*dx+dy*dy)*rfc.size
+local function walk(d)
+    local x, y = ax+d*dx/length, ay+d*dy/length
+    path(389, 1, x, y, 1, 1)
+    return yards(389, 1, x, y, 1, 1)
+end
+local start = walk(5)
+assert(math.abs(walk(10) - start + 5) < .01 and math.abs(walk(4) - start - 1) < .01)
+
+-- Two ends of a Slave Pens gap lie only 2.5 yards apart. The previous
+-- side cannot override a landing even when it is inside the tolerance.
+local function slavePens(k)
+    local nodes = graphs[547].nodes
+    return path(547, 1, nodes[3*k-1], nodes[3*k], 1, 3)
+end
+assert(not slavePens(32).gap and slavePens(31).gap and not slavePens(32).gap)
 AzerothRouteIndoorRouting.Clear()
-print(('Checked %d nodes and %d walking links to %d bosses in %d instances.'):format(nodes, links, bosses, maps))
+print(('Checked %d nodes, %d walking links, %d bosses and %d return portals in %d instances.'):format(nodes, links, bosses, entrances, maps))

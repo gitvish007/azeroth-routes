@@ -41,9 +41,9 @@ function compass(){
     '<circle r="8" fill="'+ink+'" stroke="'+gold+'" stroke-width="2"/>'+
     '<circle r="4" fill="'+gold+'"/></svg>'
 }
-async function symbol(name,svg){
-  const {data,info:{width:w,height:h}}=await sharp(Buffer.from(svg),{density:288})
-    .resize(name==="Compass"?128:16).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+async function symbol(name,source,size){
+  const {data,info:{width:w,height:h}}=await sharp(source,{density:288})
+    .resize(size).ensureAlpha().raw().toBuffer({resolveWithObject:true})
   const b=Buffer.alloc(18+w*h*4)
   b[2]=2; b[16]=32; b[17]=8; b.writeUInt16LE(w,12); b.writeUInt16LE(h,14)
   for(let y=0;y<h;y++) for(let x=0;x<w;x++){
@@ -57,4 +57,19 @@ const bead='<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'+
   '<circle cx="8" cy="8" r="6.5" fill="#111" opacity=".92"/>'+
   '<circle cx="8" cy="8" r="5" fill="#fff"/></svg>'
 
-Promise.all([pack(process.argv[2]), symbol("Compass",compass()), symbol("Trail",bead)]).catch(err=>{console.error(err); process.exitCode = 1})
+// A glowing return portal keeps its outer ring visible under the player arrow.
+const portal=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
+  <defs>
+    <radialGradient id="void"><stop stop-color="#10243c"/><stop offset=".65" stop-color="#116689"/>
+      <stop offset=".95" stop-color="#49edfe"/><stop offset="1" stop-color="#1773a5"/></radialGradient>
+    <linearGradient id="brass" x2="0%" y2="100%"><stop stop-color="#ffeda1"/><stop offset="1" stop-color="#b87323"/></linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="#130d0b" stroke="#090909" stroke-width="3"/>
+  <circle cx="32" cy="32" r="27.5" fill="none" stroke="url(#brass)" stroke-width="4"/>
+  <path d="M14 51V28a18 18 0 0 1 36 0v23Z" fill="url(#void)" stroke="#faf3ba" stroke-width="2"/>
+  <path d="M17 33L31 20V28C46 28 48 37 46 46C43 38 39 37 31 37V45Z" stroke="#032538" stroke-width="2" fill="#fff8da" stroke-linejoin="round"/>
+  <path d="M32 1l6 7-6 8-6-8Z" fill="#ffda6d" stroke="#311508" stroke-width="2"/>
+</svg>`)
+const markers = [symbol("Entrance",portal,64), symbol("Jergosh","tools/jergosh.png",128)]
+if (process.argv[2]) markers.push(pack(process.argv[2]), symbol("Compass",Buffer.from(compass()),128), symbol("Trail",Buffer.from(bead),16))
+Promise.all(markers).catch(err=>{console.error(err); process.exitCode = 1})

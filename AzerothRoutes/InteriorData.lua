@@ -494,6 +494,8 @@ AzerothRouteInteriors = {
             {"Taragaman the Hungerer", "Cross the lava bridges to the central platform. This kill gives dungeon credit.", 0.3812, 0.6495, {11520}},
             {"Jergosh the Invoker", "Follow the lower path into the cultists' camp.", 0.2754, 0.8856, {11518}},
             {"Bazzalan", "Follow the ramp up from the camp to the ledge above it.", 0.3884, 0.9000, {11519}},
+            -- Blood Filled Orb 182024, at -370.133, 162.519 on the lower path.
+            {"Zelemar the Wrathful", "The Path of the Adept", 0.3589, 0.8737, {17830}, optional = true, summon = "Paladin quest summon  •  The Path of the Adept"},
          }},
     }, variants = {}},
     [409] = {name = "Molten Core", file = "MoltenCore", bounds = {

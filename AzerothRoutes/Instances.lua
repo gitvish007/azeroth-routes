@@ -53,6 +53,14 @@ end
 function guide:Active() return run ~= nil end
 function guide:Difficulty() return run and run.difficulty end
 function guide:Automatic() return run ~= nil and position.Pilot(run.id) end
+function guide:Entrance() return self.targetIndex == 0 end
+
+-- The entrance used to start this visit survives checkpoint and kill
+-- corrections. A connected interior can also have another usable exit.
+function guide:ExitFloor()
+    if not run then return end
+    return run.entrance or run.entryFloor or (self.map.floors[run.wing].entry and run.wing or 1)
+end
 
 function guide:PlayerPosition()
     if not run then return end
@@ -68,11 +76,13 @@ function guide:Done(boss) return run.done[boss[5][1]] == true end
 local function setEntry(wing)
     run.wing = wing
     local floor = guide.map.floors[wing].entry and wing or 1
+    run.entryFloor = floor
     local point = guide.map.floors[floor].entry
     run.origin = point and {floor = floor, index = 0, x = point[1], y = point[2]}
 end
 
 local function nextTarget()
+    if run.entrance then return run.entrance, 0 end
     local selected
     for fi, floor in ipairs(guide.map.floors) do
         local wing = wingFor(run.id, fi)
@@ -91,13 +101,13 @@ end
 
 local function refresh(focus)
     guide.targetFloor, guide.targetIndex, guide.boss = nextTarget()
-    if focus and guide.boss then guide.floor = guide.targetFloor end
+    if focus and guide.targetFloor then guide.floor = guide.targetFloor end
     AzerothRoutePointer:Instance(guide, settings.enabled)
     AzerothRouteInstanceMap:Refresh()
 end
 
 function guide:Reset()
-    run.done, run.kills, run.selected, engaged = {}, {}, nil, {}
+    run.done, run.kills, run.selected, run.entrance, engaged = {}, {}, nil, nil, {}
     setEntry(run.wing)
     self.floor = run.wing
     refresh(true)
@@ -166,7 +176,9 @@ function guide:Browse(fi)
     if not run or not self.map.floors[fi] then return end
     AzerothRouteInstanceMap:ManualFloor(fi)
     self.floor = fi
-    if selectWing(fi) then
+    -- Looking at another floor on the way out must never move the
+    -- player to a different portal or restore automatic boss selection.
+    if not self:Entrance() and selectWing(fi) then
         run.selected = nil
         refresh(false)
     else
@@ -179,7 +191,16 @@ function guide:Target(fi, bi)
     local boss = floor and floor.bosses[bi]
     if not boss or not self:Available(boss) or self:Done(boss) then return end
     selectWing(fi)
+    run.entrance = nil
     run.selected = boss[5][1]
+    refresh(true)
+end
+
+function guide:TargetEntrance(fi)
+    fi = fi or self:ExitFloor()
+    local floor = run and self.map.floors[fi]
+    if not floor or not floor.entry or not AzerothRouteIndoorFloors.Connected(run.id, run.wing, fi) then return end
+    run.selected, run.entrance = nil, fi
     refresh(true)
 end
 
@@ -236,37 +257,49 @@ function guide:Origin()
     return run and run.origin
 end
 
-function guide:Direction()
-    if not run or not self.boss then return nil, "Open the map to review this run." end
-    local floor, origin = self.map.floors[self.targetFloor], run.origin
-    local label = "Floor " .. self.targetFloor
+-- The tracker and hover tooltips measure from the same player position.
+-- Looking up another destination never updates the selected target.
+local function measure(targetFloor, index)
+    local floor = run and guide.map.floors[targetFloor]
+    if not floor then return end
+    local x, y
+    if index == 0 then
+        if not floor.entry then return end
+        x, y = floor.entry[1], floor.entry[2]
+    else
+        local boss = floor.bosses[index]
+        if not boss or not guide:Available(boss) then return end
+        x, y = boss[3], boss[4]
+    end
     local west, north, fi = position.Get()
-    if not west or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return nil, label end
+    if not west or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return end
     local nativeWest, nativeNorth = livePosition()
     if nativeWest then west, north = nativeWest, nativeNorth end
-    local east = west - (floor.west - floor.size * self.boss[3])
-    local south = north - (floor.north - floor.size * self.boss[4])
+    local east = west - (floor.west - floor.size * x)
+    local south = north - (floor.north - floor.size * y)
     local distance = math.sqrt(east * east + south * south)
-    if fi == self.targetFloor then
-        -- Passive minimap movement can be quite reliable while its starting
-        -- position is still inferred. Reserve unqualified yards for live XY.
-        if not nativeWest and not self:Automatic() and origin and origin.floor == fi
-           and math.abs(west - (floor.west - origin.x * floor.size)) < .01
-           and math.abs(north - (floor.north - origin.y * floor.size)) < .01 then
-            local from = origin.index == 0 and "entrance" or origin.index and "last boss" or "checkpoint"
-            label = label .. "  •  From " .. from
-        end
-        label = label .. ("  •  %s%d yd"):format(nativeWest and "" or "~", math.floor(distance + .5))
-    else
+    local yards = distance
+    if fi ~= targetFloor then
         -- Stacked floors can share coordinates. Use only a mapped path
         -- between them, never the straight-line bearing's horizontal range.
-        local here = self.map.floors[fi]
-        local yards = AzerothRouteIndoorRouting.Distance(run.id, fi,
-            (here.west - west) / here.size, (here.north - north) / here.size, self.targetFloor, self.targetIndex)
-        if yards then label = label .. ("  •  ~%d yd via route"):format(math.floor(yards + .5)) end
+        local here = guide.map.floors[fi]
+        yards = AzerothRouteIndoorRouting.Distance(run.id, fi,
+            (here.west - west) / here.size, (here.north - north) / here.size, targetFloor, index)
     end
+    return yards and math.floor(yards + .5), east, south, distance
+end
+
+function guide:Distance(fi, bi)
+    return (measure(fi, bi))
+end
+
+function guide:Direction()
+    if not run or not self.targetFloor then return nil, "Open the map to review this run." end
+    local label = "Floor " .. self.targetFloor
+    local yards, east, south, distance = measure(self.targetFloor, self.targetIndex)
+    if yards then label = label .. "    " .. yards .. "yd" end
     local facing = GetPlayerFacing and GetPlayerFacing()
-    if not facing or distance < 3 then return nil, label end
+    if not facing or not distance or distance < 3 then return nil, label end
     return math.floor((math.atan2(east, -south) + facing) * 8 / math.pi + 0.5) % 16, label
 end
 

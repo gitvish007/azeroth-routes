@@ -93,7 +93,7 @@ for id, map in pairs(atlas) do
         assert(npcs[npc] and not npcs[variant], 'unknown or duplicate variant '..variant)
     end
 end
-assert(maps == 50 and floors >= 113 and encounters >= 363, 'incomplete catalog')
+assert(maps == 50 and floors == 113 and encounters == 364, 'incomplete catalog')
 
 -- Ragefire Chasm grants dungeon credit for Taragaman, but the indoor map
 -- counts each distinct boss. A solo kill and its duplicate death event must
@@ -105,10 +105,15 @@ local function expectedYards(f, x, y, boss)
 end
 local function detail() return select(2, guide:Direction()) end
 local firstYards = expectedYards(ragefire, ragefire.entry[1], ragefire.entry[2], guide.boss)
-assert(detail() == 'Floor 1  •  ~'..firstYards..' yd', 'estimated distance from the portal')
+assert(detail() == 'Floor 1    '..firstYards..'yd', 'distance from the portal')
+assert(guide:Distance(1, 1) == firstYards and guide:Distance(1, 0) == 0)
+assert(not guide:Distance(1, 9) and not guide:Distance(2, 0))
+assert(not guide:Entrance() and guide:ExitFloor() == 1)
 guide:Target(1, 2)
 local secondYards = expectedYards(ragefire, ragefire.entry[1], ragefire.entry[2], guide.boss)
-assert(detail() == 'Floor 1  •  ~'..secondYards..' yd' and firstYards ~= secondYards, 'retargeted')
+assert(detail() == 'Floor 1    '..secondYards..'yd' and firstYards ~= secondYards, 'retargeted')
+assert(guide:Distance(1, 1) == firstYards and guide:Distance(1, 0) == 0)
+target(11520)
 guide:Target(1, 1)
 for count, guid in ipairs({'0xF130002D0000BE42', '0xF130002CFF00BE6E',
                           '0xF130002CFD00BE04', '0xF130002CFE00BE64'}) do
@@ -123,13 +128,31 @@ for count, guid in ipairs({'0xF130002D0000BE42', '0xF130002CFF00BE6E',
     assert(done == count, 'Ragefire run should retain '..count..' kills')
     if count < 3 then target(11517) end
 end
-assert(not guide.boss and not guide:Direction(), 'all Ragefire bosses defeated')
+assert(not guide.boss and not guide:Direction(), 'required Ragefire bosses defeated')
+assert(not guide:Done(ragefire.bosses[5]) and ragefire.bosses[5].optional)
+guide:TargetEntrance(1)
+assert(guide:Entrance() and guide.targetIndex == 0 and not guide.boss and detail() == 'Floor 1    0yd')
+guide:Target(1, 1)
+assert(guide:Entrance() and guide:Done(ragefire.bosses[1]), 'returning preserves defeated encounters')
+guide:Target(1, 5)
+target(17830)
+assert(not guide:Entrance())
+guide:TargetEntrance()
+kill(17830)
+reload()
+assert(guide:Entrance() and guide:Done(ragefire.bosses[5]), 'return persists across kills and reload')
+guide:Location(saved, nil)
+assert(not guide:Entrance() and not guide:ExitFloor() and not guide:Distance(1, 0))
+enter('Ragefire Chasm')
+target(11517)
 
 -- An ordinary floor preview leaves navigation alone. Switching wings changes
 -- the route, and even optional encounters can be selected explicitly.
 enter('The Stockades')
 assert(guide.map == atlas[34])
 enter('Shadowfang Keep')
+guide:TargetEntrance(2)
+assert(not guide:Entrance() and not guide:Distance(2, 0), 'no portal on floor two')
 guide:Browse(2)
 assert(guide.floor == 2 and guide.targetFloor == 1)
 guide:Open()
@@ -138,15 +161,32 @@ kill(3914)
 target(3886)
 guide:Target(1, 2)
 target(36296)
+guide:Browse(2)
+local springvale = atlas[33].floors[2].bosses[1]
+guide:Checkpoint(springvale[3], springvale[4])
+guide:TargetEntrance()
+local back = guide:Distance(guide:ExitFloor(), 0)
+assert(guide:Entrance() and guide:PlayerPosition() == 2 and guide.targetFloor == 1)
+assert(back == 536 and detail() == 'Floor 1    '..back..'yd', 'return distance uses measured landings')
 enter('Stratholme')
 local fi, x, y = guide:PlayerPosition()
+guide:TargetEntrance(2)
+assert(guide:Entrance() and guide:ExitFloor() == 2)
 guide:Browse(2)
 guide:Target(2, 1)
 local nextFi, nextX, nextY = guide:PlayerPosition()
-assert(guide.targetFloor == 2 and fi == nextFi and x == nextX and y == nextY,
+assert(guide.targetFloor == 2 and guide:ExitFloor() == 1 and fi == nextFi and x == nextX and y == nextY,
     'the service entrance shares an interior with the main gate')
 enter('Scarlet Monastery', 1, 'Scarlet Monastery Library')
 target(3974)
+guide:TargetEntrance(3)
+assert(not guide:Entrance() and guide:ExitFloor() == 2 and not guide:Distance(3, 0))
+guide:TargetEntrance()
+guide:Browse(3)
+assert(guide:Entrance() and guide.targetFloor == 2 and guide:Origin().floor == 2,
+    'a floor preview cannot change the return portal')
+guide:Target(2, 1)
+assert(not guide:Entrance())
 guide:Browse(3)
 target(3975)
 assert(guide:Origin().floor == 3)
@@ -183,7 +223,7 @@ combat('SWING_DAMAGE', 18436, 0x512)
 combat('UNIT_DIED', 18436)
 target(17308)
 assert(guide.floor == 2 and guide:Origin().floor == 1)
-assert(detail():match('^Floor 2  •  ~%d+ yd via route$'), 'mapped ascent between floors')
+assert(detail() == 'Floor 2    '..guide:Distance(2, 1)..'yd', 'mapped ascent between floors')
 local crossing = detail()
 guide:Browse(1)
 assert(detail()==crossing, 'browsing does not change the tracked yardage')
@@ -222,18 +262,24 @@ target(23035)
 -- another floor appears to overlap your current position.
 enter('The Mechanar')
 guide:Target(2, 1)
-assert(guide.targetFloor == 2 and not detail():find(' yd'), 'lift has no reliable yardage')
+assert(guide.targetFloor == 2 and detail() == 'Floor 2' and not guide:Distance(2, 1), 'lift has no reliable yardage')
 
--- Entrance and checkpoint positions supply approximate range. Only the
--- correct native map can supply a live same-floor distance.
+-- Entrance, checkpoint and native positions all use the same concise label.
 enter('The Stockade')
 local floor, boss = guide.map.floors[1], guide.boss
 local arrow, label = guide:Direction()
-assert(arrow and label:match('entrance  •  ~%d+ yd'))
+assert(arrow and label:match('^Floor 1    %d+yd$'))
 guide:Checkpoint(boss[3] - 0.1, boss[4])
 guide:Checkpoint(-1, 0.5)
 arrow, label = guide:Direction()
-assert(arrow == 4 and label:find('checkpoint  •  ~'..math.floor(floor.size*.1+.5)..' yd'))
+assert(arrow == 4 and label == 'Floor 1    '..math.floor(floor.size*.1+.5)..'yd')
+local checkpoint = guide:Origin()
+local distanceBack = guide:Distance(1, 0)
+assert(distanceBack > 0 and not guide:Entrance())
+guide:TargetEntrance(1)
+arrow, label = guide:Direction()
+assert(arrow and label == 'Floor 1    '..distanceBack..'yd' and guide:Origin() == checkpoint)
+guide:Target(1, 1)
 mapFile, level = guide.map.file, 1
 assert(guide:Direction() == 4, 'unavailable (0,0) must fall back')
 local bounds = guide.map.bounds[level]
@@ -241,9 +287,9 @@ px = (bounds[1] - floor.west + floor.size * boss[3]) / bounds[3]
 py = (bounds[2] - floor.north + floor.size * boss[4] + 30) / bounds[4]
 inside(px, py)
 arrow, label = guide:Direction()
-assert(arrow == 0 and label == 'Floor 1  •  30 yd')
+assert(arrow == 0 and label == 'Floor 1    30yd' and guide:Distance(1, 1) == 30)
 function UnitIsDeadOrGhost(unit) assert(unit=='player'); return true end
-assert(not guide:Direction() and not detail():find(' yd'), 'no direction or distance while dead')
+assert(not guide:Direction() and detail() == 'Floor 1' and not guide:Distance(1, 0), 'no direction or distance while dead')
 UnitIsDeadOrGhost=nil
 facing = math.pi / 2
 assert(guide:Direction() == 4)
@@ -251,7 +297,7 @@ facing = 0
 py = py - 30 / bounds[4]
 assert(not guide:Direction(), 'stop steering at the target')
 mapFile = 'Durotar'
-assert(guide:Direction() == 4 and detail():match('~%d+ yd'))
+assert(guide:Direction() == 4 and detail():match('^Floor 1    %d+yd$'))
 
 -- Alternate names and backported numeric IDs. Never take over a Wrath map.
 enter('Tempest Keep', 1, nil, 'raid')

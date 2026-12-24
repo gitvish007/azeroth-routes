@@ -146,8 +146,35 @@ local function estimate(s, distance, facing)
     s.drift = s.drift + distance
 end
 
+-- Remember a short approach even when the map is closed. The map can
+-- reconstruct the ledge on open without running the pathfinder in the
+-- background. This stays in memory for the current visit only.
+local function remember(s)
+    local p, trail = s.saved, s.trail
+    if trail and trail.floor == p.floor then
+        local prev = trail[#trail]
+        local d2 = (p.west-prev[1])^2 + (p.north-prev[2])^2
+        if d2 < 1 then return end
+        if d2 > 15^2 then trail = nil end
+    else
+        trail = nil
+    end
+    if not trail then
+        trail = {floor = p.floor}
+        s.trail = trail
+    end
+    local point = #trail >= 10 and table.remove(trail, 1) or {}
+    point[1], point[2] = p.west, p.north
+    trail[#trail+1] = point
+end
+
+function position.Trail()
+    return active and active.trail
+end
+
 local function sample(s, dt)
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
+        s.trail = nil
         s.x, s.dead, s.reliable = nil, true, false
         return
     end
@@ -188,6 +215,7 @@ local function sample(s, dt)
         end
     end
     updateFloor(s)
+    remember(s)
 end
 
 local function onUpdate(_, elapsed)
@@ -213,6 +241,7 @@ local function onEvent(_, event, who, x, y)
     -- A party ping changes the reference, not the player's location.
     s.x, s.stale, s.missing = nil, 0, 0
     if event == "PLAYER_DEAD" then
+        s.trail = nil
         s.dead, s.reliable = true, false
         restore(guard)
     elseif event == "MINIMAP_PING" and s.canRead and ownCenter(who, x, y) then
@@ -269,6 +298,7 @@ function position.Anchor(origin)
     local f, p = AzerothRouteInteriors[s.id].floors[origin.floor], s.saved
     p.floor = origin.floor
     p.west, p.north = f.west - origin.x*f.size, f.north - origin.y*f.size
+    s.trail = nil
     s.x, s.reliable, s.drift = nil, false, 0
 end
 
@@ -289,6 +319,7 @@ function position.Encounter(fi, boss)
     p.floor = fi
     if s.drift > 4 then
         p.west, p.north, s.drift = w, n, 0
+        s.trail = nil
     end
     return true
 end

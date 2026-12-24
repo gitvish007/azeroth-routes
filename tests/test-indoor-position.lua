@@ -75,6 +75,41 @@ local function at(w, n, fi)
     if fi then assert(fi == floor) end
 end
 
+-- Open the map after stepping across the projection boundary of a ledge.
+-- With no previous map frame the retained approach should still keep us
+-- on the 18-yard route instead of jumping to the 432-yard route.
+do
+    reset()
+    local routing, f = AzerothRouteIndoorRouting, AzerothRouteInteriors[389].floors[1]
+    local function stand(x, y)
+        nativeWest, nativeNorth = f.west - f.size*x, f.north - f.size*y
+    end
+    local run = {}
+    stand(.60828, .47163)
+    pos.Start(389, run, native)
+    tick(20)
+    assert(#pos.Trail() == 1 and not run.indoor.trail)
+    local bx, by = .60869, .46989
+    stand(bx, by)
+    tick()
+    for i = 1, 2 do
+        routing.Clear()
+        assert(routing.Distance(389, 1, bx, by, 1, 1) > 400)
+        assert(routing.Path(389, 1, bx, by, 1, 1, pos.Trail()))
+        assert(routing.Distance(389, 1, bx, by, 1, 1) < 19)
+    end
+    for i = 1, 30 do nativeNorth = nativeNorth + 1.1; tick() end
+    assert(#pos.Trail() == 10)
+    nativeNorth = nativeNorth + 30
+    tick()
+    assert(#pos.Trail() == 1)
+    event("PLAYER_DEAD")
+    assert(not pos.Trail())
+    routing.Clear()
+    pos.Stop()
+    assert(not pos.Trail())
+end
+
 -- All three pilots track from an arbitrary existing ping. This includes
 -- strafing and walking backwards. A pause or zoom change cannot move us.
 for _,id in ipairs({389, 543, 532}) do

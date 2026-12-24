@@ -30,6 +30,13 @@ floor_count = len(re.findall(r'^\s*\{\s*name\s*=', catalog, re.MULTILINE))
 if not interiors or len(set(interiors)) != len(interiors) or len(interiors) != floor_count:
     raise RuntimeError('Interior map IDs and floor definitions must match one texture per floor')
 files = [toc, *scripts, *sorted(addon.glob('*.tga')), *interiors, addon / 'README.txt']
+# Keep the loot catalog outside the main TOC so the client can defer it.
+loot = root / 'AzerothRoutes_Loot'
+loot_toc = loot / f'{loot.name}.toc'
+manifest = loot_toc.read_text(encoding='utf-8').splitlines()
+if '## LoadOnDemand: 1' not in manifest or f'## Version: {version}' not in manifest:
+    raise RuntimeError('Loot must use LoadOnDemand and match the main addon version')
+files += [loot_toc] + [loot / line.strip() for line in manifest if line.strip() and not line.startswith('#')]
 snapshot = '-snapshot' if version.endswith('-snapshot') else ''
 if snapshot:
     version = version[:-len(snapshot)]

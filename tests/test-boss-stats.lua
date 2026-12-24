@@ -30,7 +30,8 @@ for npc, row in pairs(stats) do
     assert(row[2] >= 0 and row[2] % 1 == 0, npc)
     names = names + 1
 end
-assert(names == 451 and variants == 58 and pins == 363)
+assert(names == 452 and variants == 58 and pins == 364)
+assert(stats[17830] and AzerothRouteInteriors[389].floors[1].bosses[5].optional)
 assert(stats[11520][1] == 1869 and stats[11520][2] == 0) -- Taragaman
 assert(stats[11518][1] == 1382 and stats[11518][2] == 1712) -- Jergosh
 assert(stats[8443][1] == 13290) -- Level 50 Avatar of Hakkar

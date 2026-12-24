@@ -12,10 +12,11 @@ local function findUnit(map, npc)
     end
 end
 
-local function amount(live, reference)
-    local n = live or reference
-    local digits = tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
-    return (live and "" or "~") .. digits
+local function amount(n)
+    if n < 1000 then return tostring(n) end
+    local unit, scale = "k", 1000
+    if n >= 999950 then unit, scale = "m", 1000000 end
+    return ("%.1f"):format(math.floor(n * 10 / scale + .5) / 10):gsub("%.0$", "") .. unit
 end
 
 local function values(tip, row, unit)
@@ -31,12 +32,11 @@ local function values(tip, row, unit)
         if mana and mana <= 100 then mana = nil end
     end
     if row[4] then tip:AddLine(row[4], 1, .86, .58, true) end
-    local line = "|cff80ed98Health  " .. amount(hp, row[1]) .. "|r"
+    local line = "|cff80ed98Health  " .. amount(hp or row[1]) .. "|r"
     if mana or hasMana then
-        line = line .. "    |cff81caffMana  " .. amount(mana, row[2]) .. "|r"
+        line = line .. "    |cff81caffMana  " .. amount(mana or row[2]) .. "|r"
     end
     tip:AddLine(line, 1, 1, 1, true)
-    return not hp or (hasMana and not mana)
 end
 
 -- A child of the tooltip follows the cursor and never catches map clicks.
@@ -92,6 +92,14 @@ local function portrait(tip, npc, unit)
         box:Show()
         return
     end
+    -- Jergosh uses a custom-skinned Orc character model. SetCreature can
+    -- return a valid mesh with completely white skin for this display.
+    if npc == 11518 then
+        box.icon:SetTexture("Interface\\AddOns\\AzerothRoutes\\Jergosh")
+        box.icon:Show()
+        box:Show()
+        return
+    end
     -- SetCreature depends on the 3.3.5a client's cache. Wait briefly for
     -- a real model and omit the frame if the client returns a placeholder.
     if not box.model then
@@ -119,16 +127,15 @@ local function portrait(tip, npc, unit)
 end
 
 function info.Add(tip, guide, boss)
-    local estimated, face, liveUnit
+    local face, liveUnit
     for _, npc in ipairs(boss[5]) do
         local row = stats[npc]
         if row then
             if guide:Difficulty() == 2 and row[3] then row = stats[row[3]] end
             local unit = findUnit(guide.map, npc)
             if not face or (unit and not liveUnit) then face, liveUnit = npc, unit end
-            if values(tip, row, unit) then estimated = true end
+            values(tip, row, unit)
         end
     end
-    if estimated then tip:AddLine("~ Estimated maximum at default rates.", .79, .8, .82, true) end
     if face then portrait(tip, face, liveUnit) end
 end

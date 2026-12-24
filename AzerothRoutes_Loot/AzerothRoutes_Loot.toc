@@ -1,0 +1,8 @@
+## Interface: 30300
+## Title: Azeroth Routes - Boss Loot
+## Notes: Item tables and loot browser for Classic and Burning Crusade bosses.
+## Version: 3.16.0-snapshot.7
+## LoadOnDemand: 1
+## OptionalDeps: AzerothRoutes
+LootData.lua
+Loot.lua

@@ -625,7 +625,25 @@ do
     function SetRaidTargetIconTexture(texture, index) texture.raidIcon = index end
     function methods:SetVertexColor(...) self.tint = {...} end
     function methods:SetTexCoord(...) self.uv = {...} end
-    function methods:ClearLines() self.lines = {} end
+    function methods:ClearLines() self.lines, self.range = {}, nil end
+    function methods:AddDoubleLine(name, range) self:AddLine(name); self.range = range end
+    function methods:SetOwner(owner) self.owner = owner end
+    function methods:IsOwned(owner) return self.owner == owner end
+    function methods:EnableMouse(value) self.mouse = value end
+    function methods:GetParent() return self.parent end
+    function GetItemInfo() end
+    function GetItemIcon() end
+    function GetItemQualityColor() return 1, 1, 1 end
+    local loads = 0
+    function LoadAddOn(name)
+        assert(name == "AzerothRoutes_Loot" and not AzerothRouteLootData)
+        loads = loads + 1
+        local root = parent..'../'..name..'/'
+        for line in io.lines(root..name..'.toc') do
+            if line:match('%.lua$') then dofile(root..line) end
+        end
+        return 1
+    end
     function methods:AddLine(s) self.lines = self.lines or {}; table.insert(self.lines,s) end
     function UIDropDownMenu_SetWidth(widget, width) widget.menuWidth = width end
     function methods:RegisterForClicks(...) self.clicks = {...} end
@@ -713,11 +731,26 @@ do
         end
         assert(backdrop and backdrop.layer == "BORDER" and backdrop.allPoints == plan)
         assert(plan.width == 990 and plan.height == 580)
-        assert(art and counter and rowCount == 0 and pinCount == 4 and button('Reset run'))
+        assert(art and counter and rowCount == 0 and pinCount == 5 and button('Reset run'))
         if done < 4 then assert(dotCount > 0, 'no route for '..guide.boss[1]) end
         if done == 4 then assert(dotCount == 0 and objective) end
     end
     checkRagefire(0)
+    local portal, focus
+    for _, obj in ipairs(objects) do
+        if obj.parent == plan and obj.kind == 'Button' and obj.index == 0 then portal = obj end
+        if obj.textValue == 'Target   •   Oggleflint' then focus = obj.parent end
+    end
+    assert(focus and not focus.mouse and portal and portal:IsShown())
+    portal.scripts.OnEnter(portal)
+    assert(#GameTooltip.lines == 1 and GameTooltip.lines[1] == '0yd')
+    click(portal)
+    assert(guide:Entrance() and trackerText("Return to entrance") and portal.selected:IsShown())
+    local summon = pin('Zelemar the Wrathful')
+    assert(summon.quest and summon.quest:IsShown() and summon.quest.textValue == '!')
+    click(summon)
+    pointerIs('Zelemar')
+    assert(not guide:Entrance() and not portal.selected:IsShown())
     -- Choosing a later boss works mid-run. Only combat events mark defeats.
     local tara, oggle = pin('Taragaman the Hungerer'), pin('Oggleflint')
     assert(not tara.number and tara.icon.raidIcon == 8 and tara.icon.tint[2] < .2)
@@ -725,13 +758,21 @@ do
     tara.scripts.OnEnter(tara)
     assert(GameTooltip.lines[2]:find('achievement'))
     local lines = table.concat(GameTooltip.lines, ' ')
-    assert(lines:find('Health  ~1,869') and not lines:find('Mana') and not lines:find(tara.boss[2],1,true))
-    assert(not lines:find('Right%-click') and #tara.clicks == 1 and tara.clicks[1] == 'LeftButtonUp')
+    assert(lines:find('Health  1%.9k') and not lines:find('Mana') and not lines:find(tara.boss[2],1,true))
+    assert(not lines:find('~') and not lines:find('Estimated') and GameTooltip.range == guide:Distance(1,2)..'yd')
+    assert(lines:find('Right%-click') and #tara.clicks == 2 and tara.clicks[2] == 'RightButtonUp')
+    assert(loads == 0 and not AzerothRouteLoot)
     click(tara)
     pointerIs('Taragaman')
     assert(tara.selected:IsShown() and not oggle.selected:IsShown())
     checkRagefire(0)
     click(tara, 'RightButton')
+    assert(loads == 1 and AzerothRouteLootData and AzerothRouteLoot)
+    local loot
+    for _, obj in ipairs(objects) do
+        if obj.item == 14148 then loot = obj.parent end
+    end
+    assert(loot and loot:IsShown() and loot.parent == panel, 'Taragaman loot missing')
     checkRagefire(0)
     pointerIs('Taragaman')
     assert(not guide:Done(tara.boss) and guide:Origin().index == 0)
@@ -740,9 +781,11 @@ do
     pointerIs('Oggleflint')
     assert(guide:Origin().index == 0 and tara.icon.raidIcon == 7 and tara.icon.width >= 36)
     tara.scripts.OnEnter(tara)
-    assert(GameTooltip.lines[2]:find('Defeated') and not table.concat(GameTooltip.lines):find('reopen'))
+    assert(not table.concat(GameTooltip.lines):find('Defeated') and not table.concat(GameTooltip.lines):find('reopen'))
     click(tara, 'RightButton')
+    assert(loads == 1 and loot:IsShown(), 'defeated bosses retain loot')
     click(tara)
+    assert(not loot:IsShown())
     assert(tara.icon.raidIcon == 7 and guide:Done(tara.boss))
     checkRagefire(1)
     pointerIs('Oggleflint')
@@ -764,7 +807,7 @@ do
     local b = pin('Jergosh the Invoker')
     b.scripts.OnEnter(b)
     assert(GameTooltip:IsShown())
-    assert(table.concat(GameTooltip.lines):find('Mana  ~1,712'))
+    assert(table.concat(GameTooltip.lines):find('Mana  1%.7k'))
     b.scripts.OnLeave(b)
     assert(not GameTooltip:IsShown())
     click(b)
@@ -774,7 +817,8 @@ do
     GameTooltip:ClearLines()
     tracker.scripts.OnEnter(tracker)
     local detail = table.concat(GameTooltip.lines)
-    assert(detail:find('Jergosh') and detail:find('Mana  ~1,712') and not detail:find(b.boss[2],1,true))
+    assert(detail:find('Jergosh') and detail:find('Mana  1%.7k') and not detail:find(b.boss[2],1,true))
+    assert(not detail:find('~') and not detail:find('estimate'))
     tracker.scripts.OnLeave(tracker)
     kill(11518)
     assert(guide:Done(b.boss))
@@ -834,6 +878,8 @@ do
     panel.scripts.OnHide(panel)
     ShowUIPanel(WorldMapFrame)
     checkRagefire(4)
+    click(portal)
+    assert(guide:Entrance() and trackerText("Return to entrance"), 'return after clearing')
     click(button('Reset run'))
     checkRagefire(0)
     pointerIs('Oggleflint')
@@ -859,7 +905,7 @@ do
     click(plan)
     assert(math.abs(guide:Origin().x-.25)<.001 and math.abs(guide:Origin().y-.5)<.001)
     local _, label = guide:Direction()
-    assert(label:match('Floor 1  •  From checkpoint  •  ~%d+ yd') and trackerText(label))
+    assert(label:match('^Floor 1    %d+yd$') and trackerText(label))
     setLocation('Karazhan', 'Karazhan', 'raid', 'Karazhan')
     fire('PLAYER_ENTERING_WORLD')
     assert(menu:IsShown() and not single:IsShown())
@@ -868,7 +914,10 @@ do
     assert(#entries == 10 and entries[10].text:find('Netherspace'))
     entries[10].func()
     plan.scripts.OnUpdate(plan, .1)
-    assert(guide.floor == 10 and not player:IsShown())
+    assert(guide.floor == 10 and not player:IsShown() and not portal:IsShown() and focus.mouse)
+    click(button('Entrance'))
+    assert(guide:Entrance() and guide.floor == 1 and portal.selected:IsShown())
+    entries[10].func()
     assert(menu.textValue == guide.map.floors[10].name)
     for _, o in ipairs(objects) do
         if o.parent == plan and o.boss and o:IsShown() then
@@ -879,6 +928,10 @@ do
     pointerIs('Prince Malchezaar')
     click(button('Follow player'))
     assert(guide.floor == 1 and player:IsShown() and guide.targetFloor == 10)
+    assert(focus.mouse)
+    click(focus)
+    assert(guide.floor == 10 and not focus.mouse)
+    click(button('Follow player'))
     -- Reuse the panel through every layout and verify that even clustered
     -- encounters keep distinct hit targets inside the texture.
     local layouts = 0
@@ -893,10 +946,14 @@ do
             assert(terrain.textureFile == ([[Interface\AddOns\AzerothRoutes\Interiors\%d-%d.tga]]):format(id,fi))
             local art = AzerothRouteFloorArt[id][fi]
             assert(backdrop.textureFile == [[Interface\AddOns\AzerothRoutes\Scene]]..art[4])
+            assert(portal:IsShown() == (floor.entry ~= nil), floor.name)
             local placed = {}
             for _, boss in ipairs(floor.bosses) do
                 local p = pin(boss[1])
                 assert(p.boss == boss and p.x >= 15 and p.x <= plan:GetWidth()-15 and p.y >= 15 and p.y <= plan:GetHeight()-15)
+                if floor.entry then
+                    assert(math.abs(p.x-portal.lastAnchor[4]) >= 34 or math.abs(p.y+portal.lastAnchor[5]) >= 34, 'boss overlaps entrance')
+                end
                 for _, other in ipairs(placed) do
                     assert(math.abs(p.x-other.x) >= 30 or math.abs(p.y-other.y) >= 30, boss[1])
                 end
