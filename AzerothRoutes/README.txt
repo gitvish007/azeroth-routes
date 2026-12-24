@@ -1,4 +1,4 @@
-Azeroth Routes 3.16.0-snapshot.4 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes 3.16.0-snapshot.5 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -138,7 +138,7 @@ Outdoor navigation and full achievement scans pause inside an instance.
 A combat listener records boss credit when a repeat is queued for this
 instance type. Leaving refreshes your credit and resumes your outdoor route.
 
-Internal maps (3.16.0-snapshot.4)
+Internal maps (3.16.0-snapshot.5)
 Open /aroute options and check Internal maps on any tab. This optional
 feature covers Classic and Burning Crusade dungeons and raids as they
 appear in WoW 3.3.5a, including Onyxia's Lair. Boss pins appear on the
@@ -146,6 +146,9 @@ instance map, keeping the minimap clear.
 
 • Enable Internal maps before entering the portal. Press M inside to see
   the floor plan. World map and Instance map switch views.
+• The plan stays north-up. Look for the compass, entrance label and yard
+  scale where space permits. Raised edges and shadows show depth. Lava is
+  orange and water is blue. The scenery around the floor is decorative.
 • Hover over a skull to see its name and a tip. Left-click any skull to
   route from your marker, even if you skipped a boss. Automatic targeting
   skips optional encounters. You can still select them yourself.

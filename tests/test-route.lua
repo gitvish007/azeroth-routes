@@ -680,7 +680,7 @@ do
             end
         end
     end
-    local terrain
+    local terrain, backdrop
     local function checkRagefire(done)
         checkLayers()
         local art, counter, objective, rowCount, pinCount, dotCount = false, false, false, 0, 0, 0
@@ -689,6 +689,8 @@ do
                 if o.textureFile == [[Interface\AddOns\AzerothRoutes\Interiors\389-1.tga]] then
                     terrain = o
                     art = o.allPoints == plan and o.layer == 'ARTWORK'
+                elseif o.textureFile == [[Interface\AddOns\AzerothRoutes\SceneEmber]] then
+                    backdrop = o
                 elseif o.boss then
                     rowCount = rowCount + 1
                 elseif o.textValue == ('%d / 4 defeated'):format(done) then
@@ -701,6 +703,8 @@ do
                 objective = o.parent:IsShown()
             end
         end
+        assert(backdrop and backdrop.layer == "BORDER" and backdrop.allPoints == plan)
+        assert(plan.width == 990 and plan.height == 580)
         assert(art and counter and rowCount == 0 and pinCount == 4 and button('Reset run'))
         if done < 4 then assert(dotCount > 0, 'no route for '..guide.boss[1]) end
         if done == 4 then assert(dotCount == 0 and objective) end
@@ -808,7 +812,7 @@ do
     end
     click(switch)
     panel.scripts.OnHide(panel)
-    assert(terrain.textureFile == nil)
+    assert(terrain.textureFile == nil and backdrop.textureFile == nil)
     click(switch)
     checkRagefire(4)
     WorldMapFrame:Hide()
@@ -831,7 +835,8 @@ do
     fire('PLAYER_ENTERING_WORLD')
     assert(not guide:Automatic() and player:IsShown() and handlers.MINIMAP_PING)
     function GetCursorPosition()
-        return 2 * (40 + plan:GetWidth()*.25), 2 * (650 - plan:GetWidth()*(.5-terrain.uv[3]))
+        local art = AzerothRouteFloorArt[33][1]
+        return 2 * (40 + art[1] + art[3]*.25), 2 * (650 - art[2] - art[3]*.5)
     end
     function plan:GetLeft() return 40 end
     function plan:GetTop() return 650 end
@@ -869,6 +874,8 @@ do
             guide:Browse(fi)
             checkLayers()
             assert(terrain.textureFile == ([[Interface\AddOns\AzerothRoutes\Interiors\%d-%d.tga]]):format(id,fi))
+            local art = AzerothRouteFloorArt[id][fi]
+            assert(backdrop.textureFile == [[Interface\AddOns\AzerothRoutes\Scene]]..art[4])
             local placed = {}
             for _, boss in ipairs(floor.bosses) do
                 local p = pin(boss[1])

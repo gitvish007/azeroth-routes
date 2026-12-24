@@ -46,8 +46,9 @@ Entering a dungeon or raid pauses outdoor navigation and full achievement scans.
 
 ### Internal maps in the 3.16 snapshots
 
-[Download Snapshot 4 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0-snapshot.4/AzerothRoutes-v3.16.0-snapshot.4-WoW-3.3.5a.zip). Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
+[Download Snapshot 5 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0-snapshot.5/AzerothRoutes-v3.16.0-snapshot.5-WoW-3.3.5a.zip). Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
 
+- **Read the floor plan.** The map stays north-up. Raised edges and shadows show changes in elevation. Orange marks lava and blue marks water. Look for the entrance label, compass and yard scale where there’s space. The illustrated scenery around the floor is decorative.
 - **Choose any boss.** Hover over a skull for the boss name and a short tip. Left-click it to draw a route from your player marker. You can skip bosses, double back or choose an optional encounter. Automatic navigation skips optional bosses.
 - **Red skulls** mark bosses required for achievement credit. In Ragefire Chasm, Taragaman the Hungerer has the red skull. Some achievements have several required bosses.
 - **A large X** marks an encounter defeated during this visit. Right-click a skull to mark it defeated or an X to reopen it. Neither action changes your location. The floor counter is separate from your character’s permanent achievement.
@@ -140,7 +141,7 @@ for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 
 ### Publishing snapshots
 
-Give each new test build a unique version such as `3.16.0-snapshot.4` in the add-on manifest and bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.4` in this example). Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
+Give each new test build a unique version such as `3.16.0-snapshot.5` in the add-on manifest and bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.5` in this example). Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
 
 ### Route data
 
@@ -148,7 +149,7 @@ The routes track 960 objectives across 879 exploration stops, 58 dungeon entranc
 
 ### Interior data
 
-`AzerothRoutes/InteriorData.lua` groups encounters by instance ID and floor. Each north-up plan in `Interiors/<id>-<floor>.tga` is a 512 × 512 texture drawn from [navigation polygons](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/mmaps). The plans group nearby walkways by encounter and elevation, so stairs, overlapping rooms and some boundaries are approximate. Pins for patrols, random encounters and summons mark a representative location or trigger.
+`AzerothRoutes/InteriorData.lua` groups encounters by instance ID and floor. Each north-up plan in `Interiors/<id>-<floor>.tga` is a transparent 1024 × 512 relief texture drawn from [navigation polygons](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/mmaps). The [artwork build guide](tools/README.md) describes how to regenerate the maps and their placement data. The plans group nearby walkways by encounter and elevation, so stairs, overlapping rooms and some boundaries are approximate. Pins for patrols, random encounters and summons mark a representative location or trigger.
 
 Encounter IDs, entrance locations and boss positions use [AzerothCore world data](https://github.com/azerothcore/azerothcore-wotlk/tree/master/data/sql/base/db_world) and [encounter scripts](https://github.com/azerothcore/azerothcore-wotlk/tree/master/src/server/scripts). Optional coordinate transforms use [WDM map bounds](https://github.com/Trimitor/WDM-patch). The snapshot needs no client patch or external add-on.
 

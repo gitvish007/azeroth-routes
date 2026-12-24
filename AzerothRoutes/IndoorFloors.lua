@@ -221,16 +221,6 @@ function floors.Supported(id)
     return terrain[id] ~= nil
 end
 
--- Fit wide maps to the space between the header and footer without
--- stretching the floor or cropping any walkable rows.
-function floors.VerticalBounds(id, fi)
-    local rows = terrain[id][fi]
-    local first, last = 1, #rows
-    while rows[first] == "" do first = first + 1 end
-    while rows[last] == "" do last = last - 1 end
-    return math.max(0, (first - 1) / #rows - .045), math.min(1, last / #rows + .045)
-end
-
 local function contains(row, x, margin)
     if not row then return false end
     for i = 1, #row, 4 do

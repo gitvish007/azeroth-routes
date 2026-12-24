@@ -71,9 +71,9 @@ for id, map in pairs(atlas) do
         floors = floors + 1
         local image = assert(io.open(root..'Interiors/'..id..'-'..fi..'.tga', 'rb'))
         local header = image:read(18)
-        assert(#header == 18 and header:byte(3) == 2 and header:byte(17) == 24, 'expected uncompressed RGB')
-        assert(header:sub(13,16) == string.char(0,2,0,2), 'expected a 512 by 512 plan')
-        assert(image:seek('end') >= 18 + 512 * 512 * 3, 'truncated plan')
+        assert(#header == 18 and header:byte(3) == 2 and header:byte(17) == 32 and header:byte(18) == 8, 'expected uncompressed RGBA')
+        assert(header:sub(13,16) == string.char(0,4,0,2), 'expected a 1024 by 512 plan')
+        assert(image:seek('end') == 18 + 1024 * 512 * 4, 'truncated plan')
         image:close()
         assert(#floor.name > 0 and floor.size > 0 and floor.west and floor.north)
         if floor.entry then inside(unpack(floor.entry)) end

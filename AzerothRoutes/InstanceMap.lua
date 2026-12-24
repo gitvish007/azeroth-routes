@@ -1,12 +1,23 @@
 -- Draw the instance guide inside the regular map. Coordinates are fractions
--- of the original north-up plan, even when we trim its top/bottom margins.
+-- of the original north-up plan. Art and navigation use the same projection.
 local view = {}
 AzerothRouteInstanceMap = view
 local guide, routing = AzerothRouteInstances, AzerothRouteIndoorRouting
 local panel, switch, plan, terrain, title, menu, heading, objective, status
 local player, followButton, manualFloor, focus, reset
 local pins, dots = {}, {}
-local height, side, top = 580, 580, 0
+local width, height = 990, 580
+local left, top, side, scene
+local compass, north, scaleBar, entrance, leader
+
+local function project(x, y)
+    return left + x * side, top + y * side
+end
+
+local function unproject(px, py)
+    return (px - left) / side, (py - top) / side
+end
+
 local gold, ivory, muted = {1, .8, .26}, {.96, .94, .85}, {.68, .75, .79}
 local lastFloor, lastX, lastY, lastDraw, sinceUpdate
 
@@ -35,6 +46,78 @@ local function text(parent, x, y, w, h, font, color, justify)
     label:SetJustifyH(justify or "LEFT")
     label:SetTextColor(unpack(color or ivory))
     return label
+end
+
+-- The renderer reserves free space for these details on each floor. Keep
+-- the compass, distance bar and entrance label below interactive markers.
+local function line(parent, x, y, w, h, color)
+    local t = parent:CreateTexture(nil, "OVERLAY")
+    t:SetTexture(unpack(color))
+    t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    t:SetWidth(w)
+    t:SetHeight(h)
+    return t
+end
+
+local function buildDetails()
+    local brass = {.93, .76, .48, .93}
+    local shadow = {.05, .035, .03, .82}
+    line(panel, 6, 42, width, 1, {.83, .61, .32, .7})
+    line(panel, 6, 623, width, 1, {.83, .61, .32, .7})
+    compass = plan:CreateTexture(nil, "BORDER")
+    compass:SetTexture("Interface\\AddOns\\AzerothRoutes\\Compass")
+    compass:SetPoint("TOPRIGHT", plan, "TOPRIGHT", -14, -20)
+    compass:SetWidth(76)
+    compass:SetHeight(76)
+    north = text(plan, width-72, 7, 40, 20, "GameFontNormalSmall", brass, "CENTER")
+    north:SetText("N")
+    scaleBar = box(plan, 130, 42, 12, height-54)
+    scaleBar:EnableMouse(false)
+    fill(scaleBar, "BACKGROUND", .045, .032, .03, .68)
+    scaleBar.label = text(scaleBar, 0, 0, 130, 23, "GameFontHighlightSmall", ivory, "CENTER")
+    scaleBar.rule = line(scaleBar, 0, 28, 80, 2, brass)
+    scaleBar.left = line(scaleBar, 0, 24, 2, 9, brass)
+    scaleBar.right = line(scaleBar, 0, 24, 2, 9, brass)
+    line(scaleBar, 64, 26, 2, 7, brass)
+    entrance = box(plan, 82, 22, 0, 0)
+    entrance:EnableMouse(false)
+    fill(entrance, "BACKGROUND", unpack(shadow))
+    text(entrance, 0, 0, 82, 22, "GameFontHighlightSmall", brass, "CENTER"):SetText("Entrance")
+    leader = line(plan, 0, 0, 1, 1, brass)
+end
+
+local function at(obj, parent, x, y)
+    obj:ClearAllPoints()
+    obj:SetPoint("CENTER", parent, "TOPLEFT", x, -y)
+end
+
+local function details(art, floor)
+    if art[5] then compass:Show(); north:Show() else compass:Hide(); north:Hide() end
+    if art[6] then
+        local unit = side / floor.size
+        local yards = 1
+        for _, step in ipairs({2, 5, 10, 20, 25, 50, 75, 100, 150, 200, 250, 500}) do
+            if step * unit > 108 then break end
+            yards = step
+        end
+        local half = yards * unit / 2
+        scaleBar.label:SetText(yards .. " yd")
+        scaleBar.rule:SetWidth(2*half)
+        at(scaleBar.rule, scaleBar, 65, 29)
+        at(scaleBar.left, scaleBar, 65-half, 29)
+        at(scaleBar.right, scaleBar, 65+half, 29)
+        scaleBar:Show()
+    else scaleBar:Hide() end
+    if floor.entry and art[7] > 0 then
+        local px, py = project(unpack(floor.entry))
+        local sign = art[7] < px and -1 or 1
+        local a, b = px + sign*14, art[7] - sign*41
+        at(entrance, plan, art[7], py)
+        at(leader, plan, (a+b)/2, py)
+        leader:SetWidth(math.abs(b-a))
+        entrance:Show()
+        leader:Show()
+    else entrance:Hide(); leader:Hide() end
 end
 
 local function hideTip()
@@ -118,10 +201,10 @@ local function showBoss(n, index, boss)
     if boss == guide.boss then pin.selected:Show() else pin.selected:Hide() end
     -- Separate crowded hit areas while keeping the true encounter location
     -- in the graph. The final dots connect to the displayed icon.
-    local px, py = boss[3] * side, (boss[4] - top) * side
+    local px, py = project(boss[3], boss[4])
     local x, y = px, py
     for step = 1, 64 do
-        local free = x >= 16 and y >= 16 and x <= side - 16 and y <= height - 16
+        local free = x >= 16 and y >= 16 and x <= width - 16 and y <= height - 16
         for other = 1, n - 1 do
             if math.abs(pins[other].x - x) < 31 and math.abs(pins[other].y - y) < 31 then free = false end
         end
@@ -139,16 +222,17 @@ end
 
 local targetPin
 local function dot(n, x, y, kind)
-    if x < 0 or x > side or y < 0 or y > height then return n end
+    if x < 0 or x > width or y < 0 or y > height then return n end
     n = n + 1
     local d = dots[n]
     if not d then
         d = plan:CreateTexture(nil, "ARTWORK")
-        d:SetWidth(5)
-        d:SetHeight(5)
+        d:SetWidth(8)
+        d:SetHeight(8)
+        d:SetTexture("Interface\\AddOns\\AzerothRoutes\\Trail")
         dots[n] = d
     end
-    if kind then d:SetTexture(1, .69, .12, 1) else d:SetTexture(.22, .96, 1, 1) end
+    if kind then d:SetVertexColor(1, .75, .14, 1) else d:SetVertexColor(.22, 1, 1, 1) end
     d:ClearAllPoints()
     d:SetPoint("CENTER", plan, "TOPLEFT", x, -y)
     d:Show()
@@ -163,12 +247,13 @@ local function drawRoute(fi, x, y)
         if leg.floor == guide.floor then
             if leg.exit then exit = exit or leg.exit end
             if leg == path[#path] and targetPin then
-                leg[#leg+1], leg[#leg+2] = targetPin.x / side, top + targetPin.y / side
+                leg[#leg+1], leg[#leg+2] = unproject(targetPin.x, targetPin.y)
             end
             local gap = 0
             for i = 3, #leg, 2 do
-                local ax, ay = leg[i-2] * side, (leg[i-1] - top) * side
-                local dx, dy = leg[i] * side - ax, (leg[i+1] - top) * side - ay
+                local ax, ay = project(leg[i-2], leg[i-1])
+                local bx, by = project(leg[i], leg[i+1])
+                local dx, dy = bx - ax, by - ay
                 local length = math.sqrt(dx*dx + dy*dy)
                 while gap < length do
                     used = dot(used, ax + gap*dx/length, ay + gap*dy/length, leg.kind)
@@ -212,6 +297,8 @@ local function layout()
     setLevel(panel, (WORLDMAP_POI_FRAMELEVEL or 100) + 5)
     local content = panel:GetFrameLevel() + 1
     setLevel(plan, content)
+    setLevel(entrance, content + 1)
+    setLevel(scaleBar, content + 1)
     setLevel(menu, content)
     setLevel(AzerothRoutesFloorMenuButton, content + 1)
     setLevel(focus, content)
@@ -227,7 +314,8 @@ end
 -- Keep the player above boss pins without intercepting clicks. The atlas is
 -- north-up even if the player's minimap rotates. The sprite sheet runs clockwise.
 local function drawPlayer(fi, x, y, facing)
-    if fi ~= guide.floor or not x or not y or not facing or x < 0 or x > 1 or y < top or y > top + height / side then
+    local px, py = project(x or 0, y or 0)
+    if fi ~= guide.floor or not x or not y or not facing or px < 0 or px > width or py < 0 or py > height then
         if player then player:Hide() end
         return
     end
@@ -241,7 +329,7 @@ local function drawPlayer(fi, x, y, facing)
         player.arrow:SetAllPoints(player)
         player.arrow:SetTexture("Interface\\AddOns\\AzerothRoutes\\Pointer")
     end
-    local px, py = x * side, (top - y) * side
+    py = -py
     if player.x ~= px or player.y ~= py then
         player:ClearAllPoints()
         player:SetPoint("CENTER", plan, "TOPLEFT", px, py)
@@ -282,10 +370,13 @@ local function build()
     panel:SetPoint("CENTER", WorldMapButton, "CENTER", 0, 0)
     panel:EnableMouse(true)
     panel:Hide()
-    fill(panel, "BACKGROUND", .04, .064, .08, 1)
-    fill(panel, "BORDER", .075, .115, .135, 1, 3)
+    fill(panel, "BACKGROUND", .08, .066, .06, 1)
     title = text(panel, 18, 3, 302, 38, "GameFontNormalLarge", gold)
-    plan = box(panel, side, height, 0, 0, "Button")
+    plan = box(panel, width, height, 6, 43, "Button")
+    scene = panel:CreateTexture(nil, "BORDER")
+    scene:SetAllPoints(plan)
+    scene:SetVertexColor(.76, .76, .76, 1)
+    buildDetails()
     terrain = panel:CreateTexture(nil, "ARTWORK")
     terrain:SetAllPoints(plan)
     plan:RegisterForClicks("LeftButtonUp")
@@ -293,7 +384,7 @@ local function build()
         if guide:Automatic() then return end
         local x, y = GetCursorPosition()
         local scale = self:GetEffectiveScale()
-        guide:Checkpoint((x / scale - self:GetLeft()) / side, top + (self:GetTop() - y / scale) / side)
+        guide:Checkpoint(unproject(x / scale - self:GetLeft(), self:GetTop() - y / scale))
     end)
 
     menu = CreateFrame("Frame", "AzerothRoutesFloorMenu", panel, "UIDropDownMenuTemplate")
@@ -335,6 +426,7 @@ local function build()
     panel:SetScript("OnHide", function()
         plan:SetScript("OnUpdate", nil)
         if player then player:Hide() end
+        scene:SetTexture(nil)
         terrain:SetTexture(nil)
         routing.Clear()
     end)
@@ -354,14 +446,11 @@ function view:Refresh()
     if viewed and guide.map.floors[viewed] then guide.floor = viewed end
     local floor, boss = guide.map.floors[guide.floor], guide.boss
     title:SetText(guide.map.name)
-    local low, high = AzerothRouteIndoorFloors.VerticalBounds(guide.id, guide.floor)
-    side = math.min(990, height / (high - low))
-    top = math.max(0, math.min(1 - height / side, (low + high - height / side) / 2))
-    plan:ClearAllPoints()
-    plan:SetWidth(side)
-    plan:SetPoint("TOP", panel, "TOP", 0, -43)
+    local art = AzerothRouteFloorArt[guide.id][guide.floor]
+    left, top, side = art[1], art[2], art[3]
+    scene:SetTexture("Interface\\AddOns\\AzerothRoutes\\Scene" .. art[4])
     terrain:SetTexture(("Interface\\AddOns\\AzerothRoutes\\Interiors\\%d-%d.tga"):format(guide.id, guide.floor))
-    terrain:SetTexCoord(0, 1, top, top + height / side)
+    details(art, floor)
     if #guide.map.floors > 1 then
         menu:Show()
         UIDropDownMenu_SetText(menu, floor.name)
@@ -411,6 +500,7 @@ function view:Close()
     panel:Hide()
     plan:SetScript("OnUpdate", nil)
     if player then player:Hide() end
+    scene:SetTexture(nil)
     terrain:SetTexture(nil)
     routing.Clear()
 end
