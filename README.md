@@ -8,7 +8,7 @@ For a walkthrough of tracking, map controls and chat commands, see the [Azeroth 
 
 For the stable build, download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gitvish007/azeroth-routes/releases/latest).
 
-For testing, choose a numbered **Pre-release** on [GitHub Releases](https://github.com/gitvish007/azeroth-routes/releases). Download the `AzerothRoutes-…-WoW-3.3.5a.zip` asset. The **Source code** archives contain the development repository.
+For testing, open [numbered pre-releases](https://github.com/gitvish007/azeroth-routes/releases?q=prerelease%3Atrue) and download the newest `AzerothRoutes-…-WoW-3.3.5a.zip` under **Assets**. The **Source code** archives contain the development repository.
 
 Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection.
 
@@ -46,9 +46,9 @@ The window starts locked and still opens the target map when clicked. To move it
 
 Entering a dungeon or raid pauses outdoor navigation and full achievement scans. A lightweight combat listener can record queued repeats of the current instance type. On exit the add-on refreshes credit and resumes your outdoor route.
 
-### Internal maps in the 3.16 snapshots
+### Internal maps
 
-[Download Snapshot 9 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0-snapshot.9/AzerothRoutes-v3.16.0-snapshot.9-WoW-3.3.5a.zip). Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
+Install a [3.16 test build](https://github.com/gitvish007/azeroth-routes/releases?q=prerelease%3Atrue) or a later release. Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
 
 - **Read the floor plan.** The map stays north-up. Raised edges and shadows show changes in elevation. Orange marks lava and blue marks water. The emerald arch marks the entrance. A yard scale appears where there’s space. The illustrated scenery around the floor is decorative.
 - **Choose any boss.** Left-click a skull to draw a route from your player marker. If you join mid-run, select the boss your group is heading to. You can skip bosses, double back or choose an optional encounter. Automatic navigation skips optional bosses.
@@ -141,15 +141,29 @@ Names work across all four continents. Shift-right-click a zone-map pin to resto
 
 ## Build and test
 
-Run `python3 tools/package.py` from the repository to create an installable ZIP under `dist/`. Run the Lua 5.1 tests from the repository root.
+Install Python 3.9+ and Lua 5.1. From the repository root run the same build used by GitHub Actions.
 
 ```sh
-for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
+python3 tools/build.py
 ```
 
-### Publishing snapshots
+The command runs Python tests, runs all Lua suites on the source, packages the add-on and repeats the Lua suites on the extracted ZIP. It writes the verified ZIP under `dist/`. If needed, use `--lua /path/to/lua` or set `LUA`. To test a specific package version locally, add `--version 3.16.0-snapshot.10`. This only changes the files inside the ZIP.
 
-Give each new test build a unique version such as `3.16.0-snapshot.9` in the add-on manifest and the bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.9` in this example). Use only the add-on name and tag for the title, for example `Azeroth Routes v3.16.0-snapshot.9`. Put the summary and changelog in the release notes. Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
+### Automatic snapshots
+
+Pull requests and pushes to other branches run read-only checks. Every push to `main` runs [Publish snapshot](https://github.com/gitvish007/azeroth-routes/actions/workflows/snapshot.yml). After the checks pass, it creates a numbered pre-release for the pushed commit and verifies the uploaded ZIP. The latest stable download stays unchanged. Published tags and assets are preserved.
+
+Keep the source manifest and bundled README on the same development version, such as `3.16.0-dev`. The workflow increments the largest snapshot number for that series. After a stable release it starts the next patch at snapshot 1 unless you choose a higher development version. To start a new minor series, change both source versions together.
+
+If a build fails, inspect the Actions log. Rerunning a completed snapshot checks its existing ZIP. If an interrupted upload leaves a draft, check its tag and assets before cleaning up that unpublished draft and retrying. Never replace a published build.
+
+### Approve a stable release
+
+1. Test the numbered pre-release in game and note its exact tag.
+2. Sign in as `gitvish007`, open [Publish stable release](https://github.com/gitvish007/azeroth-routes/actions/workflows/release.yml) and select **Run workflow** on `main`.
+3. Enter the tested snapshot tag and type the matching stable tag to approve publication. For example, `v3.16.0-snapshot.10` pairs with `v3.16.0`. Selecting **Run workflow** submits your approval.
+
+The workflow builds the selected snapshot commit, checks its public pre-release ZIP, and allows only version text to change in the manifest and bundled README. It publishes the new stable ZIP and marks it **Latest**. A rerun requires a fresh manual approval. This workflow supports the current single-folder packaging layout introduced with Snapshot 8. CurseForge publishing remains separate.
 
 ### Route data
 

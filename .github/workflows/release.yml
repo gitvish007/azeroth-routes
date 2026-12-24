@@ -1,0 +1,48 @@
+name: Publish stable release
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: 'Tested pre-release tag, e.g. v3.16.0-snapshot.10'
+        required: true
+        type: string
+      approve:
+        description: 'Type the matching stable tag to approve public release, e.g. v3.16.0'
+        required: true
+        type: string
+
+# Serialize tag selection and keep pending pushes when several arrive together.
+concurrency:
+  group: azeroth-routes-publish
+  queue: max
+
+permissions: {}
+
+jobs:
+  stable:
+    if: >-
+      github.repository == 'gitvish007/azeroth-routes' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor_id == github.repository_owner_id &&
+      github.triggering_actor == github.repository_owner &&
+      github.run_attempt == '1'
+    env:
+      APPROVED_SNAPSHOT: ${{ inputs.snapshot }}
+      APPROVED_TAG: ${{ inputs.approve }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Lua 5.1
+        run: sudo apt-get update -qq && sudo apt-get install -y lua5.1
+      - name: Build and test the selected commit
+        run: python3 tools/release.py build
+      - name: Publish and verify the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/release.py publish
