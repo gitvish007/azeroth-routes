@@ -9,7 +9,7 @@ local function finite(x)
     return type(x) == "number" and x == x and math.abs(x) < math.huge
 end
 
-function position.Supports(id)
+function position.Pilot(id)
     return id == 389 or id == 543 or id == 532
 end
 
@@ -30,6 +30,10 @@ end
 
 local function centerPing(s)
     if guard or s.saved.sent or not Minimap or not Minimap.PingLocation then return end
+    if not position.Pilot(s.id) then return end
+    -- A real ping is broadcast to the group even if locally silenced.
+    if (GetNumPartyMembers and GetNumPartyMembers() > 0)
+       or (GetNumRaidMembers and GetNumRaidMembers() > 0) then return end
     if (SpellIsTargeting and SpellIsTargeting()) or (InCombatLockdown and InCombatLockdown()) then return end
     local frame = MinimapPing
     if not frame or not frame.GetScript or not frame.SetScript
@@ -231,11 +235,14 @@ end
 
 function position.Start(id, run, native)
     position.Stop()
-    if not position.Supports(id) then return end
+    if not floors.Supported(id) then return end
     local p = run.indoor
     if type(p) ~= "table" or not finite(p.west) or not finite(p.north) or not AzerothRouteInteriors[id].floors[p.floor] then
-        local f = AzerothRouteInteriors[id].floors[1]
-        p = {west = f.west - f.entry[1]*f.size, north = f.north - f.entry[2]*f.size, floor = 1}
+        local origin = run.origin
+        local fi = origin and origin.floor or 1
+        local f = AzerothRouteInteriors[id].floors[fi]
+        local x, y = origin and origin.x or f.entry[1], origin and origin.y or f.entry[2]
+        p = {west = f.west - x*f.size, north = f.north - y*f.size, floor = fi}
         -- The Karazhan service door arrives at the Broken Stair.
         if id == 532 and ((GetSubZoneText and GetSubZoneText() == "The Broken Stair")
             or (GetMinimapZoneText and GetMinimapZoneText() == "The Broken Stair")) then
@@ -252,6 +259,17 @@ function position.Start(id, run, native)
     for _, event in ipairs(events) do driver:RegisterEvent(event) end
     driver:SetScript("OnUpdate", onUpdate)
     sample(active, 0)
+end
+
+-- Correct the estimate when a player explicitly chooses an entrance or
+-- sets a checkpoint. A boss checklist edit never calls this function.
+function position.Anchor(origin)
+    local s = active
+    if not s or not origin or position.Pilot(s.id) then return end
+    local f, p = AzerothRouteInteriors[s.id].floors[origin.floor], s.saved
+    p.floor = origin.floor
+    p.west, p.north = f.west - origin.x*f.size, f.north - origin.y*f.size
+    s.x, s.reliable, s.drift = nil, false, 0
 end
 
 function position.Get()
@@ -272,4 +290,5 @@ function position.Encounter(fi, boss)
     if s.drift > 4 then
         p.west, p.north, s.drift = w, n, 0
     end
+    return true
 end

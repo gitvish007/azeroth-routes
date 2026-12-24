@@ -52,8 +52,11 @@ function Minimap:PingLocation(u, v)
 end
 
 dofile(root .. "InteriorData.lua")
+dofile(root .. "IndoorTerrain.lua")
 dofile(root .. "IndoorFloors.lua")
 dofile(root .. "IndoorPosition.lua")
+dofile(root .. "IndoorPaths.lua")
+dofile(root .. "IndoorRouting.lua")
 local pos = AzerothRouteIndoorPosition
 local function reset()
     pos.Stop()
@@ -140,8 +143,8 @@ do
     local floor = AzerothRouteInteriors[389].floors[1]
     local startW, startN = pos.Get()
     local west, north = startW, startN
-    local path = floor.bosses[1].path
-    for i = 1, #path, 2 do
+    local path = AzerothRouteIndoorRouting.Path(389, 1, floor.entry[1], floor.entry[2], 1, 1)[1]
+    for i = 3, #path, 2 do
         local dw = floor.west - floor.size * path[i] - west
         local dn = floor.north - floor.size * path[i+1] - north
         local length = math.sqrt(dw*dw + dn*dn)
@@ -296,6 +299,25 @@ at(nativeWest, nativeNorth, 7)
 pos.Encounter(1, AzerothRouteInteriors[532].floors[1].bosses[1])
 at(nativeWest, nativeNorth, 7)
 assert(pings == 0)
+-- Other maps also get a moving estimate and never send a ping.
+reset()
 pos.Start(34, {}, native)
+local w, n = pos.Get()
+x, speed = x - .7/300, 7
+tick()
+at(w-.7, n, 1)
+x, y = nil, nil
+tick(30)
+assert(pings == 0)
+for _,group in ipairs({"party","raid"}) do
+    reset()
+    function GetNumPartyMembers() return group == "party" and 4 or 0 end
+    function GetNumRaidMembers() return group == "raid" and 20 or 0 end
+    x, y = nil, nil
+    pos.Start(389, {}, native)
+    tick(30)
+    assert(pos.Get() and pings == 0 and sounds == 0)
+end
+pos.Start(99999, {}, native)
 assert(not pos.Get() and not sampler.scripts.OnUpdate and not next(sampler.events))
 print("Passed passive and rotated positioning, native coordinates and silent one-ping fallback.")

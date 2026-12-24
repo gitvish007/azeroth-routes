@@ -184,6 +184,18 @@ end
 runs.CreatureID = creatureID
 runs.DamageEvents = damageEvents
 
+-- Highlight every encounter contributing to a clear, including shared pins
+-- and separate wings. A required boss need not be the last boss on a map.
+function runs.IsCreditBoss(instanceID, boss)
+    local map = AzerothRouteInteriors[instanceID]
+    if not map then return false end
+    for _, npc in ipairs(boss[5]) do
+        local entry = map.variants[npc] or normalEntry[npc] or npc
+        if entry > 0 and byCriterion[entry] then return true end
+    end
+    return false
+end
+
 local function inInstance(expected)
     local inside, kind = IsInInstance()
     return inside and kind == expected

@@ -385,7 +385,7 @@ function pointer:Initialize(savedSettings, onClick)
                 if instance:Automatic() then
                     GameTooltip:AddLine("The arrow points toward the boss. Open the map to see your floor and the route.", 1, 0.87, 0.58, true)
                 else
-                    GameTooltip:AddLine("Without live coordinates, the arrow points from the listed checkpoint. Click your position on the map to update it.", 1, 0.87, 0.58, true)
+                    GameTooltip:AddLine("Open the map to see the route. Click empty terrain to correct your position.", 1, 0.87, 0.58, true)
                 end
             end
         elseif target then
@@ -418,7 +418,7 @@ function pointer:Instance(guide, enabled)
     instance = guide
     if not guide or not enabled then frame:Hide(); return end
     if guide.boss then
-        heading:SetText(("Next #%d  %s"):format(guide.targetIndex, guide.boss[1]))
+        heading:SetText("Next  " .. guide.boss[1])
     else
         heading:SetText("Boss route complete")
     end

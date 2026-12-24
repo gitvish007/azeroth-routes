@@ -3,6 +3,7 @@
 local root = arg[1] or 'AzerothRoutes/'
 dofile(root .. 'InteriorData.lua')
 dofile(root .. 'IndoorFloors.lua')
+dofile(root .. 'IndoorPaths.lua')
 local floors = AzerothRouteIndoorFloors
 local atlas = AzerothRouteInteriors
 
@@ -21,11 +22,6 @@ for _, id in ipairs({389, 543, 532}) do
             local west, north = point(f, b[3], b[4])
             assert(floors.Walkable(id, fi, west, north), b[1])
             assert(floors.Resolve(id, west, north) == fi, b[1])
-            if b.path then
-                for i = 1, #b.path, 2 do
-                    assert(floors.Walkable(id, fi, point(f, b.path[i], b.path[i+1])), b[1])
-                end
-            end
         end
         assert(not floors.Walkable(id, fi, f.west, f.north))
         assert(not floors.Walkable(id, fi, f.west + 10, f.north + 10))
@@ -52,6 +48,8 @@ assert(floors.Resolve(532, west, north, 5, 'Netherspace') == 5, 'ignore stale ro
 assert(floors.Resolve(532, -1996.85, -11040.1, 1, 'The Broken Stair') == 1)
 assert(floors.Walkable(532, 1, -1996.85, -11040.1), 'service entrance')
 assert(floors.Resolve(532, 0, 0, 9) == 9, 'keep the last floor in an unmapped gap')
+-- Karazhan has a direct connection from floor 3 to the Menagerie.
+assert(floors.Resolve(532, -1908.56, -11169.09, 3) == 5)
 assert(not floors.Resolve(189, west, north, 1))
 assert(not floors.Walkable(189, 1, west, north))
 print('Passed pilot terrain, bridge transitions and overlapping Karazhan floors.')

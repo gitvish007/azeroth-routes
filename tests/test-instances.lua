@@ -3,6 +3,8 @@ local root = arg[1] or 'AzerothRoutes/'
 dofile(root..'Data.lua')
 dofile(root..'DungeonRuns.lua')
 dofile(root..'InteriorData.lua')
+dofile(root..'IndoorTerrain.lua')
+dofile(root..'IndoorPaths.lua')
 dofile(root..'IndoorFloors.lua')
 dofile(root..'IndoorPosition.lua')
 local noop = function() end
@@ -26,6 +28,7 @@ AzerothRoutePointer, AzerothRouteInstanceMap = pointer, view
 function pointer:Instance(guide, enabled) self.guide, self.enabled = guide, enabled end
 function view:Enter() self.entries = self.entries + 1 end
 function view:Refresh() self.updates = self.updates + 1 end
+function view:ManualFloor(fi) self.manual = fi end
 function view:Open() self.open = true end
 function view:Close() self.open = false end
 
@@ -56,7 +59,7 @@ reload()
 assert(not guide:Active())
 
 -- Each instance must resolve by its stock name without a numeric ID. Verify
--- every image, position, route segment, NPC and variant in the shipped atlas.
+-- every image, position, NPC and variant in the shipped atlas.
 local maps, floors, encounters = 0, 0, 0
 for id, map in pairs(atlas) do
     enter(map.name)
@@ -82,11 +85,7 @@ for id, map in pairs(atlas) do
                 assert(npc > 0 and not npcs[npc], 'ambiguous encounter '..npc)
                 npcs[npc] = true
             end
-            if boss.path then
-                assert(#boss.path >= 4 and #boss.path % 2 == 0)
-                assert(boss.from < bi and (boss.from == 0 and floor.entry or floor.bosses[boss.from]))
-                for p = 1, #boss.path, 2 do inside(boss.path[p], boss.path[p+1]) end
-            end
+            assert(not boss.path and not boss.from, "obsolete sequential boss path")
         end
     end
     for variant, npc in pairs(map.variants) do
@@ -128,6 +127,13 @@ kill(3914)
 target(3886)
 guide:Target(1, 2)
 target(36296)
+enter('Stratholme')
+local fi, x, y = guide:PlayerPosition()
+guide:Browse(2)
+guide:Target(2, 1)
+local nextFi, nextX, nextY = guide:PlayerPosition()
+assert(guide.targetFloor == 2 and fi == nextFi and x == nextX and y == nextY,
+    'the service entrance shares an interior with the main gate')
 enter('Scarlet Monastery', 1, 'Scarlet Monastery Library')
 target(3974)
 guide:Browse(3)

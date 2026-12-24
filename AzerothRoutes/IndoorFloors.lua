@@ -215,6 +215,22 @@ local terrain = {
     },
 }
 
+for id, grids in pairs(AzerothRouteIndoorTerrain or {}) do terrain[id] = grids end
+
+function floors.Supported(id)
+    return terrain[id] ~= nil
+end
+
+-- Fit wide maps to the space between the header and footer without
+-- stretching the floor or cropping any walkable rows.
+function floors.VerticalBounds(id, fi)
+    local rows = terrain[id][fi]
+    local first, last = 1, #rows
+    while rows[first] == "" do first = first + 1 end
+    while rows[last] == "" do last = last - 1 end
+    return math.max(0, (first - 1) / #rows - .045), math.min(1, last / #rows + .045)
+end
+
 local function contains(row, x, margin)
     if not row then return false end
     for i = 1, #row, 4 do
@@ -246,6 +262,45 @@ local function roomFloor(label)
     end
 end
 
+-- Floors are named in encounter order. A staircase can skip a number,
+-- while consecutive entries can be completely separate wings.
+local transitions = {}
+local function neighbors(id, fi)
+    if not transitions[id] then
+        local graph = AzerothRouteIndoorPaths and AzerothRouteIndoorPaths[id]
+        if not graph then return end
+        local links = {}
+        for i = 1, #terrain[id] do links[i] = {} end
+        local function add(list)
+            if not list then return end
+            for i = 1, #list, 2 do
+                local a, b = graph.nodes[3*list[i]-2], graph.nodes[3*list[i+1]-2]
+                if a ~= b then links[a][b], links[b][a] = true, true end
+            end
+        end
+        add(graph.links)
+        add(graph.transfers)
+        add(graph.gaps)
+        transitions[id] = links
+    end
+    return transitions[id][fi]
+end
+
+-- Two entrances can belong to the same interior (e.g. Stratholme).
+-- Browsing such a wing should retain the player's measured location.
+function floors.Connected(id, a, b)
+    local seen = {}
+    local function reaches(fi)
+        if fi == b then return true end
+        seen[fi] = true
+        for other in pairs(neighbors(id, fi) or {}) do
+            if not seen[other] and reaches(other) then return true end
+        end
+        return false
+    end
+    return reaches(a)
+end
+
 function floors.Resolve(id, west, north, previous, subzone, minimapZone)
     local grids = terrain[id]
     if not grids then return end
@@ -260,12 +315,13 @@ function floors.Resolve(id, west, north, previous, subzone, minimapZone)
     -- One cell of hysteresis prevents a wobble between floors on stairs.
     if previous and floors.Walkable(id, previous, west, north) then return previous end
 
+    local connected = previous and neighbors(id, previous)
     local best, score
     for fi = 1, #grids do
         -- Without a room cue, a bridge high above the player can look like
         -- the only valid floor in a small gap in the current plan. Stay on
         -- nearby levels until there is evidence for a larger transition.
-        if (not previous or math.abs(fi - previous) <= 1)
+        if (not previous or (connected and connected[fi]) or (not connected and math.abs(fi - previous) <= 1))
            and footprint(id, fi, west, north, 0) then
             -- Only used to break ties on initial alignment or when two
             -- adjacent landings project to the same point.

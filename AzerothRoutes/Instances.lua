@@ -51,10 +51,10 @@ local function initialWing(id, stop)
 end
 
 function guide:Active() return run ~= nil end
-function guide:Automatic() return run ~= nil and position.Supports(run.id) end
+function guide:Automatic() return run ~= nil and position.Pilot(run.id) end
 
 function guide:PlayerPosition()
-    if not self:Automatic() then return end
+    if not run then return end
     local west, north, fi = position.Get()
     local floor = self.map.floors[fi]
     if not floor then return end
@@ -148,13 +148,24 @@ function guide:Location(saved, kind, stop)
     AzerothRouteInstanceMap:Enter()
 end
 
+local function selectWing(fi)
+    local wing = wingFor(run.id, fi)
+    if wing == 0 or wing == run.wing then return false end
+    if AzerothRouteIndoorFloors.Connected(run.id, run.wing, wing) then
+        run.wing = wing
+    else
+        -- A different portal is the only supported way into this wing.
+        setEntry(wing)
+        position.Anchor(run.origin)
+    end
+    return true
+end
+
 function guide:Browse(fi)
     if not run or not self.map.floors[fi] then return end
-    if self:Automatic() then AzerothRouteInstanceMap:ManualFloor(fi) end
+    AzerothRouteInstanceMap:ManualFloor(fi)
     self.floor = fi
-    local wing = wingFor(run.id, fi)
-    if wing ~= 0 and wing ~= run.wing then
-        setEntry(wing)
+    if selectWing(fi) then
         run.selected = nil
         refresh(false)
     else
@@ -166,8 +177,7 @@ function guide:Target(fi, bi)
     local floor = run and self.map.floors[fi]
     local boss = floor and floor.bosses[bi]
     if not boss or not self:Available(boss) or self:Done(boss) then return end
-    local wing = wingFor(run.id, fi)
-    if wing ~= 0 and wing ~= run.wing then setEntry(wing) end
+    selectWing(fi)
     run.selected = boss[5][1]
     refresh(true)
 end
@@ -175,10 +185,11 @@ end
 function guide:Checkpoint(x, y)
     if not run or self:Automatic() or x < 0 or x > 1 or y < 0 or y > 1 then return end
     run.origin = {floor = self.floor, x = x, y = y}
+    position.Anchor(run.origin)
     refresh(false)
 end
 
-function guide:Toggle(fi, bi)
+function guide:Toggle(fi, bi, killed)
     local floor = run and self.map.floors[fi]
     local boss = floor and floor.bosses[bi]
     if not boss or not self:Available(boss) then return end
@@ -186,13 +197,13 @@ function guide:Toggle(fi, bi)
     if self:Done(boss) then
         run.done[key] = nil
         for _, id in ipairs(boss[5]) do run.kills[id] = nil end
-        if run.origin and run.origin.floor == fi and run.origin.index == bi then setEntry(run.wing) end
     else
         run.done[key] = true
         if run.selected == key then run.selected = nil end
-        local wing = wingFor(run.id, fi)
-        if wing ~= 0 and wing ~= run.wing then run.wing, run.selected = wing, nil end
-        run.origin = {floor = fi, index = bi, x = boss[3], y = boss[4]}
+        -- Only a combat event supplies evidence about player location.
+        if killed and position.Encounter(fi, boss) and not self:Automatic() then
+            run.origin = {floor = fi, index = bi, x = boss[3], y = boss[4]}
+        end
     end
     refresh(true)
 end
@@ -217,8 +228,7 @@ function guide:CombatLog(_, event, _, _, flags, dest)
     if not info.boss.any then
         for _, npc in ipairs(info.boss[5]) do if not run.kills[npc] then return end end
     end
-    if self:Automatic() then position.Encounter(info.floor, info.boss) end
-    self:Toggle(info.floor, info.index)
+    self:Toggle(info.floor, info.index, true)
 end
 
 -- The world axes in the client data are west and north. Only use live
@@ -250,12 +260,21 @@ function guide:Direction()
     else
         west, north = livePosition()
         live = west ~= nil
+        if not west then
+            local fi, reliable
+            west, north, fi, reliable = position.Get()
+            live = reliable and fi == self.targetFloor
+            if west and not live and origin then
+                local source = origin.index == 0 and "entrance" or origin.index and "last boss" or "checkpoint"
+                label = label .. "  •  From " .. source
+            end
+        end
     end
     if not west then
         if not origin then return nil, label .. "  •  Click map to set position" end
         local start = self.map.floors[origin.floor]
         west, north = start.west - start.size * origin.x, start.north - start.size * origin.y
-        local from = origin.index == 0 and "entrance" or origin.index and ("F%d #%d"):format(origin.floor, origin.index) or "checkpoint"
+        local from = origin.index == 0 and "entrance" or origin.index and "last boss" or "checkpoint"
         label = label .. "  •  From " .. from
     end
     local east = west - (floor.west - floor.size * self.boss[3])

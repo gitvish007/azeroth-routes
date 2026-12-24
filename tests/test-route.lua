@@ -153,7 +153,7 @@ end
 local function command(s) SlashCmdList.AZEROTHROUTES(s) end
 local function widgetHeading()
     for _,o in ipairs(objects) do
-        if o.parent and o.parent.scripts.OnDragStart and o.textValue and (o.textValue:match('^Next #') or o.textValue:match('^Verify #') or o.textValue:match('^Current #') or o.textValue:match('route complete$')) then return o.textValue,o.parent end
+        if o.parent and o.parent.scripts.OnDragStart and o.textValue and (o.textValue:match('^Next ') or o.textValue:match('^Verify #') or o.textValue:match('^Current #') or o.textValue:match('route complete$')) then return o.textValue,o.parent end
     end
 end
 local function pointerIs(s)
@@ -622,6 +622,11 @@ do
         onReset = callback
     end
     function UIDropDownMenu_Initialize(widget, callback) menu, buildMenu = widget, callback end
+    function SetRaidTargetIconTexture(texture, index) texture.raidIcon = index end
+    function methods:SetVertexColor(...) self.tint = {...} end
+    function methods:SetTexCoord(...) self.uv = {...} end
+    function methods:ClearLines() self.lines = {} end
+    function methods:AddLine(s) self.lines = self.lines or {}; table.insert(self.lines,s) end
     function UIDropDownMenu_SetWidth() end
     function UIDropDownMenu_SetText(widget, value) widget:SetText(value) end
     function UIDropDownMenu_CreateInfo() return {} end
@@ -635,7 +640,7 @@ do
     local function click(b, mouse) b.scripts.OnClick(b, mouse or 'LeftButton') end
     local function pin(name)
         for _, o in ipairs(objects) do
-            if o.kind == 'Button' and o.boss and o.boss[1] == name and o.width == 24 and o:IsShown() then return o end
+            if o.kind == 'Button' and o.boss and o.boss[1] == name and o.width == 30 and o:IsShown() then return o end
         end
         error('Missing pin '..name)
     end
@@ -686,7 +691,7 @@ do
                     art = o.allPoints == plan and o.layer == 'ARTWORK'
                 elseif o.boss then
                     rowCount = rowCount + 1
-                elseif o.textValue == ('Bosses on this floor    %d / 4 defeated'):format(done) then
+                elseif o.textValue == ('%d / 4 defeated'):format(done) then
                     counter = true
                 end
             elseif o:IsShown() and o.parent == plan then
@@ -696,10 +701,44 @@ do
                 objective = o.parent:IsShown()
             end
         end
-        assert(art and counter and rowCount == 4 and pinCount == 4 and button('Reset run'))
-        if done == 0 then assert(dotCount > 0) end
+        assert(art and counter and rowCount == 0 and pinCount == 4 and button('Reset run'))
+        if done < 4 then assert(dotCount > 0, 'no route for '..guide.boss[1]) end
         if done == 4 then assert(dotCount == 0 and objective) end
     end
+    checkRagefire(0)
+    -- Selecting or ticking off a later encounter must not require a prior
+    -- boss, move the player, or clear the route to the first boss.
+    local tara, oggle = pin('Taragaman the Hungerer'), pin('Oggleflint')
+    assert(not tara.number and tara.icon.raidIcon == 8 and tara.icon.tint[2] < .2)
+    assert(oggle.icon.raidIcon == 8 and oggle.icon.tint[2] == 1)
+    tara.scripts.OnEnter(tara)
+    assert(GameTooltip.lines[2]:find('achievement'))
+    click(tara)
+    pointerIs('Taragaman')
+    assert(tara.selected:IsShown() and not oggle.selected:IsShown())
+    checkRagefire(0)
+    click(tara, 'RightButton')
+    checkRagefire(1)
+    pointerIs('Oggleflint')
+    assert(guide:Origin().index == 0 and tara.icon.raidIcon == 7 and tara.icon.width >= 36)
+    tara.scripts.OnEnter(tara)
+    assert(GameTooltip.lines[2]:find('Defeated'))
+    click(tara, 'RightButton')
+    assert(tara.icon.raidIcon == 8 and tara.icon.tint[2] < .2)
+    click(oggle)
+    click(tara, 'RightButton')
+    checkRagefire(1)
+    pointerIs('Oggleflint')
+    -- Both crossed out, as in the reported screenshot. Jergosh must
+    -- have a route from the player even if neither kill was witnessed.
+    click(oggle, 'RightButton')
+    checkRagefire(2)
+    pointerIs('Jergosh')
+    assert(guide:Origin().index == 0 and oggle.icon.raidIcon == 7)
+    click(oggle, 'RightButton')
+    checkRagefire(1)
+    pointerIs('Oggleflint')
+    click(tara, 'RightButton')
     checkRagefire(0)
     click(switch)
     assert(not panel:IsShown() and WorldMapFrame:IsShown() and switch.textValue == 'Instance map')
@@ -748,7 +787,13 @@ do
     speed, pingX = 7, pingX - .7 / 300
     local sampler = handlers.MINIMAP_PING
     sampler.scripts.OnUpdate(sampler, .1)
-    plan.scripts.OnUpdate(plan, .1)
+    plan.scripts.OnUpdate(plan, .2)
+    local firstDot
+    for _, o in ipairs(objects) do
+        if o.parent == plan and o.layer == 'ARTWORK' and o:IsShown() then firstDot = o; break end
+    end
+    assert(firstDot and math.abs(firstDot.lastAnchor[4] - player.lastAnchor[4]) < .01,
+        'route should follow the player marker')
     speed = 0
     assert(player.lastAnchor[4] > priorX and tracker:IsShown(), 'passive movement drives the map arrow')
     click(plan)
@@ -784,13 +829,15 @@ do
     -- Non-pilot maps retain the existing scaled checkpoint click.
     setLocation('ShadowfangKeep', 'Shadowfang Keep', 'party', 'Shadowfang Keep')
     fire('PLAYER_ENTERING_WORLD')
-    assert(not guide:Automatic() and not player:IsShown() and not handlers.MINIMAP_PING)
-    function GetCursorPosition() return 2 * (40+136), 2 * (650-272) end
+    assert(not guide:Automatic() and player:IsShown() and handlers.MINIMAP_PING)
+    function GetCursorPosition()
+        return 2 * (40 + plan:GetWidth()*.25), 2 * (650 - plan:GetWidth()*(.5-terrain.uv[3]))
+    end
     function plan:GetLeft() return 40 end
     function plan:GetTop() return 650 end
     function plan:GetEffectiveScale() return 2 end
     click(plan)
-    assert(guide:Origin().x == .25 and guide:Origin().y == .5)
+    assert(math.abs(guide:Origin().x-.25)<.001 and math.abs(guide:Origin().y-.5)<.001)
     assert(trackerText('Floor 1  •  From checkpoint'))
     setLocation('Karazhan', 'Karazhan', 'raid', 'Karazhan')
     fire('PLAYER_ENTERING_WORLD')
@@ -801,6 +848,12 @@ do
     entries[10].func()
     plan.scripts.OnUpdate(plan, .1)
     assert(guide.floor == 10 and not player:IsShown())
+    assert(menu.textValue == guide.map.floors[10].name)
+    for _, o in ipairs(objects) do
+        if o.parent == plan and o.boss and o:IsShown() then
+            assert(o.boss == guide.map.floors[10].bosses[o.index], 'skull leaked from a different floor')
+        end
+    end
     click(pin('Prince Malchezaar'))
     pointerIs('Prince Malchezaar')
     click(button('Follow player'))
@@ -819,9 +872,9 @@ do
             local placed = {}
             for _, boss in ipairs(floor.bosses) do
                 local p = pin(boss[1])
-                assert(p.boss == boss and p.x >= 12 and p.x <= 532 and p.y >= 12 and p.y <= 532)
+                assert(p.boss == boss and p.x >= 15 and p.x <= plan:GetWidth()-15 and p.y >= 15 and p.y <= plan:GetHeight()-15)
                 for _, other in ipairs(placed) do
-                    assert(math.abs(p.x-other.x) >= 24 or math.abs(p.y-other.y) >= 24, boss[1])
+                    assert(math.abs(p.x-other.x) >= 30 or math.abs(p.y-other.y) >= 30, boss[1])
                 end
                 placed[#placed+1] = p
             end

@@ -46,21 +46,16 @@ Entering a dungeon or raid pauses outdoor navigation and full achievement scans.
 
 ### Internal maps in the 3.16 snapshots
 
-[Snapshot 3](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.3) fixes a blank instance map reported in Ragefire Chasm. The floor plan and boss list should appear as soon as you open the map and stay visible after the last boss. The counter tracks individual bosses on the displayed floor, independently of the dungeon achievement.
+[Download Snapshot 4 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0-snapshot.4/AzerothRoutes-v3.16.0-snapshot.4-WoW-3.3.5a.zip). Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
 
-[Snapshot 1](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.1) introduced internal maps and manual checkpoints. [Snapshot 2](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.2) added automatic positioning in three instances. Both earlier ZIPs display `3.16-snapshot` in game. Starting with Snapshot 3, the login message includes the snapshot number.
+- **Choose any boss.** Hover over a skull for the boss name and a short tip. Left-click it to draw a route from your player marker. You can skip bosses, double back or choose an optional encounter. Automatic navigation skips optional bosses.
+- **Red skulls** mark bosses required for achievement credit. In Ragefire Chasm, Taragaman the Hungerer has the red skull. Some achievements have several required bosses.
+- **A large X** marks an encounter defeated during this visit. Right-click a skull to mark it defeated or an X to reopen it. Neither action changes your location. The floor counter is separate from your character’s permanent achievement.
+- **Follow the dots.** Cyan dots follow mapped corridors. Amber dots indicate the direction across an uncertain connection. Check the terrain and any locked doors before proceeding. The tracker arrow points toward the boss.
+- **Browse floors.** Use the top-right dropdown on multi-floor maps. Click the target name to see its floor. Click **Follow player** or reopen the map to return to your floor. In instances with separate entrances, choose the wing you entered. **World map** and **Instance map** switch views.
+- **Reset run** clears this visit’s boss marks. A UI reload in the same instance preserves them. Leaving clears them. If you joined partway through, right-click bosses the group already defeated.
 
-Open `/aroute options` and check **Internal maps** on any tab. This optional feature covers Classic and Burning Crusade dungeons and raids as they appear in WoW 3.3.5a, including Onyxia’s Lair. Boss pins appear on the instance map, keeping the minimap clear.
-
-- **Automatic positioning pilot.** In **Ragefire Chasm**, **Hellfire Ramparts** and **Karazhan**, enter through the portal with Internal maps enabled. Press **M** to see your moving arrow. The map follows your floor as you move. You can browse a different floor and use **Follow player** or reopen the map to return. Rotation and zoom settings are preserved.
-- The pilot checks for native coordinates and passive minimap movement first. If necessary, it can send one center ping per visit. The add-on silences its own ping in the stock UI on your client. Group members may hear it, and other add-ons can have independent sound alerts. Ordinary pings are unchanged.
-- The marker is approximate when movement must be inferred. Entering mid-run, stacked rooms, deaths and teleports can affect alignment. Entering again through the portal starts a fresh alignment. A boss kill can correct a nearby estimate. Checking off a boss manually never moves the player marker.
-- **Open the layout.** Inside a supported instance, press **M** to open its map. Choose **World map** to browse elsewhere and **Instance map** to return. Use the dropdown to choose a floor or wing. Floor divisions are approximate.
-- **Choose a boss.** Left-click a boss row or pin to point the tracker at it. You can also target optional bosses. Right-click the row or pin to mark the boss defeated for this run, or right-click again to reopen it. Scripted encounters and encounters with variable bosses may need this manual confirmation.
-- **Other instances.** On a stock 3.3.5a client the arrow uses your facing and estimates a bearing from the entrance or your last boss kill. Click your location on empty map terrain to set a new checkpoint when you move. The tracker can use live coordinates when a compatible client supplies them.
-- **Start over.** **Reset run** clears the checklist and manual checkpoint while preserving automatic positioning. Leaving the instance or entering a different one clears the run. Reloading the UI inside the same instance preserves it. Boss marks apply only to this run. The game awards your character’s achievements separately.
-
-The snapshot includes 113 floor and wing views for 50 instances. A cyan dotted line appears when the checkpoint and selected boss have a mapped path between them. Automatic navigation skips optional encounters. Choose another wing in the dropdown if you used a different entrance. The guide uses English instance names on the original client.
+The arrow follows native coordinates when available. Otherwise the add-on estimates movement from the entrance using minimap offsets, speed and facing. Stacked floors, teleports, deaths and late entry can affect alignment. Outside Ragefire Chasm, Hellfire Ramparts and Karazhan, clicking empty map terrain can correct an estimate. In those three instances only, the add-on can send one fallback minimap ping per solo visit and suppress its sound in the stock UI. It never sends an automatic ping while grouped. Minimap rotation, zoom and ordinary player pings stay unchanged.
 
 ## Classic raids
 
@@ -145,7 +140,7 @@ for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 
 ### Publishing snapshots
 
-Give each new test build a unique version such as `3.16.0-snapshot.3` in the add-on manifest and bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.3` in this example). Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
+Give each new test build a unique version such as `3.16.0-snapshot.4` in the add-on manifest and bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.4` in this example). Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
 
 ### Route data
 
@@ -157,4 +152,4 @@ The routes track 960 objectives across 879 exploration stops, 58 dungeon entranc
 
 Encounter IDs, entrance locations and boss positions use [AzerothCore world data](https://github.com/azerothcore/azerothcore-wotlk/tree/master/data/sql/base/db_world) and [encounter scripts](https://github.com/azerothcore/azerothcore-wotlk/tree/master/src/server/scripts). Optional coordinate transforms use [WDM map bounds](https://github.com/Trimitor/WDM-patch). The snapshot needs no client patch or external add-on.
 
-The three pilot instances also use compact walkable-area masks. Karazhan room labels come from [WMOAreaTable](https://github.com/Elwynsiaa/data/blob/cefe45546e001f7745022479912dd140861a3647/dbc/WMOAreaTable.dbc). The minimap displacement approach was inspired by [Zugbonk’s Advanced Maps](https://www.curseforge.com/wow/addons/frosty-zugbonk-advanced-maps).
+`IndoorPaths.lua` links walkable corridors to boss positions and floor transitions. `IndoorFloors.lua` and `IndoorTerrain.lua` store compact walkable-area masks. Karazhan room labels come from [WMOAreaTable](https://github.com/Elwynsiaa/data/blob/cefe45546e001f7745022479912dd140861a3647/dbc/WMOAreaTable.dbc). The minimap displacement approach was inspired by [Zugbonk’s Advanced Maps](https://www.curseforge.com/wow/addons/frosty-zugbonk-advanced-maps).

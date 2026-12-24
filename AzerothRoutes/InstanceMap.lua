@@ -1,13 +1,14 @@
--- A child of the regular world map. No key rebind, map selection change or
--- permanent replacement of the client's world map or minimap textures.
+-- Draw the instance guide inside the regular map. Coordinates are fractions
+-- of the original north-up plan, even when we trim its top/bottom margins.
 local view = {}
 AzerothRouteInstanceMap = view
-local guide = AzerothRouteInstances
-local panel, switch, plan, terrain, title, menu, subtitle, heading, objective, hint, originText, marker
-local player, followButton, instructions, manualFloor, focus, reset
-local pins, rows, dots = {}, {}, {}
-local side = 544
-local gold, ivory, mint, muted = {1, .8, .26}, {.96, .94, .85}, {.38, .94, .75}, {.68, .75, .79}
+local guide, routing = AzerothRouteInstances, AzerothRouteIndoorRouting
+local panel, switch, plan, terrain, title, menu, heading, objective, status
+local player, followButton, manualFloor, focus, reset
+local pins, dots = {}, {}
+local height, side, top = 580, 580, 0
+local gold, ivory, muted = {1, .8, .26}, {.96, .94, .85}, {.68, .75, .79}
+local lastFloor, lastX, lastY, lastDraw, sinceUpdate
 
 local function box(parent, w, h, x, y, kind, template)
     local frame = CreateFrame(kind or "Frame", nil, parent, template)
@@ -37,19 +38,21 @@ local function text(parent, x, y, w, h, font, color, justify)
 end
 
 local function hideTip()
-    local tip = WorldMapTooltip or GameTooltip
-    tip:Hide()
+    (WorldMapTooltip or GameTooltip):Hide()
 end
 
 local function hover(self)
     local tip = WorldMapTooltip or GameTooltip
     tip:SetOwner(self, "ANCHOR_CURSOR")
+    tip:ClearLines()
     tip:AddLine(self.boss[1], 1, .83, .36, true)
-    tip:AddLine(self.boss[2], 1, 1, 1, true)
     if guide:Done(self.boss) then
-        tip:AddLine("Defeated this run. Right-click to reopen.", .45, 1, .8, true)
+        tip:AddLine("Defeated this run", .45, 1, .8)
+        tip:AddLine("Right-click to reopen.", .8, .84, .88)
     else
-        tip:AddLine("Left-click to target. Right-click to mark defeated.", .75, .85, .93, true)
+        if self.credit then tip:AddLine("Required for achievement credit", 1, .37, .31) end
+        tip:AddLine(self.boss[2], 1, 1, 1, true)
+        tip:AddLine("Left-click to route. Right-click to mark defeated.", .75, .85, .93, true)
     end
     tip:Show()
 end
@@ -60,100 +63,136 @@ local function choose(self, button)
     else guide:Target(guide.floor, self.index) end
 end
 
-local function control(parent, w, h, x, y)
-    local b = box(parent, w, h, x, y, "Button")
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:SetScript("OnEnter", hover)
-    b:SetScript("OnLeave", hideTip)
-    b:SetScript("OnClick", choose)
-    fill(b, "HIGHLIGHT", 1, .84, .46, .22)
-    return b
+-- Use the client's skull and cross from its built-in raid marker sheet.
+local function icon(parent, layer, x, y, size)
+    local tex = parent:CreateTexture(nil, layer)
+    tex:SetPoint("CENTER", parent, x and "TOPLEFT" or "CENTER", x or 0, -(y or 0))
+    tex:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+    tex:SetWidth(size)
+    tex:SetHeight(size)
+    return tex
+end
+
+local function symbol(texture, defeated, credit)
+    SetRaidTargetIconTexture(texture, defeated and 7 or 8)
+    if credit and not defeated then texture:SetVertexColor(1, .12, .09, 1)
+    else texture:SetVertexColor(1, 1, 1, 1) end
+end
+
+local function glow(pin, layer, r, g, b)
+    local tex = pin:CreateTexture(nil, layer)
+    tex:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    tex:SetBlendMode("ADD")
+    tex:SetVertexColor(r, g, b)
+    tex:SetWidth(54)
+    tex:SetHeight(54)
+    tex:SetPoint("CENTER")
+    return tex
 end
 
 local function showBoss(n, index, boss)
-    local pin, row = pins[n], rows[n]
+    local pin = pins[n]
     if not pin then
-        pin = control(plan, 24, 24, 0, 0)
-        pin.rim = fill(pin, "BACKGROUND", 1, 1, 1, 1)
-        fill(pin, "BORDER", .045, .075, .09, 1, 2)
-        pin.number = text(pin, 0, 0, 24, 24, "GameFontNormal", gold, "CENTER")
-        row = control(panel, 388, 27, 590, 103 + (n - 1) * 29)
-        row.tint = fill(row, "BACKGROUND", .15, .18, .2, .5)
-        row.number = text(row, 3, 0, 30, 27, "GameFontNormalSmall", muted, "CENTER")
-        row.name = text(row, 40, 0, 270, 27)
-        row.state = text(row, 310, 0, 70, 27, "GameFontNormalSmall", muted, "RIGHT")
-        pins[n], rows[n] = pin, row
+        pin = box(plan, 30, 30, 0, 0, "Button")
+        pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        pin:SetScript("OnEnter", hover)
+        pin:SetScript("OnLeave", hideTip)
+        pin:SetScript("OnClick", choose)
+        pin.shadow = icon(pin, "BACKGROUND", nil, nil, 34)
+        pin.shadow:SetVertexColor(.04, .05, .06, .95)
+        pin.icon = icon(pin, "ARTWORK", nil, nil, 28)
+        pin.selected = glow(pin, "OVERLAY", .1, .95, 1)
+        glow(pin, "HIGHLIGHT", 1, .87, .51)
+        pins[n] = pin
     end
-    local current, done = boss == guide.boss, guide:Done(boss)
-    local color = current and gold or done and mint or boss.optional and muted or ivory
-    pin.boss, pin.index, row.boss, row.index = boss, index, boss, index
-    pin.number:SetText(index)
-    pin.number:SetTextColor(unpack(color))
-    pin.rim:SetVertexColor(unpack(color))
-    -- Separate nearby pins without moving the underlying encounter coordinates.
-    local px, py = boss[3] * side, boss[4] * side
+    local done = guide:Done(boss)
+    pin.boss, pin.index = boss, index
+    pin.credit = AzerothRouteDungeonRuns.IsCreditBoss(guide.id, boss)
+    local size = done and 36 or pin.credit and 31 or 28
+    pin.icon:SetWidth(size)
+    pin.icon:SetHeight(size)
+    pin.shadow:SetWidth(size + 5)
+    pin.shadow:SetHeight(size + 5)
+    SetRaidTargetIconTexture(pin.shadow, done and 7 or 8)
+    symbol(pin.icon, done, pin.credit)
+    if boss == guide.boss then pin.selected:Show() else pin.selected:Hide() end
+    -- Separate crowded hit areas while keeping the true encounter location
+    -- in the graph. The final dots connect to the displayed icon.
+    local px, py = boss[3] * side, (boss[4] - top) * side
     local x, y = px, py
     for step = 1, 64 do
-        local free = x >= 12 and y >= 12 and x <= side - 12 and y <= side - 12
+        local free = x >= 16 and y >= 16 and x <= side - 16 and y <= height - 16
         for other = 1, n - 1 do
-            if math.abs(pins[other].x - x) < 25 and math.abs(pins[other].y - y) < 25 then free = false end
+            if math.abs(pins[other].x - x) < 31 and math.abs(pins[other].y - y) < 31 then free = false end
         end
         if free then break end
-        local radius = math.ceil(step / 8) * 26
+        local radius = math.ceil(step / 8) * 32
         x = px + radius * math.cos(step * math.pi / 4)
         y = py + radius * math.sin(step * math.pi / 4)
     end
     pin.x, pin.y = x, y
     pin:ClearAllPoints()
     pin:SetPoint("CENTER", plan, "TOPLEFT", x, -y)
-    row.number:SetText(index)
-    row.name:SetText(boss[1])
-    row.name:SetTextColor(unpack(color))
-    row.state:SetText(current and "Next" or done and "Defeated" or boss.optional and "Optional" or "")
-    row.state:SetTextColor(unpack(color))
-    if current then row.tint:SetTexture(.55, .36, .08, .48)
-    else row.tint:SetTexture(.14, .18, .2, n % 2 == 0 and .55 or .28) end
-    row:Show()
     pin:Show()
+    return pin
 end
 
-local function drawPath(path)
-    local used, gap = 0, 0
-    if path then
-        for i = 3, #path, 2 do
-            local x, y = path[i - 2] * side, path[i - 1] * side
-            local dx, dy = path[i] * side - x, path[i + 1] * side - y
-            local length = math.sqrt(dx * dx + dy * dy)
-            while gap < length do
-                used = used + 1
-                local dot = dots[used]
-                if not dot then
-                    dot = plan:CreateTexture(nil, "ARTWORK")
-                    dot:SetWidth(5)
-                    dot:SetHeight(5)
-                    dot:SetTexture(.25, .98, 1, 1)
-                    dots[used] = dot
-                end
-                dot:ClearAllPoints()
-                dot:SetPoint("CENTER", plan, "TOPLEFT", x + gap * dx / length, -y - gap * dy / length)
-                dot:Show()
-                gap = gap + 10
+local targetPin
+local function dot(n, x, y, kind)
+    if x < 0 or x > side or y < 0 or y > height then return n end
+    n = n + 1
+    local d = dots[n]
+    if not d then
+        d = plan:CreateTexture(nil, "ARTWORK")
+        d:SetWidth(5)
+        d:SetHeight(5)
+        dots[n] = d
+    end
+    if kind then d:SetTexture(1, .69, .12, 1) else d:SetTexture(.22, .96, 1, 1) end
+    d:ClearAllPoints()
+    d:SetPoint("CENTER", plan, "TOPLEFT", x, -y)
+    d:Show()
+    return n
+end
+
+local function drawRoute(fi, x, y)
+    lastFloor, lastX, lastY, lastDraw = fi, x, y, 0
+    local path = guide.boss and routing.Path(guide.id, fi, x, y, guide.targetFloor, guide.targetIndex)
+    local used, exit = 0
+    for _, leg in ipairs(path or {}) do
+        if leg.floor == guide.floor then
+            if leg.exit then exit = exit or leg.exit end
+            if leg == path[#path] and targetPin then
+                leg[#leg+1], leg[#leg+2] = targetPin.x / side, top + targetPin.y / side
             end
-            gap = gap - length
+            local gap = 0
+            for i = 3, #leg, 2 do
+                local ax, ay = leg[i-2] * side, (leg[i-1] - top) * side
+                local dx, dy = leg[i] * side - ax, (leg[i+1] - top) * side - ay
+                local length = math.sqrt(dx*dx + dy*dy)
+                while gap < length do
+                    used = dot(used, ax + gap*dx/length, ay + gap*dy/length, leg.kind)
+                    gap = gap + (leg.kind and 15 or 9)
+                end
+                gap = gap - length
+            end
         end
     end
     for i = used + 1, #dots do dots[i]:Hide() end
-end
-
-local function floorLabel(i)
-    return i .. "   " .. guide.map.floors[i].name
+    if not guide.boss then status:SetText("Right-click an X to reopen a boss.")
+    elseif path and path.gap then status:SetText("Amber dots indicate direction across an unmapped gap.")
+    elseif path and path.transfer then status:SetText("Take the lift between floors.")
+    elseif exit then status:SetText("Continue to " .. guide.map.floors[exit].name)
+    elseif guide.floor ~= guide.targetFloor then status:SetText("Target on " .. guide.map.floors[guide.targetFloor].name)
+    elseif not path then status:SetText("Waiting for player position")
+    else status:SetText("Click a skull to route. Right-click to mark defeated.") end
 end
 
 local function floorMenu()
     if not guide:Active() then return end
-    for fi in ipairs(guide.map.floors) do
+    for fi, floor in ipairs(guide.map.floors) do
         local item = UIDropDownMenu_CreateInfo()
-        item.text, item.checked = floorLabel(fi), fi == guide.floor
+        item.text, item.checked = floor.name, fi == guide.floor
         item.func = function() guide:Browse(fi) end
         UIDropDownMenu_AddButton(item)
     end
@@ -178,8 +217,7 @@ local function layout()
     setLevel(focus, content)
     setLevel(followButton, content)
     setLevel(reset, content)
-    for i, pin in ipairs(pins) do
-        setLevel(rows[i], content)
+    for _, pin in ipairs(pins) do
         setLevel(pin, content + (pin.boss == guide.boss and 2 or 1))
     end
     setLevel(player, content + 3)
@@ -189,7 +227,7 @@ end
 -- Keep the player above boss pins without intercepting clicks. The atlas is
 -- north-up even if the player's minimap rotates. The sprite sheet runs clockwise.
 local function drawPlayer(fi, x, y, facing)
-    if fi ~= guide.floor or not x or not y or not facing or x < 0 or x > 1 or y < 0 or y > 1 then
+    if fi ~= guide.floor or not x or not y or not facing or x < 0 or x > 1 or y < top or y > top + height / side then
         if player then player:Hide() end
         return
     end
@@ -203,10 +241,11 @@ local function drawPlayer(fi, x, y, facing)
         player.arrow:SetAllPoints(player)
         player.arrow:SetTexture("Interface\\AddOns\\AzerothRoutes\\Pointer")
     end
-    if player.x ~= x or player.y ~= y then
+    local px, py = x * side, (top - y) * side
+    if player.x ~= px or player.y ~= py then
         player:ClearAllPoints()
-        player:SetPoint("CENTER", plan, "TOPLEFT", x * side, -y * side)
-        player.x, player.y = x, y
+        player:SetPoint("CENTER", plan, "TOPLEFT", px, py)
+        player.x, player.y = px, py
     end
     local index = math.floor(-facing * 8 / math.pi + .5) % 16
     if player.index ~= index then
@@ -217,19 +256,18 @@ local function drawPlayer(fi, x, y, facing)
     player:Show()
 end
 
--- Position sampling belongs to the guide. Update just the marker between
--- floor changes, without reloading terrain, menu entries, pins or paths.
-local sinceUpdate = 0
+-- Reuse dots. Recalculate only after movement, a changed target or a floor
+-- switch. Turning in place updates the arrow without rebuilding a path.
 local function updatePlayer(_, elapsed)
-    sinceUpdate = sinceUpdate + elapsed
-    if sinceUpdate < .04 then return end
+    sinceUpdate, lastDraw = sinceUpdate + elapsed, lastDraw + elapsed
+    if sinceUpdate < .05 then return end
     sinceUpdate = 0
-    if not guide:Active() or not guide:Automatic() then return end
+    if not guide:Active() then return end
     local fi, x, y, facing = guide:PlayerPosition()
-    if fi and not manualFloor and fi ~= guide.floor and guide.map.floors[fi] then
-        view:Refresh()
-    else
-        drawPlayer(fi, x, y, facing)
+    if fi and not manualFloor and fi ~= guide.floor then view:Refresh(); return end
+    drawPlayer(fi, x, y, facing)
+    if fi ~= lastFloor or (fi and lastDraw >= .15 and ((x-lastX)^2 + (y-lastY)^2)*side^2 >= .45^2) then
+        drawRoute(fi, x, y)
     end
 end
 
@@ -246,11 +284,8 @@ local function build()
     panel:Hide()
     fill(panel, "BACKGROUND", .04, .064, .08, 1)
     fill(panel, "BORDER", .075, .115, .135, 1, 3)
-    title = text(panel, 24, 12, 490, 36, "GameFontNormalLarge", gold)
-    text(panel, 515, 12, 53, 36, "GameFontNormalSmall", muted, "RIGHT"):SetText("NORTH")
-    plan = box(panel, side, side, 24, 58, "Button")
-    -- Paint the floor directly above the panel's opaque fills. The button
-    -- remains a transparent hit area for checkpoints, dots and boss pins.
+    title = text(panel, 18, 3, 302, 38, "GameFontNormalLarge", gold)
+    plan = box(panel, side, height, 0, 0, "Button")
     terrain = panel:CreateTexture(nil, "ARTWORK")
     terrain:SetAllPoints(plan)
     plan:RegisterForClicks("LeftButtonUp")
@@ -258,43 +293,37 @@ local function build()
         if guide:Automatic() then return end
         local x, y = GetCursorPosition()
         local scale = self:GetEffectiveScale()
-        guide:Checkpoint((x / scale - self:GetLeft()) / side, (self:GetTop() - y / scale) / side)
+        guide:Checkpoint((x / scale - self:GetLeft()) / side, top + (self:GetTop() - y / scale) / side)
     end)
-    marker = plan:CreateTexture(nil, "OVERLAY")
-    marker:SetWidth(14)
-    marker:SetHeight(14)
-    marker:SetTexture(.2, .95, 1, 1)
-    subtitle = text(panel, 594, 12, 380, 36, "GameFontNormal", muted)
-    subtitle:SetText("Azeroth Routes   •   Instance guide")
+
     menu = CreateFrame("Frame", "AzerothRoutesFloorMenu", panel, "UIDropDownMenuTemplate")
-    menu:SetPoint("TOPLEFT", panel, "TOPLEFT", 574, -16)
-    UIDropDownMenu_SetWidth(menu, 344)
+    menu:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -6)
+    UIDropDownMenu_SetWidth(menu, 220)
     UIDropDownMenu_Initialize(menu, floorMenu)
-    heading = text(panel, 594, 59, 380, 36, "GameFontNormal", gold)
-    focus = box(panel, 388, 40, 590, 461, "Button")
-    fill(focus, "BACKGROUND", .05, .08, .095, .9)
-    fill(focus, "HIGHLIGHT", 1, .84, .46, .12)
-    objective = text(focus, 10, 0, 368, 40, "GameFontNormal", gold)
-    focus:SetScript("OnClick", function()
-        if guide:Automatic() and guide.targetFloor and guide.targetFloor ~= guide.floor then
-            guide:Browse(guide.targetFloor)
-        else
-            guide:Open()
-        end
-    end)
-    hint = text(panel, 600, 505, 365, 61)
-    originText = text(panel, 600, 569, 370, 34, "GameFontHighlightSmall", mint)
-    followButton = box(panel, 148, 24, 600, 574, "Button", "UIPanelButtonTemplate")
+    followButton = box(panel, 109, 23, 640, 10, "Button", "UIPanelButtonTemplate")
     followButton:SetText("Follow player")
     followButton:SetScript("OnClick", function() view:Open() end)
-    reset = box(panel, 112, 24, 866, 623, "Button", "UIPanelButtonTemplate")
+    focus = box(panel, 310, 32, 324, 5, "Button")
+    fill(focus, "HIGHLIGHT", 1, .84, .46, .12)
+    objective = text(focus, 0, 0, 310, 32, "GameFontNormal", {.38, .94, 1}, "CENTER")
+    focus:SetScript("OnClick", function()
+        if guide.targetFloor and guide.targetFloor ~= guide.floor then guide:Browse(guide.targetFloor)
+        else view:Open() end
+    end)
+
+    heading = text(panel, 146, 625, 112, 38, "GameFontHighlightSmall", ivory)
+    symbol(icon(panel, "OVERLAY", 266, 644, 21), false, true)
+    text(panel, 280, 625, 104, 38, "GameFontHighlightSmall", ivory):SetText("Achievement")
+    symbol(icon(panel, "OVERLAY", 382, 644, 22), true, false)
+    text(panel, 397, 625, 75, 38, "GameFontHighlightSmall", ivory):SetText("Defeated")
+    status = text(panel, 466, 625, 390, 38, "GameFontHighlightSmall", muted, "CENTER")
+    reset = box(panel, 112, 24, 870, 632, "Button", "UIPanelButtonTemplate")
     reset:SetText("Reset run")
     reset:SetScript("OnClick", function() guide:Reset() end)
-    instructions = text(panel, 147, 614, 707, 40, "GameFontHighlightSmall", ivory, "CENTER")
     switch = CreateFrame("Button", nil, WorldMapButton, "UIPanelButtonTemplate")
     switch:SetWidth(118)
     switch:SetHeight(24)
-    switch:SetPoint("BOTTOMLEFT", WorldMapButton, "BOTTOMLEFT", 18, 21)
+    switch:SetPoint("BOTTOMLEFT", WorldMapButton, "BOTTOMLEFT", 18, 12)
     switch:SetScript("OnClick", function()
         if panel:IsShown() then
             panel:Hide()
@@ -307,6 +336,7 @@ local function build()
         plan:SetScript("OnUpdate", nil)
         if player then player:Hide() end
         terrain:SetTexture(nil)
+        routing.Clear()
     end)
     WorldMapFrame:HookScript("OnShow", function()
         if guide:Active() then view:Open() end
@@ -319,82 +349,44 @@ end
 
 function view:Refresh()
     if not panel or not panel:IsShown() or not WorldMapFrame:IsShown() or not guide:Active() then return end
-    local automatic = guide:Automatic()
-    if automatic then
-        local fi, x, y, facing = guide:PlayerPosition()
-        local viewed = manualFloor or fi
-        if viewed and guide.map.floors[viewed] then guide.floor = viewed end
-        drawPlayer(fi, x, y, facing)
-    elseif player then
-        player:Hide()
-    end
-    plan:SetScript("OnUpdate", automatic and updatePlayer or nil)
+    local fi, x, y, facing = guide:PlayerPosition()
+    local viewed = manualFloor or fi
+    if viewed and guide.map.floors[viewed] then guide.floor = viewed end
     local floor, boss = guide.map.floors[guide.floor], guide.boss
     title:SetText(guide.map.name)
+    local low, high = AzerothRouteIndoorFloors.VerticalBounds(guide.id, guide.floor)
+    side = math.min(990, height / (high - low))
+    top = math.max(0, math.min(1 - height / side, (low + high - height / side) / 2))
+    plan:ClearAllPoints()
+    plan:SetWidth(side)
+    plan:SetPoint("TOP", panel, "TOP", 0, -43)
     terrain:SetTexture(("Interface\\AddOns\\AzerothRoutes\\Interiors\\%d-%d.tga"):format(guide.id, guide.floor))
+    terrain:SetTexCoord(0, 1, top, top + height / side)
     if #guide.map.floors > 1 then
-        subtitle:Hide()
         menu:Show()
-        UIDropDownMenu_SetText(menu, floorLabel(guide.floor))
+        UIDropDownMenu_SetText(menu, floor.name)
     else
-        subtitle:Show()
         menu:Hide()
     end
+    if manualFloor then followButton:Show() else followButton:Hide() end
     local n, done = 0, 0
+    targetPin = nil
     for i, encounter in ipairs(floor.bosses) do
         if guide:Available(encounter) then
             n = n + 1
             if guide:Done(encounter) then done = done + 1 end
-            showBoss(n, i, encounter)
+            local pin = showBoss(n, i, encounter)
+            if encounter == boss then targetPin = pin end
         end
     end
-    for i = n + 1, #pins do pins[i]:Hide(); rows[i]:Hide() end
+    for i = n + 1, #pins do pins[i]:Hide() end
+    heading:SetText(("%d / %d defeated"):format(done, n))
+    objective:SetText(boss and ("Target   •   " .. boss[1]) or "Boss route complete")
+    drawPlayer(fi, x, y, facing)
+    drawRoute(fi, x, y)
+    sinceUpdate = 0
+    plan:SetScript("OnUpdate", updatePlayer)
     layout()
-    heading:SetText(("Bosses on this floor    %d / %d defeated"):format(done, n))
-    if boss then
-        objective:SetText(("Next   •   Floor %d   /   #%d  %s"):format(guide.targetFloor, guide.targetIndex, boss[1]))
-        hint:SetText(boss[2])
-    else
-        objective:SetText("Boss route complete")
-        hint:SetText("Select an optional boss or use Reset run to start again.")
-    end
-    local origin = guide:Origin()
-    local here = origin and origin.floor == guide.floor
-    local path = here and boss and guide.targetFloor == guide.floor and boss.from == origin.index and boss.path
-    drawPath(path)
-    local help = "Left-click a boss to target it. Right-click to mark defeated or reopen."
-    if automatic then
-        marker:Hide()
-        if manualFloor then
-            originText:Hide()
-            followButton:Show()
-        else
-            followButton:Hide()
-            originText:SetText(path and "The dotted line marks the approach to this boss." or "")
-            originText:Show()
-        end
-        if boss and guide.targetFloor ~= guide.floor then
-            help = help .. "\nClick the next boss below the list to view its floor."
-        end
-        instructions:SetText(help)
-        return
-    end
-    instructions:SetText(help .. "\nClick your location on the map to set a checkpoint.")
-    followButton:Hide()
-    originText:Show()
-    if here then
-        marker:ClearAllPoints()
-        marker:SetPoint("CENTER", plan, "TOPLEFT", side * origin.x, -side * origin.y)
-        if origin.index and origin.index > 0 then marker:Hide() else marker:Show() end
-    else
-        marker:Hide()
-    end
-    local label = ""
-    if origin then
-        local source = origin.index == 0 and "entrance" or origin.index and ("boss #" .. origin.index) or "map click"
-        label = ("Checkpoint   •   Floor %d, %s"):format(origin.floor, source)
-    end
-    originText:SetText(label .. (path and "\nDotted line shows the route from this checkpoint." or ""))
 end
 
 function view:Open()
@@ -420,4 +412,5 @@ function view:Close()
     plan:SetScript("OnUpdate", nil)
     if player then player:Hide() end
     terrain:SetTexture(nil)
+    routing.Clear()
 end

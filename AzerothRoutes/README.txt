@@ -1,4 +1,4 @@
-Azeroth Routes 3.16.0-snapshot.3 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes 3.16.0-snapshot.4 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -138,49 +138,39 @@ Outdoor navigation and full achievement scans pause inside an instance.
 A combat listener records boss credit when a repeat is queued for this
 instance type. Leaving refreshes your credit and resumes your outdoor route.
 
-Internal maps (3.16.0-snapshot.3)
+Internal maps (3.16.0-snapshot.4)
 Open /aroute options and check Internal maps on any tab. This optional
 feature covers Classic and Burning Crusade dungeons and raids as they
 appear in WoW 3.3.5a, including Onyxia's Lair. Boss pins appear on the
 instance map, keeping the minimap clear.
 
-Automatic positioning in Ragefire Chasm, Hellfire Ramparts and Karazhan
-• Enable Internal maps before entering through the portal. Press M to see
-  the moving player arrow. No position clicks are needed in these three
-  instances. Choose a floor to browse it. Use Follow player or reopen M
-  to resume following your floor.
-• Your minimap zoom and rotation stay as configured. If native coordinates
-  and passive movement are unavailable, the tracker can send one center
-  ping per visit. The stock UI on your client silences this automatic ping.
-  Other group members may hear it. Other add-ons can play their own alerts.
-• Movement estimates can drift, especially after a teleport, death or
-  mid-run activation. Overlapping floors can be ambiguous. A fresh portal
-  entry provides the most reliable starting point.
+• Enable Internal maps before entering the portal. Press M inside to see
+  the floor plan. World map and Instance map switch views.
+• Hover over a skull to see its name and a tip. Left-click any skull to
+  route from your marker, even if you skipped a boss. Automatic targeting
+  skips optional encounters. You can still select them yourself.
+• Red skulls mark bosses required for the achievement. In Ragefire Chasm
+  that is Taragaman the Hungerer. Some achievements require several bosses.
+• An X marks a boss defeated this run. Right-click a skull to mark a kill
+  you missed or right-click an X to reopen it. This never moves the marker
+  or changes your character's achievement credit.
+• Cyan dots follow mapped corridors. Amber dots indicate direction across
+  an uncertain connection. Watch for locked doors and obstacles. The
+  tracker arrow points toward the boss.
+• Use the dropdown at the top right to choose a floor or wing. Click the
+  target name to see its floor. Choose Follow player or reopen M to return.
+  For separate entrances, choose the wing you entered.
+• Reset run clears this visit's boss marks. Leaving the instance clears
+  them too. Using /reload inside the same instance preserves them.
 
-All internal maps
-• The floor plan is available on entry and stays visible after the last
-  boss. The counter tracks bosses defeated on this floor during your run.
-  The dungeon achievement may require only one of them.
-• Press M inside a supported instance to open its map. Choose World map to
-  browse elsewhere and Instance map to return. Use the dropdown to choose
-  a floor or wing. If you used another entrance, select its wing. The
-  layouts and some moving or summoned boss positions are approximate.
-  The original client needs English instance names for detection.
-• Left-click a boss row or pin to target it, including optional bosses.
-  Right-click to mark it defeated for this run, or right-click again to
-  reopen it. Scripted encounters and encounters with variable bosses may
-  need manual confirmation.
-• Outside the pilot, the stock 3.3.5a tracker uses your facing and estimates a
-  bearing from the entrance or your last boss kill. Click your location on
-  empty map terrain to set a new checkpoint as you move. The tracker can
-  use live coordinates when a compatible client supplies them. A dotted
-  line appears when a path is available from the checkpoint to your boss.
-  The automatic route skips optional bosses.
-• Reset run clears the checklist and manual checkpoint while preserving
-  automatic positioning. Leaving the instance or entering a different
-  one clears the run. Using /reload in the same instance preserves it.
-  Boss marks apply only to this run. The game awards your character's
-  achievements separately.
+Movement and positioning
+• The tracker uses native coordinates when available. Otherwise it estimates
+  your position using the entrance, minimap movement, speed and facing.
+  Overlapping floors, teleports, deaths and late entry may cause drift.
+• Only in Ragefire Chasm, Hellfire Ramparts and Karazhan can the add-on
+  send one automatic fallback ping while solo. The stock UI silences this
+  ping. No automatic pings are sent while grouped. In other instances you
+  can correct your position by clicking empty floor terrain.
 
 Dungeon, raid and exploration credit
 Burning Crusade and Wrath dungeons require both Normal and Heroic achievements
