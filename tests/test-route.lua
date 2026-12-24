@@ -702,6 +702,16 @@ do
     assert(menu.lastAnchor[1] == 'TOPRIGHT' and menu.menuWidth <= 125)
     local switch = button('World map')
     local plan = pin('Oggleflint').parent
+    local scaleBar
+    for _, o in ipairs(objects) do
+        if o.parent == plan then
+            assert(o.textureFile ~= [[Interface\AddOns\AzerothRoutes\Compass]] and o.textValue ~= 'N',
+                'the instance map should leave the upper-right corner free')
+        elseif o.parent and o.parent.parent == plan and o.kind == 'Font' and (o.textValue or ''):match('^%d+ yd$') then
+            scaleBar = o.parent
+        end
+    end
+    assert(scaleBar and scaleBar:IsShown(), 'Ragefire Chasm should still show its yard scale')
     local function checkLayers()
         assert(panel:GetFrameLevel() > WORLDMAP_POI_FRAMELEVEL and panel:GetFrameLevel() < 120,
             'leave space for map controls above the panel on legacy clients')
@@ -991,6 +1001,7 @@ do
             checkLayers()
             assert(terrain.textureFile == ([[Interface\AddOns\AzerothRoutes\Interiors\%d-%d.tga]]):format(id,fi))
             local art = AzerothRouteFloorArt[id][fi]
+            assert(scaleBar:IsShown() == art[5], floor.name)
             assert(backdrop.textureFile == [[Interface\AddOns\AzerothRoutes\Scene]]..art[4])
             assert(portal:IsShown() == (floor.entry ~= nil), floor.name)
             local placed = {}

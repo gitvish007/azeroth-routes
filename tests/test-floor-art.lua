@@ -17,7 +17,6 @@ local function inspect(path, width, height, depth)
     return body
 end
 
-inspect("Compass",128,128,32)
 inspect("Trail",16,16,32)
 inspect("Entrance",64,64,32)
 inspect("Jergosh",128,128,32)
@@ -26,7 +25,7 @@ for _, name in ipairs({"Ember","Keep","Grove","Arcane"}) do
     inspect("Scene"..name,1024,512,24)
     scenes[name]=0
 end
-local floors, points, portals, dials, bars=0,0,0,0,0
+local floors, points, portals, bars=0,0,0,0
 for id, map in pairs(AzerothRouteInteriors) do
     local layouts=assert(AzerothRouteFloorArt[id])
     assert(#layouts==#map.floors)
@@ -61,19 +60,18 @@ for id, map in pairs(AzerothRouteInteriors) do
         for _,boss in ipairs(floor.bosses) do check(boss[3],boss[4]) end
         if floor.entry then
             check(unpack(floor.entry))
-            assert(not a[7])
             portals=portals+1
         end
-        if a[5] then dials=dials+1 end
-        if a[6] then bars=bars+1 end
+        assert(#a==5 and type(a[5])=="boolean",floor.name)
+        if a[5] then bars=bars+1 end
         if id==389 then
             -- Snapshot 4 clipped the top 10% of the northern room.
             assert(a[4]=="Ember" and a[1]+a[3]*.159>=20 and a[2]+a[3]*.0428>=20)
-            assert(a[2]+a[3]*.9547<=560 and a[5] and a[6])
+            assert(a[2]+a[3]*.9547<=560 and a[5])
         end
         floors=floors+1
     end
 end
 for _,n in pairs(scenes) do assert(n>0) end
-assert(floors==113 and points==13786 and portals==59)
-print(("Checked %d floor projections, %d points, %d entrance portals, %d compasses and %d scale bars."):format(floors,points,portals,dials,bars))
+assert(floors==113 and points==13786 and portals==59 and bars==107)
+print(("Checked %d floor projections, %d points, %d entrance portals and %d scale bars."):format(floors,points,portals,bars))

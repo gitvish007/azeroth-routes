@@ -8,7 +8,7 @@ local mainFloor, player, followButton, manualFloor, reset
 local pins, dots = {}, {}
 local width, height = 990, 580
 local left, top, side, scene
-local compass, north, scaleBar, entrance, returnButton
+local scaleBar, entrance, returnButton
 local hovered, lastDistance, hoverAge
 local entranceTexture = "Interface\\AddOns\\AzerothRoutes\\Entrance"
 
@@ -50,8 +50,6 @@ local function text(parent, x, y, w, h, font, color, justify)
     return label
 end
 
--- The renderer reserves free space for these details on each floor. Keep
--- the compass and distance bar below interactive markers.
 local function line(parent, x, y, w, h, color)
     local t = parent:CreateTexture(nil, "OVERLAY")
     t:SetTexture(unpack(color))
@@ -65,13 +63,6 @@ local function buildDetails()
     local brass = {.93, .76, .48, .93}
     line(panel, 6, 42, width, 1, {.83, .61, .32, .7})
     line(panel, 6, 623, width, 1, {.83, .61, .32, .7})
-    compass = plan:CreateTexture(nil, "BORDER")
-    compass:SetTexture("Interface\\AddOns\\AzerothRoutes\\Compass")
-    compass:SetPoint("TOPRIGHT", plan, "TOPRIGHT", -14, -20)
-    compass:SetWidth(76)
-    compass:SetHeight(76)
-    north = text(plan, width-72, 7, 40, 20, "GameFontNormalSmall", brass, "CENTER")
-    north:SetText("N")
     scaleBar = box(plan, 130, 42, 12, height-54)
     scaleBar:EnableMouse(false)
     fill(scaleBar, "BACKGROUND", .045, .032, .03, .68)
@@ -88,8 +79,7 @@ local function at(obj, parent, x, y)
 end
 
 local function details(art, floor)
-    if art[5] then compass:Show(); north:Show() else compass:Hide(); north:Hide() end
-    if art[6] then
+    if art[5] then
         local unit = side / floor.size
         local yards = 1
         for _, step in ipairs({2, 5, 10, 20, 25, 50, 75, 100, 150, 200, 250, 500}) do

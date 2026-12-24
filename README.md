@@ -12,7 +12,7 @@ For testing, choose a numbered **Pre-release** on [GitHub Releases](https://gith
 
 Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection.
 
-**Upgrading from Snapshot 7?** Remove the old `AzerothRoutes_Loot` folder. Snapshot 8 contains everything in `AzerothRoutes`. The client reads the bundled Lua script at login and builds the item tables and window on your first eligible right-click.
+**Upgrading from Snapshot 7?** Remove the old `AzerothRoutes_Loot` folder. The new build contains everything in `AzerothRoutes`. The client reads the bundled Lua script at login and builds the item tables and window on your first eligible right-click.
 
 At login and after `/reload`, a chat message shows the installed version and the settings and help commands. Type `/aroute` to open your continent map. Click the tracker or type `/aroute next` to open your next stop’s zone map. Type `/aroute help` for the full command list.
 
@@ -48,9 +48,9 @@ Entering a dungeon or raid pauses outdoor navigation and full achievement scans.
 
 ### Internal maps in the 3.16 snapshots
 
-[Download Snapshot 8 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0-snapshot.8/AzerothRoutes-v3.16.0-snapshot.8-WoW-3.3.5a.zip). Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
+[Download Snapshot 9 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0-snapshot.9/AzerothRoutes-v3.16.0-snapshot.9-WoW-3.3.5a.zip). Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
 
-- **Read the floor plan.** The map stays north-up. Raised edges and shadows show changes in elevation. Orange marks lava and blue marks water. The emerald arch marks the entrance. A compass and yard scale appear where there’s space. The illustrated scenery around the floor is decorative.
+- **Read the floor plan.** The map stays north-up. Raised edges and shadows show changes in elevation. Orange marks lava and blue marks water. The emerald arch marks the entrance. A yard scale appears where there’s space. The illustrated scenery around the floor is decorative.
 - **Choose any boss.** Left-click a skull to draw a route from your player marker. If you join mid-run, select the boss your group is heading to. You can skip bosses, double back or choose an optional encounter. Automatic navigation skips optional bosses.
 - **Inspect a boss.** Hover over a skull to see the distance in the upper right, maximum health and mana where applicable, and a small portrait when available. A value of `1.4k` means about 1,400. Stats use live values when available or reference values at default server rates.
 - **Browse loot.** Right-click a skull or defeated marker for tokens, quest items, rares and epics. Red right-click text means the boss has no matching drops in the catalog. Switch between **Normal** and **Heroic** where available. Onyxia uses raid sizes.
@@ -149,7 +149,7 @@ for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 
 ### Publishing snapshots
 
-Give each new test build a unique version such as `3.16.0-snapshot.8` in the add-on manifest and the bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.8` in this example). Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
+Give each new test build a unique version such as `3.16.0-snapshot.9` in the add-on manifest and the bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.9` in this example). Use only the add-on name and tag for the title, for example `Azeroth Routes v3.16.0-snapshot.9`. Put the summary and changelog in the release notes. Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
 
 ### Route data
 

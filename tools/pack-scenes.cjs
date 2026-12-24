@@ -23,24 +23,6 @@ async function pack(input) {
   }
 }
 
-// Native vector artwork for the north arrow and a shaded route bead.
-function compass(){
-  const gold="#ecd09a", brass="#be8741", ink="#21191a"
-  const around=(count,make)=>Array.from({length:count},(_,i)=>
-    '<g transform="rotate('+i*360/count+')">'+make(i)+'</g>').join('')
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-64 -64 128 128">'+
-    '<circle r="51" fill="#0c0b0b" fill-opacity=".75" stroke="'+brass+'" stroke-width="2"/>'+
-    '<circle r="47" fill="none" stroke="'+gold+'"/>'+
-    around(32,i=>'<path d="M0 -46V-'+(i%4?42:36)+'" stroke="'+brass+'" stroke-width="2"/>')+
-    '<circle r="36" fill="none" stroke="'+brass+'"/>'+
-    around(8,i=>{
-      const reach=i%2?33:46, a=i===0?"#fff1bd":gold, b=i===0?"#d4742f":brass
-      return '<path d="M-9 -8L0 -'+reach+'L9 -8L0 0Z" fill="'+a+'" stroke="'+ink+'" stroke-width="2"/>'+
-        '<path d="M0 -'+(reach-3)+'L7.5 -8L0 0Z" fill="'+b+'"/>'
-    })+
-    '<circle r="8" fill="'+ink+'" stroke="'+gold+'" stroke-width="2"/>'+
-    '<circle r="4" fill="'+gold+'"/></svg>'
-}
 async function symbol(name,source,size){
   const {data,info:{width:w,height:h}}=await sharp(source,{density:288})
     .resize(size).ensureAlpha().raw().toBuffer({resolveWithObject:true})
@@ -84,5 +66,5 @@ const portal=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="64" hei
   <path d="M20 49H44M15 54H49M6 59H58" stroke="#ffeaac" stroke-width="3"/>
 </svg>`)
 const markers = [symbol("Entrance",portal,64), symbol("Jergosh","tools/jergosh.png",128)]
-if (process.argv[2]) markers.push(pack(process.argv[2]), symbol("Compass",Buffer.from(compass()),128), symbol("Trail",Buffer.from(bead),16))
+if (process.argv[2]) markers.push(pack(process.argv[2]), symbol("Trail",Buffer.from(bead),16))
 Promise.all(markers).catch(err=>{console.error(err); process.exitCode = 1})
