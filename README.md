@@ -12,7 +12,7 @@ For testing, choose a numbered **Pre-release** on [GitHub Releases](https://gith
 
 Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection.
 
-**Snapshot 7 includes a second folder.** Extract `AzerothRoutes_Loot` alongside `AzerothRoutes` in `Interface/AddOns/`. Leave both enabled. The loot catalog loads on the first boss right-click. You can use the maps without it.
+**Upgrading from Snapshot 7?** Remove the old `AzerothRoutes_Loot` folder. Snapshot 8 contains everything in `AzerothRoutes`. The client reads the bundled Lua script at login and builds the item tables and window on your first eligible right-click.
 
 At login and after `/reload`, a chat message shows the installed version and the settings and help commands. Type `/aroute` to open your continent map. Click the tracker or type `/aroute next` to open your next stop’s zone map. Type `/aroute help` for the full command list.
 
@@ -29,7 +29,7 @@ Burning Crusade and Wrath dungeons show **Complete** when your character has ear
 
 ## Follow the navigation window
 
-By default, the tracker checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Zone and continent maps show the remaining tracked stops, including queued repeats. Pins keep their original numbers when nearby stops disappear. Alternate entrances follow their dungeon’s status.
+The tracker shows the destination name without a prefix. By default, it checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Zone and continent maps show the remaining tracked stops, including queued repeats. Pins keep their original numbers when nearby stops disappear. Alternate entrances follow their dungeon’s status.
 
 | Click a pin | Left-click | Right-click |
 | --- | --- | --- |
@@ -48,19 +48,20 @@ Entering a dungeon or raid pauses outdoor navigation and full achievement scans.
 
 ### Internal maps in the 3.16 snapshots
 
-[Download Snapshot 7 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0-snapshot.7/AzerothRoutes-v3.16.0-snapshot.7-WoW-3.3.5a.zip). Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
+[Download Snapshot 8 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0-snapshot.8/AzerothRoutes-v3.16.0-snapshot.8-WoW-3.3.5a.zip). Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
 
-- **Read the floor plan.** The map stays north-up. Raised edges and shadows show changes in elevation. Orange marks lava and blue marks water. The blue portal marks the entrance. A compass and yard scale appear where there’s space. The illustrated scenery around the floor is decorative.
+- **Read the floor plan.** The map stays north-up. Raised edges and shadows show changes in elevation. Orange marks lava and blue marks water. The emerald arch marks the entrance. A compass and yard scale appear where there’s space. The illustrated scenery around the floor is decorative.
 - **Choose any boss.** Left-click a skull to draw a route from your player marker. If you join mid-run, select the boss your group is heading to. You can skip bosses, double back or choose an optional encounter. Automatic navigation skips optional bosses.
 - **Inspect a boss.** Hover over a skull to see the distance in the upper right, maximum health and mana where applicable, and a small portrait when available. A value of `1.4k` means about 1,400. Stats use live values when available or reference values at default server rates.
-- **Browse loot.** Right-click any skull or defeated marker to open an item list. Select **Normal** or **Heroic** where available. Onyxia uses raid sizes. Scroll or use the page buttons. Hover for the game’s full item tooltip. On a fresh client, keep hovering briefly while the item loads. Shift-click a cached item to link it in chat or Ctrl-click to preview equipment.
-- **Return to the entrance.** Hover over the blue portal for the distance. Click it to route back even after a full clear. On floors without a portal, use **Entrance** in the header. Left-click a living boss to resume boss navigation.
-- **Quest summons.** The skull with a gold **!** near Jergosh marks the [Blood Filled Orb](https://warcraft.wiki.gg/wiki/Blood_Filled_Orb) for **The Path of the Adept**. Click it to route to Zelemar the Wrathful. This optional summon stays out of automatic targeting and the four-boss counter.
+- **Browse loot.** Right-click a skull or defeated marker for tokens, quest items, rares and epics. Red right-click text means the boss has no matching drops in the catalog. Switch between **Normal** and **Heroic** where available. Onyxia uses raid sizes.
+- **Move the loot window.** Drag its title bar anywhere on screen. The list stays open when you switch to **World map** and browse other zones. Scroll over the list to change pages. Hover over an item for its full tooltip. Shift-click a cached item to link it in chat or Ctrl-click to preview equipment.
+- **Return to the entrance.** Hover over the emerald arch to see the distance, such as **Entrance 100yd**. Click it to route back even after a full clear. On floors without a portal, use **Entrance** in the header. Left-click a living boss to resume boss navigation.
+- **Quest summons.** Violet tooltip text explains how to start a quest encounter. In Ragefire Chasm, the skull with a gold **!** near Jergosh marks the [Blood Filled Orb](https://warcraft.wiki.gg/wiki/Blood_Filled_Orb) for **The Path of the Adept**. Click it to route to Zelemar the Wrathful. This optional summon stays out of automatic targeting and the four-boss counter.
 - **Red skulls** mark bosses required for achievement credit. In Ragefire Chasm, Taragaman the Hungerer has the red skull. Some achievements have several required bosses.
 - **A large X** appears automatically when your combat log confirms a boss defeat. The counter tracks this visit separately from permanent achievements. The add-on keeps these marks local and cannot import kills from before you joined.
 - **Follow the dots.** Cyan dots follow mapped corridors. Amber dots indicate the direction across an uncertain connection. On narrow ledges, the route favors connected paths that you could reach from your previous position. Check the terrain and any locked doors before proceeding.
-- **Read the tracker.** The arrow points to the selected destination. `Floor 1    100yd` shows the destination floor and distance. On one floor this is straight-line range. Between floors it follows the mapped route. Yardage is approximate and is omitted when a lift or missing segment makes it unreliable.
-- **Browse floors.** The top-right corner shows **Main Floor** on single-floor maps and a dropdown on multi-floor maps. When the target is on a different floor, click its name to see that floor. On the same floor the heading is plain text. Click **Follow player** or reopen the map to return to your floor. In instances with separate entrances, choose the wing you entered. **World map** and **Instance map** switch views.
+- **Read the tracker.** The arrow points to the selected destination. On a single floor you’ll see `Main Floor    100yd`. On multi-floor maps the tracker uses the destination floor’s dropdown label. On one floor this is straight-line range. Between floors it follows the mapped route. Yardage is approximate and is omitted when a lift or missing segment makes it unreliable.
+- **Browse floors.** The top-right corner shows **Main Floor** on single-floor maps and a dropdown on multi-floor maps. Open the dropdown and select a floor to inspect its bosses. The blue heading only identifies your target. Left-click a skull on the selected floor to route there. Click **Follow player** or reopen the map to return to your floor. In instances with separate entrances, choose the wing you entered. **World map** and **Instance map** switch views.
 - **Reset run** clears this visit’s boss marks. A UI reload in the same instance preserves them. Leaving clears them.
 
 The arrow follows native coordinates when available. Otherwise the add-on estimates movement from the entrance using minimap offsets, speed and facing. Stacked floors, teleports, deaths and late entry can affect alignment. Outside Ragefire Chasm, Hellfire Ramparts and Karazhan, clicking empty map terrain can correct an estimate. In those three instances only, the add-on can send one fallback minimap ping per solo visit and suppress its sound in the stock UI. It never sends an automatic ping while grouped. Minimap rotation, zoom and ordinary player pings stay unchanged.
@@ -148,7 +149,7 @@ for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 
 ### Publishing snapshots
 
-Give each new test build a unique version such as `3.16.0-snapshot.7` in both add-on manifests and the bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.7` in this example). Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
+Give each new test build a unique version such as `3.16.0-snapshot.8` in the add-on manifest and the bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.8` in this example). Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
 
 ### Route data
 
@@ -160,7 +161,7 @@ The routes track 960 objectives across 879 exploration stops, 58 dungeon entranc
 
 Encounter IDs, entrance locations and boss positions use [AzerothCore world data](https://github.com/azerothcore/azerothcore-wotlk/tree/master/data/sql/base/db_world) and [encounter scripts](https://github.com/azerothcore/azerothcore-wotlk/tree/master/src/server/scripts). Optional coordinate transforms use [WDM map bounds](https://github.com/Trimitor/WDM-patch). The snapshot needs no client patch or external add-on.
 
-[`tools/build-loot.py`](tools/build-loot.py) builds the optional loot catalog from [AzerothCore loot tables](https://www.azerothcore.org/wiki/loot_template) and client icon references. The catalog lists potential rewards, including quest items and conditional chests. It omits random world-drop pools, vendor trash and drop odds. Oggleflint, Bazzalan and Hamhock show common drops. Realm settings and quest eligibility can affect actual loot.
+[`tools/build-loot.py`](tools/build-loot.py) builds the bundled loot catalog and a per-boss availability index from [AzerothCore loot tables](https://www.azerothcore.org/wiki/loot_template) and client icon references. The catalog covers 3,170 items across 361 of the 364 encounters. The generator checks token and quest metadata as well as rare and epic quality. Oggleflint, Bazzalan and Hamhock have no matching entries. The catalog omits random world drops and drop odds. Realm settings and quest eligibility can affect actual loot.
 
 [`tools/build-boss-stats.py`](tools/build-boss-stats.py) generates `BossStats.lua` from [AzerothCore creature templates and level data](https://github.com/azerothcore/azerothcore-wotlk/tree/7c830e60a03ba65eb13b4cf6542f3de476f7d049/data/sql/base/db_world). The estimates use each creature’s highest spawn level and a 1× health multiplier. Encounter scripts and server settings can change these values.
 

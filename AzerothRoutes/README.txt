@@ -1,11 +1,11 @@
-Azeroth Routes 3.16.0-snapshot.7 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes 3.16.0-snapshot.8 — World of Warcraft 3.3.5a (build 12340)
 
 Install
-Exit WoW. Extract both folders from the ZIP into Interface/AddOns/.
-AzerothRoutes and AzerothRoutes_Loot must be side by side. Enable both
-at character selection. The loot add-on loads on the first boss right-click.
-The map works independently of the loot catalog. Login and /reload print the
-installed version and the settings and help commands in chat.
+Exit WoW. Extract the AzerothRoutes folder into Interface/AddOns/.
+Upgrading from Snapshot 7? Remove the old AzerothRoutes_Loot folder.
+Enable Azeroth Routes at character selection. The loot browser and item
+tables initialize on the first eligible right-click. Login and /reload
+print the installed version and the settings and help commands in chat.
 
 In game, type /aroute to open your continent map. Click the tracker or type
 /aroute next to open your next stop’s zone map. Type /aroute help for the
@@ -139,7 +139,7 @@ Outdoor navigation and full achievement scans pause inside an instance.
 A combat listener records boss credit when a repeat is queued for this
 instance type. Leaving refreshes your credit and resumes your outdoor route.
 
-Internal maps (3.16.0-snapshot.7)
+Internal maps (3.16.0-snapshot.8)
 Open /aroute options and check Internal maps on any tab. This optional
 feature covers Classic and Burning Crusade dungeons and raids as they
 appear in WoW 3.3.5a, including Onyxia's Lair. Boss pins appear on the
@@ -147,7 +147,7 @@ instance map, keeping the minimap clear.
 
 • Enable Internal maps before entering the portal. Press M inside to see
   the floor plan. World map and Instance map switch views.
-• The plan stays north-up. Look for the compass, blue portal and yard
+• The plan stays north-up. Look for the compass, emerald arch and yard
   scale where space permits. Raised edges and shadows show depth. Lava is
   orange and water is blue. The scenery around the floor is decorative.
 • Left-click a skull to draw a route from your marker. If you join mid-run,
@@ -156,14 +156,18 @@ instance map, keeping the minimap clear.
 • Hover over a skull for its distance, portrait when available, and maximum
   health and mana. Values like 1.4k mean about 1,400. When live stats are
   unavailable, the guide uses reference values at default server rates.
-• Right-click a skull or an X for loot. Switch between Normal and Heroic
+• Right-click a skull or an X for tokens, quest items, rares and epics.
+  A red right-click hint means no eligible loot. Select Normal or Heroic
   where available. Onyxia uses 10-player and 25-player modes. Scroll for
   more items. Hover over an item for its full tooltip. The server may need
   a moment to send item details. Quest requirements, conditional rewards
   and custom drops can affect what you receive.
-• Click the blue portal to route back. Hover for its distance. On floors
+• Drag the loot window by its title bar. It stays open while you browse
+  the World map. Close the map or click the window’s X to dismiss it.
+• Click the emerald arch to return. Hover to see Entrance 100yd. On floors
   without a portal, click Entrance at the top. Click a living boss to resume.
-• The skull with a gold ! near Jergosh marks the Blood Filled Orb for the
+• Violet help text explains quest summons. In Ragefire Chasm, the skull
+  with a gold ! near Jergosh marks the Blood Filled Orb for the
   Paladin quest The Path of the Adept. Zelemar is an optional summon.
   The automatic route and four-boss count exclude this encounter.
 • Red skulls mark bosses required for the achievement. In Ragefire Chasm
@@ -175,14 +179,16 @@ instance map, keeping the minimap clear.
   an uncertain connection. Watch for locked doors and obstacles. The
   tracker arrow points toward the boss.
 • The top right shows Main Floor on single-floor maps. On larger maps,
-  use the dropdown there to choose a floor or wing. Click the target name
-  when it is on another floor. Choose Follow player or reopen to return to
-  your floor. For separate entrances, choose the wing you entered.
+  use the dropdown there to choose a floor or wing. Select a skull to
+  route to that boss. The blue heading only shows your destination.
+  Choose Follow player or reopen the map to return to your floor.
+  For separate entrances, choose the wing you entered.
 • Reset run clears this visit's boss marks. Leaving the instance clears
   them too. Using /reload inside the same instance preserves them.
 
 Movement and positioning
-• Floor 1    100yd shows the destination floor and approximate range.
+• Main Floor    100yd shows the floor and approximate range. In larger
+  instances the tracker uses the destination floor’s dropdown label.
   Distances use straight-line yards on your floor and the mapped route
   between floors. The guide omits range over lifts and unmeasured gaps.
 • On ledges, the route favors paths connected to your recent steps.

@@ -377,28 +377,29 @@ function pointer:Initialize(savedSettings, onClick)
     end)
     frame:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:ClearLines()
         if instance then
             GameTooltip:AddLine(instance.map.name, 1, 0.84, 0.44, true)
-            if instance:Entrance() then
-                GameTooltip:AddLine("Entrance", .6, .9, 1)
-            elseif instance.boss then
-                GameTooltip:AddLine(instance.map.floors[instance.targetFloor].name, 0.6, 0.9, 1, true)
+            if instance.boss then
                 GameTooltip:AddLine(instance.boss[1], 1, .84, .44, true)
+                if instance.boss.summon then GameTooltip:AddLine(instance.boss.summon, .88, .65, 1, true) end
                 AzerothRouteBossInfo.Add(GameTooltip, instance, instance.boss)
                 if instance:Automatic() then
-                    GameTooltip:AddLine("The arrow points toward the boss. Open the map to see your floor and the route.", 1, 0.87, 0.58, true)
+                    GameTooltip:AddLine("The arrow points toward the boss.", 1, 0.87, 0.58, true)
                 else
-                    GameTooltip:AddLine("Open the map to see the route. Click empty terrain to correct your position.", 1, 0.87, 0.58, true)
+                    GameTooltip:AddLine("Click empty terrain on the map to correct your position.", 1, 0.87, 0.58, true)
                 end
             end
         elseif target then
-            GameTooltip:AddLine(("#%d  %s"):format(target[1], target[3]), 1, 0.84, 0.44, true)
+            GameTooltip:AddLine(target[3], 1, 0.84, 0.44, true)
             if target[13] ~= "" then GameTooltip:AddLine(target[13], 1, 1, 1, true) end
             AzerothRouteOptions.AddInstanceTooltip(GameTooltip, routeKey, target[1])
             if status == "redo" then
                 local hint = (target[4] == "portal" or target[4] == "raid") and "Defeat the required boss or bosses to finish this repeat."
                     or "Make this area current and visit its waypoint, or mark it done in Azeroth Routes."
                 GameTooltip:AddLine(hint, 1, 0.87, 0.58, true)
+            elseif status == "unknown" then
+                GameTooltip:AddLine("Check your achievement progress for this stop.", 1, 0.87, 0.58, true)
             end
             GameTooltip:AddLine("Arrow points directly to the waypoint. Yards appear on shared terrain.", 0.86, 0.84, 0.76, true)
         end
@@ -421,9 +422,9 @@ function pointer:Instance(guide, enabled)
     instance = guide
     if not guide or not enabled then frame:Hide(); return end
     if guide:Entrance() then
-        heading:SetText("Return to entrance")
+        heading:SetText("Entrance")
     elseif guide.boss then
-        heading:SetText("Next  " .. guide.boss[1])
+        heading:SetText(guide.boss[1])
     else
         heading:SetText("Boss route complete")
     end
@@ -445,8 +446,7 @@ function pointer:Update(key, number, newStatus, enabled, filter, manual, travel)
         manualTarget, travelRequired = manual, travel
         lastDetail = nil
         if target then
-            local verb = manual and "Current" or status == "unknown" and "Verify" or status == "redo" and "Redo" or "Next"
-            heading:SetText(("%s #%d  %s"):format(verb, target[1], target[3]))
+            heading:SetText(target[3])
             renderDirection()
         elseif status == "empty" then
             heading:SetText(continentNames[key])

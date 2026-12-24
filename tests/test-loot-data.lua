@@ -1,25 +1,25 @@
 -- No client item cache or AtlasLoot installation is required to inspect the catalog.
 local root = arg[1] or 'AzerothRoutes/'
-local lod = root:gsub('AzerothRoutes/?$', 'AzerothRoutes_Loot/')
 dofile(root..'InteriorData.lua')
-for line in io.lines(root..'AzerothRoutes.toc') do
-    assert(not line:find('LootData.lua', 1, true), 'the main addon must not load item data on login')
-end
-local toc = assert(io.open(lod..'AzerothRoutes_Loot.toc'))
-local manifest = toc:read('*a')
-toc:close()
-assert(manifest:match('## LoadOnDemand:%s*1') and manifest:match('LootData%.lua%s+Loot%.lua'))
-assert(not AzerothRouteLootData)
-dofile(lod..'LootData.lua')
-local bosses, items = AzerothRouteLootData.bosses, AzerothRouteLootData.items
+assert(not AzerothRouteLootData and not AzerothRouteLootAvailable)
+dofile(root..'LootData.lua')
+local available = assert(AzerothRouteLootAvailable)
+assert(not AzerothRouteLootData and not available[11517] and available[17830])
+-- The catalog upvalue is still empty before the first request.
+local name, value = debug.getupvalue(AzerothRouteLoadLootData, 1)
+assert(name == 'catalog' and value == nil)
+local catalog = AzerothRouteLoadLootData()
+assert(AzerothRouteLoadLootData() == catalog)
+local bosses, items = catalog.bosses, catalog.items
 local seen, used, count, pins, modes, inventory = {}, {}, 0, 0, 0, 0
+local active, tokens, quests = 0, 0, 0
 local function checkTable(list)
     local unique = {}
-    assert(#list > 0)
     for _, item in ipairs(list) do
         assert(not unique[item], 'duplicate item '..item)
         local row = assert(items[item], item)
         assert(row[1] ~= '' and row[2] >= 0 and row[2] <= 7 and row[3] ~= '')
+        assert(row[2] == 3 or row[2] == 4 or row[3] == 'Token' or row[3] == 'Quest Item', item)
         assert(row[4]:sub(1, 16) == [[Interface\Icons\]] and #row[4] > 16, item)
         assert(row[5] >= 0 and row[6] >= 0)
         unique[item], used[item] = true, true
@@ -29,6 +29,7 @@ for _, map in pairs(AzerothRouteInteriors) do
     for _, floor in ipairs(map.floors) do
         for _, boss in ipairs(floor.bosses) do
             pins = pins + 1
+            local hasLoot = false
             for _, npc in ipairs(boss[5]) do
                 local row = assert(bosses[npc], boss[1])
                 if boss.heroic then
@@ -37,14 +38,24 @@ for _, map in pairs(AzerothRouteInteriors) do
                     checkTable(row.normal)
                 end
                 if row.heroic then checkTable(row.heroic); modes = modes + 1 end
+                local nonempty = (row.normal and #row.normal > 0) or (row.heroic and #row.heroic > 0)
+                assert(available[npc] == (nonempty or nil), npc)
+                if nonempty then hasLoot = true end
                 seen[npc] = true
             end
+            if hasLoot then active = active + 1 end
         end
     end
 end
 for npc in pairs(bosses) do assert(seen[npc], npc); count = count + 1 end
-for id in pairs(items) do assert(used[id], id); inventory = inventory + 1 end
-assert(pins == 364 and count == 395 and modes == 61)
+for npc in pairs(available) do assert(seen[npc], npc) end
+for id, row in pairs(items) do
+    assert(used[id], id)
+    inventory = inventory + 1
+    if row[3] == 'Token' then tokens = tokens + 1 end
+    if row[3] == 'Quest Item' then quests = quests + 1 end
+end
+assert(pins == 364 and active == 361 and count == 395 and modes == 61)
 local function has(npc, mode, item)
     for _, id in ipairs(bosses[npc][mode]) do if id == item then return true end end
     return false
@@ -56,7 +67,10 @@ assert(#bosses[11520].normal == 4 and #bosses[11518].normal == 3)
 assert(items[14150][1] == 'Robe of Evocation' and items[14150][3] == 'Chest, Cloth')
 assert(has(17830,'normal',24225) and items[24225][1]=='Blood of the Wrathful')
 assert(items[24225][3]=='Quest Item' and #bosses[17830].normal == 1)
-assert(bosses[11517].commonOnly and bosses[11519].commonOnly and not bosses[11520].commonOnly)
+-- No miscellaneous drops for Oggleflint, Bazzalan or Hamhock.
+for _, npc in ipairs({11517,11519,1717}) do
+    assert(not available[npc] and #bosses[npc].normal == 0)
+end
 -- Grouped, nested reference, chest, raid-size and Heroic-only rewards.
 assert(has(17308,'normal',24069) and not has(17308,'heroic',24069))
 assert(has(17308,'heroic',27462) and not has(17308,'normal',27462))
@@ -68,5 +82,11 @@ assert(has(22520,'normal',28747) and items[28747][7]=='Dust Covered Chest')
 assert(has(9039,'normal',11922) and has(12018,'normal',18646))
 assert(has(10184,'normal',49308) and not has(10184,'heroic',49308))
 assert(has(10184,'heroic',49490) and not has(10184,'normal',49490))
-assert(has(22917,'normal',32837) and has(22917,'normal',32838))
-print(('Verified %d encounters, %d loot entries, %d alternate or Heroic tables and %d items.'):format(pins,count,modes,inventory))
+-- Vendor exchanges, currency, raid armor and quest-based exchange tokens.
+for _, id in ipairs({29434,47241,28558,29753,21229}) do assert(items[id][3] == 'Token', id) end
+-- Dedicated quest turn-ins qualify even if legendary. Ordinary legendary drops,
+-- linen cloth and drinking water do not qualify.
+for _, id in ipairs({18563,18564}) do assert(items[id][3] == 'Quest Item', id) end
+for _, id in ipairs({32837,32838,34334,17204,2589,1179}) do assert(not items[id], id) end
+print(('Verified %d/%d loot markers, %d NPCs, %d alternate or Heroic tables, %d items (%d tokens, %d quest items).')
+    :format(active,pins,count,modes,inventory,tokens,quests))

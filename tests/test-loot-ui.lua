@@ -1,9 +1,9 @@
--- Lua 5.1 fixture for the optional add-on, independent of any installed AtlasLoot.
+-- Lua 5.1 fixture for the indoor loot browser with a small lazy catalog.
 local objects, cache, queries, reads = {}, {}, {}, 0
 local methods = {}
 local noop = function() end
 for _, name in ipairs({"ClearAllPoints", "SetAllPoints", "SetBackdrop", "SetBackdropColor",
-    "SetBackdropBorderColor", "SetHighlightTexture", "SetTexCoord", "EnableMouse", "EnableMouseWheel",
+    "SetBackdropBorderColor", "SetHighlightTexture", "SetTexCoord", "EnableMouseWheel",
     "SetJustifyH", "SetTextColor"}) do methods[name] = noop end
 local function object(kind, parent, template)
     local o = setmetatable({kind=kind,parent=parent,template=template,scripts={},shown=true}, {__index=methods})
@@ -19,11 +19,30 @@ function methods:CreateFontString() return object("Text", self) end
 function methods:CreateTexture() return object("Texture", self) end
 function methods:SetWidth(w) self.width = w end
 function methods:SetHeight(h) self.height = h end
+function methods:GetWidth() return self.width end
+function methods:GetHeight() return self.height end
+function methods:GetCenter() return self.left + self.width/2 end
+function methods:GetEffectiveScale() return self.scale or 1 end
+function methods:SetScale(s) self.scale = s end
+function methods:GetLeft() return self.left end
+function methods:GetRight() return self.left + self.width end
+function methods:GetTop() return self.top end
+function methods:EnableMouse(b) self.mouse = b end
+function methods:SetClampedToScreen(b) self.clamped = b end
+function methods:SetMovable(b) self.movable = b end
+function methods:RegisterForDrag(key) self.dragKey = key end
+function methods:StartMoving() assert(self.movable); self.moving = true end
+function methods:StopMovingOrSizing() self.moving = false end
+function methods:SetUserPlaced(b) self.userPlaced = b end
+function methods:SetFrameStrata(s) self.strata = s end
 function methods:SetFrameLevel(n) self.level = n end
 function methods:GetFrameLevel() return self.level end
 function methods:GetParent() return self.parent end
 function methods:SetScript(event, fn) self.scripts[event] = fn end
-function methods:SetPoint(anchor) self.anchor = anchor end
+function methods:SetPoint(anchor, relative, _, x, y)
+    self.anchor, self.relative = anchor, relative
+    if relative == UIParent then self.left, self.top = x, UIParent.height + y end
+end
 function methods:SetText(text) self.text = text end
 function methods:SetTexture(tex) self.texture = tex end
 function methods:Enable() self.enabled = true end
@@ -46,8 +65,10 @@ local function find(key, value)
     error("Missing " .. key .. " " .. value)
 end
 local function click(b) b.scripts.OnClick(b) end
-local tip = object("Tip")
-WorldMapTooltip = tip
+WorldMapTooltip = object("Tip")
+WorldMapFrame = object("Frame")
+UIParent = object("UIParent")
+UIParent.width, UIParent.height = 1800, 900
 INVTYPE_WRIST = "Wrist"
 function GetItemInfo(id)
     reads = reads + 1
@@ -63,24 +84,39 @@ local data = {bosses={
     [123]={normal={1,2,3,4,5,6,7,8},heroic={11}},
     [456]={normal={2,9},heroic={12,11}},
     [789]={heroic={10}},
-    [999]={normal={3,4},commonOnly=true},
+    [999]={normal={3,4},heroic={}},
 },items={}}
 for id = 1, 12 do data.items[id] = {"Fallback "..id, 3, "Back", "Cape", 18, 12} end
 data.items[1][7] = "Timed chest"
-AzerothRouteLootData = data
+local loads = 0
+AzerothRouteLootAvailable = {[123]=true,[456]=true,[789]=true,[999]=true}
+function AzerothRouteLoadLootData()
+    loads = loads + 1
+    return data
+end
 local panel = object("Panel")
 panel:SetFrameLevel(105)
+panel.scale, panel.left, panel.width = .75, 400, 1002
 local guide = {map={variants={}}, id=389, difficulty=1}
 function guide:Difficulty() return self.difficulty end
 local encounter = {"Shared boss", nil, .3, .7, {123,456}}
 local before = #objects
-dofile((arg[1] or "AzerothRoutes/").."../AzerothRoutes_Loot/Loot.lua")
+dofile((arg[1] or "AzerothRoutes/").."Loot.lua")
 local loot = AzerothRouteLoot
-assert(#objects == before and reads == 0, "loaded the loot UI before opening")
+local noLoot = {"Oggleflint", nil, .3, .7, {11517}}
+assert(not loot:HasLoot(noLoot))
+assert(loot:HasLoot({"Shared",nil,nil,nil,{15,456}}))
+assert(not loot:Open(panel, guide, noLoot, {x=0}))
+assert(#objects == before and reads == 0 and loads == 0, "empty boss loaded the loot catalog or UI")
 loot:Open(panel, guide, encounter, {x=30})
 local win, row = AzerothRoutesLootWindow, find("item", 1)
+local tip = AzerothRoutesLootTooltip
 local normal, heroic = find("text","Normal"), find("text","Heroic")
-assert(win.shown and win.anchor == "TOPRIGHT" and win.width <= 350 and win.height < 580)
+assert(loads == 1 and win.shown and win.width > 350 and win.height < 580)
+assert(win.parent == WorldMapFrame and win.relative == UIParent and win.clamped and win.movable and win.mouse)
+assert(win.left > panel:GetRight()*panel.scale and win.left + win.width <= UIParent.width)
+assert(win.strata == "FULLSCREEN_DIALOG" and tip.strata == "TOOLTIP" and not tip.mouse)
+assert(tip.parent == WorldMapFrame and tip.level > row.level and not tip.shown)
 assert(win.level > 109 and row.level > win.level)
 assert(reads == 8 and #queries == 0 and find("text","9 items"), "duplicate drops or eager cache requests")
 assert(not normal.shown and not heroic.shown and not win.prev.enabled and win.next.enabled)
@@ -102,25 +138,45 @@ assert(not win.scripts.OnUpdate and sent == #queries and table.concat(tip.lines)
 click(win.prev)
 assert(row.item == 1 and not tip.shown)
 local allocated = #objects
+local header = find("dragKey","LeftButton")
+assert(header.parent == win and header.height <= 44 and header.width < win.width)
+header.scripts.OnDragStart(header)
+assert(win.moving)
+win.left, win.top = 35, 730
+header.scripts.OnDragStop(header)
+assert(not win.moving and not win.userPlaced and win.left == 35 and win.top == 730)
 guide.id, guide.map.variants, guide.difficulty = 543, {[777]=123}, 2
 loot:Open(panel, guide, encounter, {x=899})
-assert(#objects == allocated and win.anchor == "TOPLEFT" and heroic.shown and heroic.active)
+assert(#objects == allocated and loads == 1 and heroic.shown and heroic.active)
+assert(win.left == 35 and win.top == 730)
 assert(row.item == 11 and find("item",12) and find("text","2 items") and not win.next.shown)
 row.scripts.OnEnter(row)
 assert(tip.anchor == "ANCHOR_RIGHT" and win.scripts.OnUpdate)
+panel:Hide()
+WorldMapTooltip:Hide()
+UIParent:Hide()
+UIParent.scale = .75
+win.level, row.level, tip.level, win.strata = 1, 1, 1, "MEDIUM"
+loot:Layout()
+assert(win.scale == .75 and tip.scale == .75 and win.parent.shown and tip.parent.shown)
+UIParent:Show()
+assert(win.shown and tip.shown and win.strata == "FULLSCREEN_DIALOG")
+assert(win.level > 109 and row.level > win.level and tip.level > row.level)
+assert(win.left == 35 and win.top == 730 and tip.owner == row)
 click(normal)
 assert(normal.active and not heroic.active and not win.scripts.OnUpdate and not tip.shown and row.item == 1)
 loot:Open(panel, guide, {"Heroic boss",nil,nil,nil,{789},heroic=true}, {x=600})
 click(normal)
 assert(not row.shown and find("text","This boss appears only on Heroic."))
+loot:Open(panel, guide, {"Normal drops",nil,nil,nil,{999}}, {x=50})
+assert(not row.shown and find("text","No loot listed for this difficulty."))
+click(normal)
+assert(find("text", "2 items") and row.shown and row.item == 3)
 guide.id = 249
 loot:Open(panel, guide, encounter, {x=25})
 assert(normal.text == "10-player" and heroic.text == "25-player" and heroic.active)
 guide.id, guide.map.variants = 389, {}
-loot:Open(panel, guide, {"Unknown",nil,nil,nil,{15}}, {x=50})
-assert(not row.shown and find("text","No boss-specific drops recorded.") and not normal.shown)
-loot:Open(panel, guide, {"Common",nil,nil,nil,{999}}, {x=50})
-assert(find("text", "2 common drops") and row.shown)
+assert(not loot:Open(panel, guide, noLoot, {x=50}) and win.shown and row.item == 11)
 loot:Open(panel, guide, encounter, {x=500})
 local row2 = find("item",2)
 row2.scripts.OnEnter(row2)
@@ -128,6 +184,8 @@ tip:SetOwner({}, "ANCHOR_LEFT")
 win.scripts.OnUpdate(win,.25)
 assert(not win.scripts.OnUpdate and tip.shown, "stole another tooltip")
 row2.scripts.OnEnter(row2)
+header.scripts.OnDragStart(header)
 click(find("template","UIPanelCloseButton"))
-assert(not win.shown and not tip.shown and not win.scripts.OnUpdate)
-print("Passed on-demand boss loot, shared drops, paging, difficulty, live tooltips and bounded item lookup.")
+assert(not win.shown and not tip.shown and not win.scripts.OnUpdate and not win.moving)
+assert(loads == 1 and #objects == allocated, "subsequent clicks recreated catalog or frames")
+print("Passed lazy loot loading, eligible bosses, shared drops, paging, map zoom, dragging and tooltips.")

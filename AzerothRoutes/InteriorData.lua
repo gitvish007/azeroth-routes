@@ -122,7 +122,7 @@ AzerothRouteInteriors = {
         {name = "The temple", west = 153.824, north = -355.109, size = 681.159,
          bosses = {
             {"Lorgus Jett", "Optional. Search the Twilight's Hammer passages for this quest target.", 0.2410, 0.3923, {12902}, optional = true},
-            {"Baron Aquanis", "Optional. Interact with the Fathom Stone underwater during the Horde quest.", 0.3192, 0.6267, {12876}, optional = true},
+            {"Baron Aquanis", "Optional. Interact with the Fathom Stone underwater during the Horde quest.", 0.3192, 0.6267, {12876}, optional = true, summon = "Horde quest • Amongst the Ruins. Use the Fathom Stone."},
             {"Old Serra'kis", "Optional. Dive under the temple walkway to find the threshadon.", 0.4746, 0.5750, {4830}, optional = true},
             {"Twilight Lord Kelris", "After Kelris falls, light the four braziers one at a time and clear each wave.", 0.4542, 0.6808, {4832}},
             {"Aku'mai", "Follow the tunnel through the door opened by the brazier event.", 0.8921, 0.7243, {4829}},
@@ -193,7 +193,7 @@ AzerothRouteInteriors = {
          }},
         {name = "The Hall of the Dreamers", west = 349.357, north = -277.143, size = 508.181,
          bosses = {
-            {"Avatar of Hakkar", "Optional. Use the Egg of Hakkar in the western chamber and extinguish the flames.", 0.1505, 0.3732, {8443}, optional = true},
+            {"Avatar of Hakkar", "Optional. Use the Egg of Hakkar in the western chamber and extinguish the flames.", 0.1505, 0.3732, {8443}, optional = true, summon = "The God Hakkar • Use the Egg of Hakkar or Yeh'kinya's Scroll."},
             {"Jammal'an and Ogom", "After the six guardians, enter the eastern hall. Defeat Jammal'an the Prophet and Ogom the Wretched.", 0.8642, 0.2925, {5710, 5711}},
             {"Dreamscythe and Weaver", "Return to the central hall and clear both green dragons.", 0.4269, 0.3522, {5721, 5720}},
             {"Morphaz and Hazzas", "Clear the pair guarding the southern passage toward Eranikus.", 0.5065, 0.7681, {5719, 5722}},
@@ -208,7 +208,7 @@ AzerothRouteInteriors = {
          entry = {0.1861, 0.3183},
          bosses = {
             {"Tuten'kash", "Use the gong after each spider wave until the boss appears.", 0.5683, 0.3794, {7355}},
-            {"Plaguemaw the Rotting", "Optional. Escort Belnistrasz from the cages and protect his ritual.", 0.7611, 0.2906, {7356}, optional = true},
+            {"Plaguemaw the Rotting", "Optional. Escort Belnistrasz from the cages and protect his ritual.", 0.7611, 0.2906, {7356}, optional = true, summon = "Extinguishing the Idol • Escort Belnistrasz to the ritual site."},
             {"Mordresh Fire Eye", "Look for the large pile of bones surrounded by skeletons.", 0.8513, 0.5103, {7357}},
             {"Ragglesnout", "Optional. Rare quilboar near the lower path.", 0.4957, 0.6657, {7354}, optional = true},
             {"Glutton", "Watch the path around the base of the spiral for this abomination.", 0.3397, 0.5072, {8567}},
@@ -229,7 +229,7 @@ AzerothRouteInteriors = {
             {"Ironspine", "Optional. Rare skeleton patrolling the graveyard.", 0.4300, 0.4794, {6489}, optional = true},
             {"Fallen Champion", "Optional. Rare undead champion in the graveyard.", 0.2383, 0.4666, {6488}, optional = true},
             {"Azshir the Sleepless", "Optional. Rare ghost in the graveyard.", 0.1457, 0.2812, {6490}, optional = true},
-            {"Headless Horseman", "Optional. During Hallow's End, use the Pumpkin Shrine in the graveyard.", 0.2321, 0.4269, {23682}, optional = true},
+            {"Headless Horseman", "Optional. During Hallow's End, use the Pumpkin Shrine in the graveyard.", 0.2321, 0.4269, {23682}, optional = true, summon = "Hallow's End • Call the Headless Horseman at the Pumpkin Shrine."},
             {"Bloodmage Thalnos", "Descend into the crypt at the far end of the graveyard.", 0.0990, 0.3411, {4543}},
          }},
         {name = "Library", west = -133.100, north = 367.633, size = 334.133,
@@ -340,7 +340,7 @@ AzerothRouteInteriors = {
          }},
         {name = "The Grim Guzzler", west = -56.548, north = 998.445, size = 236.171,
          bosses = {
-            {"Coren Direbrew", "Optional. The Brewfest encounter takes place in a side room of the tavern.", 0.3076, 0.4514, {23872}, optional = true},
+            {"Coren Direbrew", "Optional. The Brewfest encounter takes place in a side room of the tavern.", 0.3076, 0.4514, {23872}, optional = true, summon = "Brewfest • Insult Coren Direbrew at the Grim Guzzler."},
             {"Hurley Blackbreath", "Optional. Break the Thunderbrew Lager kegs in the store room.", 0.4087, 0.5095, {9537}, optional = true},
             {"Ribbly Screwspigot", "Optional. Speak with Ribbly on the lower level to challenge him.", 0.4708, 0.5080, {9543}, optional = true},
             {"Plugger Spazzring", "Optional. The barkeeper holds the key to the rear exit.", 0.5140, 0.4657, {9499}, optional = true},
@@ -495,7 +495,7 @@ AzerothRouteInteriors = {
             {"Jergosh the Invoker", "Follow the lower path into the cultists' camp.", 0.2754, 0.8856, {11518}},
             {"Bazzalan", "Follow the ramp up from the camp to the ledge above it.", 0.3884, 0.9000, {11519}},
             -- Blood Filled Orb 182024, at -370.133, 162.519 on the lower path.
-            {"Zelemar the Wrathful", "The Path of the Adept", 0.3589, 0.8737, {17830}, optional = true, summon = "Paladin quest summon  •  The Path of the Adept"},
+            {"Zelemar the Wrathful", "The Path of the Adept", 0.3589, 0.8737, {17830}, optional = true, questOnly = true, summon = "Paladin quest summon  •  The Path of the Adept"},
          }},
     }, variants = {}},
     [409] = {name = "Molten Core", file = "MoltenCore", bounds = {
@@ -668,7 +668,7 @@ AzerothRouteInteriors = {
          }},
         {name = "Master's Terrace", west = -1662.546, north = -10927.683, size = 166.198,
          bosses = {
-            {"Nightbane", "Optional. Use the Blackened Urn on the terrace and clear skeletons during flight.", 0.5875, 0.4574, {17225}, optional = true},
+            {"Nightbane", "Optional. Use the Blackened Urn on the terrace and clear skeletons during flight.", 0.5875, 0.4574, {17225}, optional = true, summon = "Nightbane • Use the Blackened Urn on the Master's Terrace."},
          }},
         {name = "Menagerie", west = -1785.487, north = -11079.442, size = 177.985,
          bosses = {
@@ -797,7 +797,7 @@ AzerothRouteInteriors = {
         {name = "Slave Pens", west = 76.951, north = 375.951, size = 942.368,
          entry = {0.2217, 0.2715},
          bosses = {
-            {"Ahune", "Optional Midsummer encounter. Use the Ice Stone when available and attack the Frozen Core while Ahune is submerged.", 0.3297, 0.5041, {25740}, optional = true},
+            {"Ahune", "Optional Midsummer encounter. Use the Ice Stone when available and attack the Frozen Core while Ahune is submerged.", 0.3297, 0.5041, {25740}, optional = true, summon = "Midsummer • Start Summon Ahune at the Ice Stone."},
             {"Mennu the Betrayer", "Destroy his healing totem. Move away from the Corrupted Nova Totem before it explodes.", 0.4851, 0.3464, {17941}},
             {"Rokmar the Crackler", "Heal the target of Grievous Wound to full health to remove the bleed.", 0.5575, 0.3795, {17991}},
             {"Quagmirran", "Face him away from the party and be ready to remove poison.", 0.7896, 0.6972, {17942}},
@@ -902,7 +902,7 @@ AzerothRouteInteriors = {
          }},
         {name = "Upper halls", west = 415.689, north = 104.233, size = 263.200,
          bosses = {
-            {"Anzu", "Heroic only. Optional summon with the Essence-Infused Moonstone. Kill the ravens while Anzu is banished.", 0.4858, 0.7272, {23035}, optional = true, heroic = true},
+            {"Anzu", "Heroic only. Optional summon with the Essence-Infused Moonstone. Kill the ravens while Anzu is banished.", 0.4858, 0.7272, {23035}, optional = true, heroic = true, summon = "Druid quest • Vanquish the Raven God. Use the Essence-Infused Moonstone."},
             {"Talon King Ikiss", "Hide behind a pillar when he blinks and starts Arcane Explosion.", 0.4891, 0.2261, {18473}},
          }},
     }, variants = {[20690] = 18472, [20706] = 18473}},
@@ -914,7 +914,7 @@ AzerothRouteInteriors = {
          bosses = {
             {"Pandemonius", "Stop attacking during Dark Shell to avoid reflected damage.", 0.5239, 0.2554, {18341}},
             {"Tavarok", "Stay clear of Earthquake and heal anyone caught in Crystal Prison.", 0.7413, 0.7898, {18343}},
-            {"Yor", "Heroic only. Optional summon in the final chamber. Use Shaffar's Stasis Chamber Key to release him.", 0.3017, 0.6083, {22930}, optional = true, heroic = true},
+            {"Yor", "Heroic only. Optional summon in the final chamber. Use Shaffar's Stasis Chamber Key to release him.", 0.3017, 0.6083, {22930}, optional = true, heroic = true, summon = "Quest item • Use Shaffar's Stasis Chamber Key."},
             {"Nexus-Prince Shaffar", "Destroy the Ethereal Beacons before they summon apprentices.", 0.2538, 0.5005, {18344}},
          }},
     }, variants = {[20266] = 18344, [20267] = 18341, [20268] = 18343}},

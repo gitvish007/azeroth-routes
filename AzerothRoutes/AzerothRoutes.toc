@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: Azeroth Routes
 ## Notes: Track dungeons and raids by expansion and exploration by continent.
-## Version: 3.16.0-snapshot.7
+## Version: 3.16.0-snapshot.8
 ## SavedVariablesPerCharacter: AzerothRoutesSettings
 Data.lua
 CreditData.lua
@@ -21,6 +21,8 @@ IndoorRouting.lua
 Instances.lua
 BossStats.lua
 BossInfo.lua
+LootData.lua
+Loot.lua
 FloorArt.lua
 InstanceMap.lua
 Map.lua

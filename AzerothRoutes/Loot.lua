@@ -1,11 +1,19 @@
--- Loaded with the encounter data on the first indoor boss right-click.
-local loot, data = {}, AzerothRouteLootData
+-- The availability index is cheap to check while drawing a floor. Build
+-- the item catalog and the UI only on the first eligible right-click.
+local loot, data = {}
 AzerothRouteLoot = loot
-local width, pageSize, stride = 338, 8, 44
-local window, title, count, message, pageText, hovered
+local width, pageSize, stride = 388, 8, 50
+local chrome, pager = 94, 32
+local window, title, count, message, pageText, hovered, tip, dragging
 local rows, modes, controls = {}, {}, {}
-local items, page, pages, difficulty, side, boss, commonOnly
-local tip = WorldMapTooltip or GameTooltip
+local items, page, pages, difficulty, boss
+
+function loot:HasLoot(encounter)
+    for _, npc in ipairs(encounter[5]) do
+        if AzerothRouteLootAvailable[npc] then return true end
+    end
+    return false
+end
 
 local function label(parent, font, x, y, w, h, align)
     local text = parent:CreateFontString(nil, "OVERLAY", font)
@@ -59,7 +67,8 @@ local function hideItem()
 end
 
 local function itemTip(row, retry)
-    tip:SetOwner(row, side == "LEFT" and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
+    local anchor = window:GetCenter() < UIParent:GetWidth()/2 and "ANCHOR_RIGHT" or "ANCHOR_LEFT"
+    tip:SetOwner(row, anchor)
     tip:ClearLines()
     if row.link then
         tip:SetHyperlink(row.link)
@@ -67,7 +76,7 @@ local function itemTip(row, retry)
         if not retry then
             -- A single query for this item. Never query the catalog on load.
             pcall(tip.SetHyperlink, tip, "item:" .. row.item .. ":0:0:0:0:0:0:0")
-            tip:SetOwner(row, side == "LEFT" and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
+            tip:SetOwner(row, anchor)
             tip:ClearLines()
         end
         local r, g, b = GetItemQualityColor(row.quality)
@@ -105,11 +114,10 @@ end
 local function draw()
     hideItem()
     pages = math.max(1, math.ceil(#items / pageSize))
-    window:SetHeight(86 + stride * math.max(1, math.min(#items, pageSize)) + (pages > 1 and 30 or 0))
-    local noun = commonOnly and "common drop" or "item"
-    count:SetText(#items .. " " .. noun .. (#items == 1 and "" or "s"))
+    window:SetHeight(chrome + stride * math.max(1, math.min(#items, pageSize)) + (pages > 1 and pager or 0))
+    count:SetText(#items .. (#items == 1 and " item" or " items"))
     message:SetText(#items > 0 and "" or boss.heroic and difficulty == "normal"
-        and "This boss appears only on Heroic." or "No boss-specific drops recorded.")
+        and "This boss appears only on Heroic." or "No loot listed for this difficulty.")
     for i, row in ipairs(rows) do
         local id = items[(page - 1) * pageSize + i]
         if id then
@@ -145,7 +153,7 @@ local function wheel(_, direction)
 end
 
 local function selectMode(mode)
-    difficulty, items, page, commonOnly = mode, {}, 1, true
+    difficulty, items, page = mode, {}, 1
     for name, b in pairs(modes) do
         if mode == name then b:LockHighlight() else b:UnlockHighlight() end
     end
@@ -155,18 +163,16 @@ local function selectMode(mode)
     for _, npc in ipairs(boss[5]) do
         local entry = data.bosses[npc]
         local list = entry and entry[mode]
-        if list and #list > 0 and not entry.commonOnly then commonOnly = false end
         for _, id in ipairs(list or {}) do
             if not seen[id] then items[#items+1], seen[id] = id, true end
         end
     end
-    if #items == 0 then commonOnly = false end
     draw()
 end
 
 local function createRow(i)
     local row = CreateFrame("Button", nil, window)
-    row:SetPoint("TOPLEFT", window, "TOPLEFT", 12, -74 - (i-1)*stride)
+    row:SetPoint("TOPLEFT", window, "TOPLEFT", 12, -82 - (i-1)*stride)
     row:SetWidth(width-24)
     row:SetHeight(stride-2)
     local bg = row:CreateTexture(nil, "BACKGROUND")
@@ -174,17 +180,17 @@ local function createRow(i)
     bg:SetTexture(.72, .60, .46, i%2 == 1 and .09 or .035)
     row.border = row:CreateTexture(nil, "BORDER")
     row.border:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -3)
-    row.border:SetWidth(36)
-    row.border:SetHeight(36)
+    row.border:SetWidth(42)
+    row.border:SetHeight(42)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 5, -4)
-    row.icon:SetWidth(34)
-    row.icon:SetHeight(34)
+    row.icon:SetWidth(40)
+    row.icon:SetHeight(40)
     row.icon:SetTexCoord(.06, .94, .06, .94)
-    row.title = label(row, "GameFontHighlight", 48, 4, width-78, 16)
-    row.info = label(row, "GameFontHighlightSmall", 48, 22, width-141, 15)
+    row.title = label(row, "GameFontHighlight", 56, 6, width-86, 17)
+    row.info = label(row, "GameFontHighlightSmall", 56, 26, width-149, 16)
     row.info:SetTextColor(.88, .84, .73)
-    row.rank = label(row, "GameFontNormalSmall", width-92, 22, 61, 15, "RIGHT")
+    row.rank = label(row, "GameFontNormalSmall", width-92, 26, 61, 16, "RIGHT")
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
     row:SetScript("OnEnter", inspect)
     row:SetScript("OnLeave", function(self) if self == hovered then hideItem() end end)
@@ -196,28 +202,77 @@ local function createRow(i)
     rows[i] = row
 end
 
-local function build(panel)
-    window = CreateFrame("Frame", "AzerothRoutesLootWindow", panel)
+-- Standard dragging may reanchor to the bottom of the screen. Use a fixed
+-- top-left anchor so the header stays still as the next loot list resizes.
+local function place(x, y)
+    window:ClearAllPoints()
+    window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, -y)
+end
+
+local function stopDrag()
+    if not dragging then return end
+    dragging = nil
+    window:StopMovingOrSizing()
+    window:SetUserPlaced(false)
+    local left, top = window:GetLeft(), window:GetTop()
+    if left and top then place(left, UIParent:GetHeight() - top) end
+end
+
+local function build(panel, pin)
+    -- Fullscreen maps hide UIParent in 3.3.5. Inherit visibility from the
+    -- outer map, but anchor to the screen so the window can move anywhere.
+    window = CreateFrame("Frame", "AzerothRoutesLootWindow", WorldMapFrame)
     window:Hide()
     window:SetWidth(width)
+    window:SetMovable(true)
+    window:SetClampedToScreen(true)
     window:EnableMouse(true)
     window:EnableMouseWheel(true)
     window:SetScript("OnMouseWheel", wheel)
-    window:SetScript("OnHide", hideItem)
+    window:SetScript("OnHide", function() stopDrag(); hideItem() end)
+    -- Prefer space outside the windowed map. When maximized, start opposite
+    -- the selected skull. Subsequent selections preserve the user's anchor.
+    local screen = UIParent:GetWidth()
+    local scale = (panel:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    local left = (panel:GetLeft() or 0)*scale - width - 12
+    local right = (panel:GetRight() or screen)*scale + 12
+    local x = pin.x >= 495 and 18 or screen-width-18
+    if left >= 0 and (pin.x >= 495 or right + width > screen) then x = left
+    elseif right + width <= screen then x = right end
+    local fullHeight = chrome + pageSize*stride + pager
+    place(x, math.max(16, (UIParent:GetHeight() - fullHeight)/2))
+
+    -- The stock map clears its own tooltip when zooming or changing zones.
+    -- A private item tooltip survives these changes without covering inputs.
+    tip = CreateFrame("GameTooltip", "AzerothRoutesLootTooltip", WorldMapFrame, "GameTooltipTemplate")
+    tip:EnableMouse(false)
+    tip:SetClampedToScreen(true)
+    tip:Hide()
     window:SetBackdrop({bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
         insets = {left = 3, right = 3, top = 3, bottom = 3}})
     window:SetBackdropColor(.055, .045, .042, .98)
     window:SetBackdropBorderColor(.92, .72, .39, 1)
-    title = label(window, "GameFontNormal", 16, 7, width-56, 34)
-    count = label(window, "GameFontHighlightSmall", 16, 42, 123, 23)
-    message = label(window, "GameFontHighlight", 14, 74, width-28, stride, "CENTER")
+    local header = CreateFrame("Button", nil, window)
+    header:SetPoint("TOPLEFT", window, "TOPLEFT", 6, -5)
+    header:SetWidth(width-44)
+    header:SetHeight(40)
+    header:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    header:RegisterForDrag("LeftButton")
+    header:SetScript("OnDragStart", function()
+        dragging = true
+        window:StartMoving()
+    end)
+    header:SetScript("OnDragStop", stopDrag)
+    title = label(header, "GameFontNormalLarge", 10, 0, width-56, 40)
+    count = label(window, "GameFontHighlight", 16, 50, 123, 23)
+    message = label(window, "GameFontHighlight", 14, 82, width-28, stride, "CENTER")
     local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", window, "TOPRIGHT", -3, -3)
     close:SetScript("OnClick", function() loot:Close() end)
-    controls[1] = close
-    modes.normal = button(width-193, 42, 87, "Normal", function() selectMode("normal") end)
-    modes.heroic = button(width-101, 42, 87, "Heroic", function() selectMode("heroic") end)
+    controls[1], controls[2] = close, header
+    modes.normal = button(width-193, 50, 87, "Normal", function() selectMode("normal") end)
+    modes.heroic = button(width-101, 50, 87, "Heroic", function() selectMode("heroic") end)
     for i = 1, pageSize do createRow(i) end
     pageText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     pageText:SetPoint("BOTTOM", window, "BOTTOM", 0, 16)
@@ -227,18 +282,23 @@ end
 
 function loot:Layout()
     if not window or not window:IsShown() then return end
-    local level = window:GetParent():GetFrameLevel() + 6
+    local level = (WORLDMAP_POI_FRAMELEVEL or 100) + 10
+    local scale = (UIParent:GetEffectiveScale() or 1) / (WorldMapFrame:GetEffectiveScale() or 1)
+    window:SetScale(scale)
+    tip:SetScale(scale)
+    window:SetFrameStrata("FULLSCREEN_DIALOG")
     window:SetFrameLevel(level)
     for _, row in ipairs(rows) do row:SetFrameLevel(level + 1) end
     for _, control in ipairs(controls) do control:SetFrameLevel(level + 1) end
+    tip:SetFrameStrata("TOOLTIP")
+    tip:SetFrameLevel(level + 2)
 end
 
 function loot:Open(panel, guide, encounter, pin)
-    if not window then build(panel) end
+    if not self:HasLoot(encounter) then return false end
+    data = data or AzerothRouteLoadLootData()
+    if not window then build(panel, pin) end
     boss = encounter
-    side = pin.x >= 495 and "LEFT" or "RIGHT"
-    window:ClearAllPoints()
-    window:SetPoint("TOP"..side, panel, "TOP"..side, side == "LEFT" and 18 or -18, -62)
     title:SetText(boss[1])
     local dual = next(guide.map.variants) ~= nil
     if dual then
@@ -253,6 +313,7 @@ function loot:Open(panel, guide, encounter, pin)
     selectMode(dual and guide:Difficulty() == 2 and "heroic" or "normal")
     window:Show()
     self:Layout()
+    return true
 end
 
 function loot:Close()

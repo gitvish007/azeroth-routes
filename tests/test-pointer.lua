@@ -29,17 +29,61 @@ local arrow=objects[5];local title=objects[6];local detail=objects[7];assert(arr
 assert(arrow.texturePath == [[Interface\AddOns\AzerothRoutes\Pointer]], 'renamed pointer texture')
 -- Position 100 yards south of the target in the selected local zone.
 px=(p[7]-area[1])/area[3];py=(p[8]-area[2]+10000/AzerothRoutePointerMaps.Kalimdor.height)/area[4]
-pointer:Update('Kalimdor',3,'open',true);assert(arrow.visible and arrow.index==0 and detail.text:match('100 yd') and title.text:match('Next #3'))
+pointer:Update('Kalimdor',3,'open',true);assert(arrow.visible and arrow.index==0 and detail.text:match('100 yd') and title.text==p[3])
 facing=math.pi/2;panel.scripts.OnUpdate(panel,0.25);assert(arrow.index==4,'target north is right when facing west');facing=math.pi;panel.scripts.OnUpdate(panel,0.25);assert(arrow.index==8)
 facing=0;py=(p[8]-area[2])/area[4];px=(p[7]-area[1]-10000/AzerothRoutePointerMaps.Kalimdor.width)/area[3];panel.scripts.OnUpdate(panel,0.25);assert(arrow.index==4,'east is right when facing north')
 mapFile='Kalimdor';px=(p[7]-10000/AzerothRoutePointerMaps.Kalimdor.width)/100;py=p[8]/100;panel.scripts.OnUpdate(panel,0.25);assert(arrow.visible and arrow.index==4 and detail.text:match('100 yd'))
 pointer:Update('Kalimdor',114,'open',true)
 assert(arrow.visible and not detail.text:match(' yd'), 'an island target has a continent bearing')
 mapFile='Durotar';pointer:Update('Kalimdor',114,'unknown',true)
-assert(arrow.visible and title.text:match('Verify #114'))
+assert(arrow.visible and title.text==AzerothRouteData.Kalimdor.stops[114][3])
 pointer:Update('Kalimdor',3,'open',true);inside=true;panel.scripts.OnUpdate(panel,0.25);assert(not arrow.visible);inside=false;px,py=0,0;panel.scripts.OnUpdate(panel,.25);assert(not arrow.visible)
 panel.scripts.OnClick(panel);assert(clicked==1);pointer:Update('Azeroth',nil,'complete',true);assert(panel.visible and title.text=='Eastern Kingdoms route complete');pointer:Update(nil,nil,nil,true);assert(not panel.visible);pointer:Update('Kalimdor',3,'open',false);assert(not panel.visible)
 print('Pointer tests passed: north/east/west and facing-relative bearings, 100-yard distance, continent and zone map transforms, cross-water travel, missing positions, dungeon interiors, unknown/complete/hidden states, click target.')
+
+-- Keep waypoint names unprefixed and show verification or repeat details
+-- in the tooltip. Re-entering the tracker must not accumulate old lines.
+do
+    local lines, colors
+    function GameTooltip:ClearLines() lines, colors = {}, {} end
+    function GameTooltip:AddLine(s, r, g, b)
+        lines[#lines + 1] = s
+        colors[s] = {r, g, b}
+    end
+    local function hover()
+        panel.scripts.OnEnter(panel)
+        return table.concat(lines, '\n')
+    end
+    AzerothRouteOptions = {AddInstanceTooltip = noop}
+    for _, status in ipairs({'open', 'unknown', 'redo'}) do
+        pointer:Update('Kalimdor', 2, status, true, 'dungeons', true)
+        assert(title.text == 'Ragefire Chasm')
+        local tip = hover()
+        assert(lines[1] == title.text)
+        assert((tip:find('Check your achievement') ~= nil) == (status == 'unknown'))
+        assert((tip:find('finish this repeat') ~= nil) == (status == 'redo'))
+    end
+    dofile(root..'InteriorData.lua')
+    local guide = {map = AzerothRouteInteriors[389], targetFloor = 1}
+    function guide:Direction() return 4, 'Main Floor    15yd' end
+    function guide:Entrance() return self.returning end
+    function guide:Automatic() return true end
+    AzerothRouteBossInfo = {Add = function(tip) tip:AddLine('Health') end}
+    guide.boss = guide.map.floors[1].bosses[1]
+    pointer:Instance(guide, true)
+    assert(title.text == 'Oggleflint' and detail.text == 'Main Floor    15yd')
+    local tip = hover()
+    local _, mentions = tip:gsub('Ragefire Chasm', '')
+    assert(mentions == 1 and tip == hover() and lines[2] == title.text)
+    guide.boss = guide.map.floors[1].bosses[5]
+    pointer:Instance(guide, true)
+    assert(title.text == 'Zelemar the Wrathful' and hover():find(guide.boss.summon, 1, true))
+    assert(colors[guide.boss.summon][3] > colors[title.text][3], 'quest cue has distinct color')
+    guide.boss, guide.returning = nil, true
+    pointer:Instance(guide, true)
+    assert(title.text == 'Entrance' and not hover():find('Entrance'))
+    pointer:Instance(nil, false)
+end
 
 -- Exercise nearest selection with real entrance coordinates and outdoor map transforms.
 local actualZone, instanceName, repairs = "Thunder Bluff", nil, 0

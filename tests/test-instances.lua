@@ -105,13 +105,14 @@ local function expectedYards(f, x, y, boss)
 end
 local function detail() return select(2, guide:Direction()) end
 local firstYards = expectedYards(ragefire, ragefire.entry[1], ragefire.entry[2], guide.boss)
-assert(detail() == 'Floor 1    '..firstYards..'yd', 'distance from the portal')
+assert(guide:FloorLabel(1) == 'Main Floor' and not guide:FloorLabel(2))
+assert(detail() == 'Main Floor    '..firstYards..'yd', 'distance from the portal')
 assert(guide:Distance(1, 1) == firstYards and guide:Distance(1, 0) == 0)
 assert(not guide:Distance(1, 9) and not guide:Distance(2, 0))
 assert(not guide:Entrance() and guide:ExitFloor() == 1)
 guide:Target(1, 2)
 local secondYards = expectedYards(ragefire, ragefire.entry[1], ragefire.entry[2], guide.boss)
-assert(detail() == 'Floor 1    '..secondYards..'yd' and firstYards ~= secondYards, 'retargeted')
+assert(detail() == 'Main Floor    '..secondYards..'yd' and firstYards ~= secondYards, 'retargeted')
 assert(guide:Distance(1, 1) == firstYards and guide:Distance(1, 0) == 0)
 target(11520)
 guide:Target(1, 1)
@@ -131,7 +132,7 @@ end
 assert(not guide.boss and not guide:Direction(), 'required Ragefire bosses defeated')
 assert(not guide:Done(ragefire.bosses[5]) and ragefire.bosses[5].optional)
 guide:TargetEntrance(1)
-assert(guide:Entrance() and guide.targetIndex == 0 and not guide.boss and detail() == 'Floor 1    0yd')
+assert(guide:Entrance() and guide.targetIndex == 0 and not guide.boss and detail() == 'Main Floor    0yd')
 guide:Target(1, 1)
 assert(guide:Entrance() and guide:Done(ragefire.bosses[1]), 'returning preserves defeated encounters')
 guide:Target(1, 5)
@@ -155,6 +156,8 @@ guide:TargetEntrance(2)
 assert(not guide:Entrance() and not guide:Distance(2, 0), 'no portal on floor two')
 guide:Browse(2)
 assert(guide.floor == 2 and guide.targetFloor == 1)
+assert(guide:FloorLabel(2) == 'Ramparts' and guide:FloorLabel(1) == 'Floor 1')
+assert(detail():match('^Floor 1    %d+yd$'), 'long target floor name uses the dropdown fallback')
 guide:Open()
 assert(view.open and guide.floor == 1)
 kill(3914)
@@ -223,7 +226,8 @@ combat('SWING_DAMAGE', 18436, 0x512)
 combat('UNIT_DIED', 18436)
 target(17308)
 assert(guide.floor == 2 and guide:Origin().floor == 1)
-assert(detail() == 'Floor 2    '..guide:Distance(2, 1)..'yd', 'mapped ascent between floors')
+assert(guide:FloorLabel(2) == 'Upper ramparts', '14-character name fits the dropdown')
+assert(detail() == 'Upper ramparts    '..guide:Distance(2, 1)..'yd', 'mapped ascent between floors')
 local crossing = detail()
 guide:Browse(1)
 assert(detail()==crossing, 'browsing does not change the tracked yardage')
@@ -262,23 +266,23 @@ target(23035)
 -- another floor appears to overlap your current position.
 enter('The Mechanar')
 guide:Target(2, 1)
-assert(guide.targetFloor == 2 and detail() == 'Floor 2' and not guide:Distance(2, 1), 'lift has no reliable yardage')
+assert(guide.targetFloor == 2 and detail() == 'Upper level' and not guide:Distance(2, 1), 'lift has no reliable yardage')
 
 -- Entrance, checkpoint and native positions all use the same concise label.
 enter('The Stockade')
 local floor, boss = guide.map.floors[1], guide.boss
 local arrow, label = guide:Direction()
-assert(arrow and label:match('^Floor 1    %d+yd$'))
+assert(arrow and label:match('^Main Floor    %d+yd$'))
 guide:Checkpoint(boss[3] - 0.1, boss[4])
 guide:Checkpoint(-1, 0.5)
 arrow, label = guide:Direction()
-assert(arrow == 4 and label == 'Floor 1    '..math.floor(floor.size*.1+.5)..'yd')
+assert(arrow == 4 and label == 'Main Floor    '..math.floor(floor.size*.1+.5)..'yd')
 local checkpoint = guide:Origin()
 local distanceBack = guide:Distance(1, 0)
 assert(distanceBack > 0 and not guide:Entrance())
 guide:TargetEntrance(1)
 arrow, label = guide:Direction()
-assert(arrow and label == 'Floor 1    '..distanceBack..'yd' and guide:Origin() == checkpoint)
+assert(arrow and label == 'Main Floor    '..distanceBack..'yd' and guide:Origin() == checkpoint)
 guide:Target(1, 1)
 mapFile, level = guide.map.file, 1
 assert(guide:Direction() == 4, 'unavailable (0,0) must fall back')
@@ -287,9 +291,9 @@ px = (bounds[1] - floor.west + floor.size * boss[3]) / bounds[3]
 py = (bounds[2] - floor.north + floor.size * boss[4] + 30) / bounds[4]
 inside(px, py)
 arrow, label = guide:Direction()
-assert(arrow == 0 and label == 'Floor 1    30yd' and guide:Distance(1, 1) == 30)
+assert(arrow == 0 and label == 'Main Floor    30yd' and guide:Distance(1, 1) == 30)
 function UnitIsDeadOrGhost(unit) assert(unit=='player'); return true end
-assert(not guide:Direction() and detail() == 'Floor 1' and not guide:Distance(1, 0), 'no direction or distance while dead')
+assert(not guide:Direction() and detail() == 'Main Floor' and not guide:Distance(1, 0), 'no direction or distance while dead')
 UnitIsDeadOrGhost=nil
 facing = math.pi / 2
 assert(guide:Direction() == 4)
@@ -297,7 +301,7 @@ facing = 0
 py = py - 30 / bounds[4]
 assert(not guide:Direction(), 'stop steering at the target')
 mapFile = 'Durotar'
-assert(guide:Direction() == 4 and detail():match('^Floor 1    %d+yd$'))
+assert(guide:Direction() == 4 and detail():match('^Main Floor    %d+yd$'))
 
 -- Alternate names and backported numeric IDs. Never take over a Wrath map.
 enter('Tempest Keep', 1, nil, 'raid')

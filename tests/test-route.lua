@@ -31,6 +31,7 @@ function methods:GetFrameLevel() return self.level or 1 end
 function methods:Hide() self.visible=false end
 function methods:Show() self.visible=true end
 function methods:IsShown() return self.visible~=false end
+function methods:IsVisible() return self:IsShown() and (not self.parent or self.parent:IsVisible()) end
 local function object(kind,parent)
   local o={kind=kind,parent=parent,scripts={}}
   setmetatable(o,{__index=function(t,k) if methods[k] then return methods[k] end; if k:match("^(%u)") then return noop end end})
@@ -153,11 +154,17 @@ end
 local function command(s) SlashCmdList.AZEROTHROUTES(s) end
 local function widgetHeading()
     for _,o in ipairs(objects) do
-        if o.parent and o.parent.scripts.OnDragStart and o.textValue and (o.textValue:match('^Next ') or o.textValue:match('^Verify #') or o.textValue:match('^Current #') or o.textValue:match('route complete$')) then return o.textValue,o.parent end
+        if o.kind == "Font" and o.parent and o.parent.scripts.OnDragStart and o.lastAnchor and o.lastAnchor[1]=="TOPLEFT" then
+            return o.textValue, o.parent
+        end
     end
 end
 local function pointerIs(s)
     local value=widgetHeading();assert(value and value:find(s,1,true),(value or 'no heading')..' expected '..s)
+end
+local function waypointIs(key, index)
+    local name = AzerothRouteData[key].stops[index][3]
+    assert(widgetHeading() == name, (widgetHeading() or 'no heading') .. ' expected ' .. name)
 end
 local function clickPointer()
     local _,p=widgetHeading();p.scripts.OnMouseDown(p);p.scripts.OnClick(p)
@@ -199,22 +206,22 @@ fire('PLAYER_ENTERING_WORLD')
 assert(handlers.WORLD_MAP_UPDATE and not handlers.COMBAT_LOG_EVENT_UNFILTERED)
 assert(AzerothRoutesSettings.pointerPosition[2] == -0.3, 'preserve saved tracker position')
 assert(AzerothRouteProgress.Override('Kalimdor', 2) == 'done', 'preserve the v3.1 dungeon override')
-pointerIs('Next #3');command('');assert(mapFile=='Kalimdor');assert(AzerothRoutesSettings.indices.Kalimdor==3)
+waypointIs('Kalimdor', 3);command('');assert(mapFile=='Kalimdor');assert(AzerothRoutesSettings.indices.Kalimdor==3)
 clickPointer();assert(mapFile=='Durotar')
 criterionDone[AzerothRouteCredit.Kalimdor[3][2]]=true
 local pre=scans;for i=1,60 do fire('CRITERIA_UPDATE') end; tick(.15);assert(scans==pre);tick(.15)
-pointerIs('Next #4');assert(AzerothRoutesSettings.indices.Kalimdor==4)
-command('ek 279');assert(mapFile=='Stormwind');pointerIs('Next #4');fire('WORLD_MAP_UPDATE');assert(mapFile=='Stormwind')
+waypointIs('Kalimdor', 4);assert(AzerothRoutesSettings.indices.Kalimdor==4)
+command('ek 279');assert(mapFile=='Stormwind');waypointIs('Kalimdor', 4);fire('WORLD_MAP_UPDATE');assert(mapFile=='Stormwind')
 -- Browsing does not move the pointer, and actual credit still advances it.
 command('kalimdor 199');criterionDone[AzerothRouteCredit.Kalimdor[4][2]]=true
-fire('MAP_EXPLORATION_UPDATED');tick(.3);pointerIs('Next #5');assert(AzerothRoutesSettings.indices.Kalimdor==199)
+fire('MAP_EXPLORATION_UPDATED');tick(.3);waypointIs('Kalimdor', 5);assert(AzerothRoutesSettings.indices.Kalimdor==199)
 command('next');assert(mapFile=='Durotar' and AzerothRoutesSettings.indices.Kalimdor==5)
-setLocation('SilvermoonCity','Silvermoon City');fire('ZONE_CHANGED_NEW_AREA');tick(.3);pointerIs('Next #2');command('next');assert(mapFile=='Sunwell')
-complete[868]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #3');assert(mapFile=='Sunwell')
-complete[661]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #3')
+setLocation('SilvermoonCity','Silvermoon City');fire('ZONE_CHANGED_NEW_AREA');tick(.3);waypointIs('Azeroth', 2);command('next');assert(mapFile=='Sunwell')
+complete[868]=true;fire('ACHIEVEMENT_EARNED');tick(.3);waypointIs('Azeroth', 3);assert(mapFile=='Sunwell')
+complete[661]=true;fire('ACHIEVEMENT_EARNED');tick(.3);waypointIs('Azeroth', 3)
 assert(AzerothRouteProgress.Status('Azeroth',3)=='partial')
-complete[682]=true;fire('ACHIEVEMENT_EARNED');tick(.3);pointerIs('Next #4');assert(mapFile=='EversongWoods')
-command('hide');local _,tracker=widgetHeading();assert(not tracker:IsShown());command('show');assert(tracker:IsShown());pointerIs('Next #4')
+complete[682]=true;fire('ACHIEVEMENT_EARNED');tick(.3);waypointIs('Azeroth', 4);assert(mapFile=='EversongWoods')
+command('hide');local _,tracker=widgetHeading();assert(not tracker:IsShown());command('show');assert(tracker:IsShown());waypointIs('Azeroth', 4)
 assert(tracker.clamped and not tracker.movable and tracker.lastAnchor[1] == 'CENTER')
 tracker.scripts.OnMouseDown(tracker); tracker.scripts.OnDragStart(tracker)
 assert(not tracker.inMotion and AzerothRoutesSettings.pointerPosition[1] == .2)
@@ -239,7 +246,7 @@ assert(AzerothRouteProgress.Override('Kalimdor',2) == 'done', 'reset preserves r
 command('filter all')
 setLocation('ShattrathCity','Shattrath City');fire('PLAYER_ENTERING_WORLD');assert(tracker:IsShown())
 command('filter dungeons')
-command('expansion tbc'); command('outland next'); pointerIs('Next #1'); assert(mapFile=='Hellfire')
+command('expansion tbc'); command('outland next'); waypointIs('Expansion01', 1); assert(mapFile=='Hellfire')
 command('ek 63'); assert(mapFile=='Hellfire', 'Classic dungeon pin hidden under Burning Crusade')
 command('expansion classic'); command('outland next')
 assert(mapFile=='Expansion01' and AzerothRoutesSettings.expansions.classic and not AzerothRoutesSettings.expansions.tbc)
@@ -265,13 +272,13 @@ assert(not controls.getCurrent(), 'the repeat kill releases the current objectiv
 assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not tracker:IsShown() and scans==beforeKill)
 setLocation('SilvermoonCity','Silvermoon City');fire('PLAYER_ENTERING_WORLD')
 assert(tracker:IsShown() and AzerothRoutesSettings.enabled and handlers.PLAYER_LOGIN.scripts.OnUpdate)
-pointerIs('Next #4')
+waypointIs('Azeroth', 4)
 command('hide');setLocation('BlackwingLair','Blackwing Lair','raid','Blackwing Lair');fire('PLAYER_ENTERING_WORLD')
 assert(not tracker:IsShown() and not AzerothRoutesSettings.enabled)
 setLocation('SilvermoonCity','Silvermoon City');fire('PLAYER_ENTERING_WORLD')
 assert(not tracker:IsShown() and not AzerothRoutesSettings.enabled)
 command('show')
-local current=AzerothRouteCredit.Azeroth[4][1];unavailable[current]=true;fire('CRITERIA_UPDATE');tick(.3);pointerIs('Verify #4');unavailable[current]=nil
+local current=AzerothRouteCredit.Azeroth[4][1];unavailable[current]=true;fire('CRITERIA_UPDATE');tick(.3);waypointIs('Azeroth', 4);unavailable[current]=nil
 command('ek 4')
 local function pinShown(key, number)
     for _, widget in ipairs(objects) do
@@ -492,13 +499,13 @@ command('filter none'); command('continent none'); command('expansion none'); co
 assert(controls.setCurrent('Azeroth', 359))
 assert(not controls.setCurrent('Kalimdor', 1) and not controls.setCurrent('bad', 2))
 assert(controls.getCurrent() == 'Azeroth' and tracker:IsShown() and not arrow:IsShown())
-pointerIs('Current #359')
+waypointIs('Azeroth', 359)
 assert(trackerText('Travel to Eastern Kingdoms'))
 local raidFile = AzerothRouteData.Azeroth.stops[359][2]
 clickPointer()
 assert(mapFile == raidFile and pinShown('Azeroth', 359), 'map includes the manually tracked raid')
 tick(2); assert(not arrow:IsShown(), 'viewing the destination map must not imply arrival')
-command('kalimdor'); assert(mapFile == 'Kalimdor'); pointerIs('Current #359')
+command('kalimdor'); assert(mapFile == 'Kalimdor'); waypointIs('Azeroth', 359)
 local currentButton
 for _, item in ipairs(objects) do
     if item.textValue == 'Current stop' and item.scripts.OnClick then currentButton = item end
@@ -625,7 +632,7 @@ do
     function SetRaidTargetIconTexture(texture, index) texture.raidIcon = index end
     function methods:SetVertexColor(...) self.tint = {...} end
     function methods:SetTexCoord(...) self.uv = {...} end
-    function methods:ClearLines() self.lines, self.range = {}, nil end
+    function methods:ClearLines() self.lines, self.colors, self.range = {}, {}, nil end
     function methods:AddDoubleLine(name, range) self:AddLine(name); self.range = range end
     function methods:SetOwner(owner) self.owner = owner end
     function methods:IsOwned(owner) return self.owner == owner end
@@ -634,17 +641,17 @@ do
     function GetItemInfo() end
     function GetItemIcon() end
     function GetItemQualityColor() return 1, 1, 1 end
-    local loads = 0
-    function LoadAddOn(name)
-        assert(name == "AzerothRoutes_Loot" and not AzerothRouteLootData)
+    local loads, loadData = 0, assert(AzerothRouteLoadLootData)
+    function AzerothRouteLoadLootData()
         loads = loads + 1
-        local root = parent..'../'..name..'/'
-        for line in io.lines(root..name..'.toc') do
-            if line:match('%.lua$') then dofile(root..line) end
-        end
-        return 1
+        return loadData()
     end
-    function methods:AddLine(s) self.lines = self.lines or {}; table.insert(self.lines,s) end
+    function LoadAddOn() error("Loot is bundled with AzerothRoutes") end
+    function methods:AddLine(s,r,g,b)
+        self.lines, self.colors = self.lines or {}, self.colors or {}
+        table.insert(self.lines,s)
+        self.colors[s] = {r,g,b}
+    end
     function UIDropDownMenu_SetWidth(widget, width) widget.menuWidth = width end
     function methods:RegisterForClicks(...) self.clicks = {...} end
     function UIDropDownMenu_SetText(widget, value) widget:SetText(value) end
@@ -717,6 +724,8 @@ do
                     art = o.allPoints == plan and o.layer == 'ARTWORK'
                 elseif o.textureFile == [[Interface\AddOns\AzerothRoutes\SceneEmber]] then
                     backdrop = o
+                elseif o.kind == 'Font' and o.lastAnchor and o.lastAnchor[4] == 312 then
+                    objective = o.textValue == (guide:Entrance() and 'Entrance' or guide.boss and guide.boss[1] or '')
                 elseif o.boss then
                     rowCount = rowCount + 1
                 elseif o.textValue == ('%d / 4 defeated'):format(done) then
@@ -725,29 +734,34 @@ do
             elseif o:IsShown() and o.parent == plan then
                 if o.boss then pinCount = pinCount + 1
                 elseif o.layer == 'ARTWORK' then dotCount = dotCount + 1 end
-            elseif o.parent and o.parent.parent == panel and o.textValue == 'Boss route complete' then
-                objective = o.parent:IsShown()
             end
         end
         assert(backdrop and backdrop.layer == "BORDER" and backdrop.allPoints == plan)
         assert(plan.width == 990 and plan.height == 580)
+        assert(objective, 'the center label must show the current name only')
         assert(art and counter and rowCount == 0 and pinCount == 5 and button('Reset run'))
         if done < 4 then assert(dotCount > 0, 'no route for '..guide.boss[1]) end
         if done == 4 then assert(dotCount == 0 and objective) end
     end
     checkRagefire(0)
-    local portal, focus
+    local portal, focus, legend, gate
     for _, obj in ipairs(objects) do
         if obj.parent == plan and obj.kind == 'Button' and obj.index == 0 then portal = obj end
-        if obj.textValue == 'Target   •   Oggleflint' then focus = obj.parent end
+        if obj.parent == panel and obj.textValue == 'Oggleflint' then focus = obj end
+        if obj.parent == panel and obj.textValue == 'Entrance' and obj.kind == 'Font' then legend = obj end
+        if obj.parent == panel and obj.textureFile == [[Interface\AddOns\AzerothRoutes\Entrance]] then gate = obj end
     end
-    assert(focus and not focus.mouse and portal and portal:IsShown())
+    assert(focus and focus.kind == 'Font' and not focus.scripts.OnClick and portal and portal:IsShown())
+    assert(legend and gate and gate.lastAnchor[4] > 395 and legend.lastAnchor[4] > gate.lastAnchor[4])
     portal.scripts.OnEnter(portal)
-    assert(#GameTooltip.lines == 1 and GameTooltip.lines[1] == '0yd')
+    assert(#GameTooltip.lines == 1 and GameTooltip.lines[1] == 'Entrance 0yd')
     click(portal)
-    assert(guide:Entrance() and trackerText("Return to entrance") and portal.selected:IsShown())
+    assert(guide:Entrance() and trackerText("Entrance") and portal.selected:IsShown() and focus.textValue == "Entrance")
     local summon = pin('Zelemar the Wrathful')
     assert(summon.quest and summon.quest:IsShown() and summon.quest.textValue == '!')
+    summon.scripts.OnEnter(summon)
+    local questColor = GameTooltip.colors[summon.boss.summon]
+    assert(questColor[3] == 1 and questColor[1] > questColor[2], 'violet quest instructions')
     click(summon)
     pointerIs('Zelemar')
     assert(not guide:Entrance() and not portal.selected:IsShown())
@@ -761,18 +775,44 @@ do
     assert(lines:find('Health  1%.9k') and not lines:find('Mana') and not lines:find(tara.boss[2],1,true))
     assert(not lines:find('~') and not lines:find('Estimated') and GameTooltip.range == guide:Distance(1,2)..'yd')
     assert(lines:find('Right%-click') and #tara.clicks == 2 and tara.clicks[2] == 'RightButtonUp')
-    assert(loads == 0 and not AzerothRouteLoot)
+    assert(loads == 0 and AzerothRouteLoot, 'a hover must use the availability index alone')
+    oggle.scripts.OnEnter(oggle)
+    local disabled = GameTooltip.lines[#GameTooltip.lines]
+    local color = GameTooltip.colors[disabled]
+    assert(disabled:find('Right%-click disabled') and color[1] == 1 and color[2] < .5)
+    assert(#oggle.clicks == 1 and oggle.clicks[1] == 'LeftButtonUp')
+    click(oggle, 'RightButton')
+    assert(loads == 0 and guide.boss == summon.boss, 'no action for a boss without qualifying loot')
     click(tara)
     pointerIs('Taragaman')
     assert(tara.selected:IsShown() and not oggle.selected:IsShown())
     checkRagefire(0)
     click(tara, 'RightButton')
-    assert(loads == 1 and AzerothRouteLootData and AzerothRouteLoot)
+    assert(loads == 1 and AzerothRouteLoot)
     local loot
     for _, obj in ipairs(objects) do
         if obj.item == 14148 then loot = obj.parent end
     end
-    assert(loot and loot:IsShown() and loot.parent == panel, 'Taragaman loot missing')
+    assert(loot and loot:IsVisible() and loot.parent == WorldMapFrame and loot.movable and loot.clamped)
+    click(switch)
+    panel.scripts.OnHide(panel)
+    assert(not panel:IsShown() and loot:IsShown() and switch.textValue == 'Instance map')
+    SetMapZoom(2)
+    WorldMapFrame_ResetFrameLevels()
+    assert(loot:IsVisible() and loot:GetFrameLevel() > WorldMapButton:GetFrameLevel(), 'world map hid the loot')
+    WorldMapFrame:Hide()
+    UIParent:Hide()
+    WorldMapFrame.blockWorldMapUpdate = true
+    ShowUIPanel(WorldMapFrame)
+    WorldMapFrame.blockWorldMapUpdate = nil
+    assert(loot:IsVisible() and not panel:IsShown(), 'fullscreen resize lost the loot or switched views')
+    click(switch)
+    assert(loot:IsVisible() and panel:IsShown())
+    WorldMapFrame:Hide()
+    UIParent:Show()
+    assert(not loot:IsVisible(), 'closing the whole map should dismiss loot')
+    ShowUIPanel(WorldMapFrame)
+    assert(not loot:IsShown(), 'a new map session must not reopen old loot')
     checkRagefire(0)
     pointerIs('Taragaman')
     assert(not guide:Done(tara.boss) and guide:Origin().index == 0)
@@ -879,7 +919,7 @@ do
     ShowUIPanel(WorldMapFrame)
     checkRagefire(4)
     click(portal)
-    assert(guide:Entrance() and trackerText("Return to entrance"), 'return after clearing')
+    assert(guide:Entrance() and trackerText("Entrance"), 'return after clearing')
     click(button('Reset run'))
     checkRagefire(0)
     pointerIs('Oggleflint')
@@ -914,7 +954,7 @@ do
     assert(#entries == 10 and entries[10].text:find('Netherspace'))
     entries[10].func()
     plan.scripts.OnUpdate(plan, .1)
-    assert(guide.floor == 10 and not player:IsShown() and not portal:IsShown() and focus.mouse)
+    assert(guide.floor == 10 and not player:IsShown() and not portal:IsShown() and focus.textValue == guide.boss[1])
     click(button('Entrance'))
     assert(guide:Entrance() and guide.floor == 1 and portal.selected:IsShown())
     entries[10].func()
@@ -928,9 +968,9 @@ do
     pointerIs('Prince Malchezaar')
     click(button('Follow player'))
     assert(guide.floor == 1 and player:IsShown() and guide.targetFloor == 10)
-    assert(focus.mouse)
-    click(focus)
-    assert(guide.floor == 10 and not focus.mouse)
+    assert(focus.textValue == 'Prince Malchezaar' and not focus.scripts.OnClick and not focus.mouse)
+    entries[10].func()
+    assert(guide.floor == 10 and menu.textValue == guide:FloorLabel(10))
     click(button('Follow player'))
     -- Reuse the panel through every layout and verify that even clustered
     -- encounters keep distinct hit targets inside the texture.
@@ -942,6 +982,12 @@ do
         for fi, floor in ipairs(map.floors) do
             guide:Browse(fi)
             assert(menu:IsShown() == (#map.floors > 1) and single:IsShown() == (#map.floors == 1))
+            if menu:IsShown() then
+                assert(menu.textValue == guide:FloorLabel(fi))
+                entries = {}
+                buildMenu()
+                assert(#entries == #map.floors and entries[fi].checked and entries[fi].text == floor.name)
+            else assert(guide:FloorLabel(fi) == single.textValue) end
             checkLayers()
             assert(terrain.textureFile == ([[Interface\AddOns\AzerothRoutes\Interiors\%d-%d.tga]]):format(id,fi))
             local art = AzerothRouteFloorArt[id][fi]
@@ -950,6 +996,7 @@ do
             local placed = {}
             for _, boss in ipairs(floor.bosses) do
                 local p = pin(boss[1])
+                assert((p.clicks[2] == 'RightButtonUp') == AzerothRouteLoot:HasLoot(boss))
                 assert(p.boss == boss and p.x >= 15 and p.x <= plan:GetWidth()-15 and p.y >= 15 and p.y <= plan:GetHeight()-15)
                 if floor.entry then
                     assert(math.abs(p.x-portal.lastAnchor[4]) >= 34 or math.abs(p.y+portal.lastAnchor[5]) >= 34, 'boss overlaps entrance')

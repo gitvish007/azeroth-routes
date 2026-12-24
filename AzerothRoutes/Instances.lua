@@ -55,6 +55,15 @@ function guide:Difficulty() return run and run.difficulty end
 function guide:Automatic() return run ~= nil and position.Pilot(run.id) end
 function guide:Entrance() return self.targetIndex == 0 end
 
+-- The tracker labels its destination even while the player previews
+-- another floor. Use the same compact name as the map's dropdown.
+function guide:FloorLabel(fi)
+    local floor = self.map and self.map.floors[fi]
+    if not floor then return end
+    if #self.map.floors == 1 then return "Main Floor" end
+    return #floor.name <= 14 and floor.name or "Floor " .. fi
+end
+
 -- The entrance used to start this visit survives checkpoint and kill
 -- corrections. A connected interior can also have another usable exit.
 function guide:ExitFloor()
@@ -295,7 +304,7 @@ end
 
 function guide:Direction()
     if not run or not self.targetFloor then return nil, "Open the map to review this run." end
-    local label = "Floor " .. self.targetFloor
+    local label = self:FloorLabel(self.targetFloor)
     local yards, east, south, distance = measure(self.targetFloor, self.targetIndex)
     if yards then label = label .. "    " .. yards .. "yd" end
     local facing = GetPlayerFacing and GetPlayerFacing()
