@@ -4,7 +4,7 @@ local view = {}
 AzerothRouteInstanceMap = view
 local guide, routing = AzerothRouteInstances, AzerothRouteIndoorRouting
 local panel, switch, plan, terrain, title, menu, heading, objective, status
-local player, followButton, manualFloor, focus, reset
+local mainFloor, player, followButton, manualFloor, focus, reset
 local pins, dots = {}, {}
 local width, height = 990, 580
 local left, top, side, scene
@@ -129,21 +129,18 @@ local function hover(self)
     tip:SetOwner(self, "ANCHOR_CURSOR")
     tip:ClearLines()
     tip:AddLine(self.boss[1], 1, .83, .36, true)
-    if guide:Done(self.boss) then
-        tip:AddLine("Defeated this run", .45, 1, .8)
-        tip:AddLine("Right-click to reopen.", .8, .84, .88)
-    else
-        if self.credit then tip:AddLine("Required for achievement credit", 1, .37, .31) end
-        tip:AddLine(self.boss[2], 1, 1, 1, true)
-        tip:AddLine("Left-click to route. Right-click to mark defeated.", .75, .85, .93, true)
-    end
+    local done = guide:Done(self.boss)
+    if done then tip:AddLine("Defeated this run", .45, 1, .8)
+    elseif self.credit then tip:AddLine("Required for achievement credit", 1, .37, .31) end
+    AzerothRouteBossInfo.Add(tip, guide, self.boss)
+    if not done then tip:AddLine("Click to route to this boss.", .75, .85, .93) end
     tip:Show()
 end
 
 local function choose(self, button)
+    if button ~= "LeftButton" then return end
     hideTip()
-    if button == "RightButton" then guide:Toggle(guide.floor, self.index)
-    else guide:Target(guide.floor, self.index) end
+    guide:Target(guide.floor, self.index)
 end
 
 -- Use the client's skull and cross from its built-in raid marker sheet.
@@ -177,7 +174,7 @@ local function showBoss(n, index, boss)
     local pin = pins[n]
     if not pin then
         pin = box(plan, 30, 30, 0, 0, "Button")
-        pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        pin:RegisterForClicks("LeftButtonUp")
         pin:SetScript("OnEnter", hover)
         pin:SetScript("OnLeave", hideTip)
         pin:SetScript("OnClick", choose)
@@ -264,13 +261,13 @@ local function drawRoute(fi, x, y)
         end
     end
     for i = used + 1, #dots do dots[i]:Hide() end
-    if not guide.boss then status:SetText("Right-click an X to reopen a boss.")
+    if not guide.boss then status:SetText("No required bosses left on this route.")
     elseif path and path.gap then status:SetText("Amber dots indicate direction across an unmapped gap.")
     elseif path and path.transfer then status:SetText("Take the lift between floors.")
     elseif exit then status:SetText("Continue to " .. guide.map.floors[exit].name)
     elseif guide.floor ~= guide.targetFloor then status:SetText("Target on " .. guide.map.floors[guide.targetFloor].name)
     elseif not path then status:SetText("Waiting for player position")
-    else status:SetText("Click a skull to route. Right-click to mark defeated.") end
+    else status:SetText("Click a skull to route. Kills are tracked automatically.") end
 end
 
 local function floorMenu()
@@ -388,10 +385,13 @@ local function build()
     end)
 
     menu = CreateFrame("Frame", "AzerothRoutesFloorMenu", panel, "UIDropDownMenuTemplate")
-    menu:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -6)
-    UIDropDownMenu_SetWidth(menu, 220)
+    -- The stock template adds padding on either side of its visible border.
+    menu:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 5, -6)
+    UIDropDownMenu_SetWidth(menu, 116)
+    mainFloor = text(panel, 842, 4, 145, 34, "GameFontNormal", gold, "CENTER")
+    mainFloor:SetText("Main Floor")
     UIDropDownMenu_Initialize(menu, floorMenu)
-    followButton = box(panel, 109, 23, 640, 10, "Button", "UIPanelButtonTemplate")
+    followButton = box(panel, 109, 23, 709, 10, "Button", "UIPanelButtonTemplate")
     followButton:SetText("Follow player")
     followButton:SetScript("OnClick", function() view:Open() end)
     focus = box(panel, 310, 32, 324, 5, "Button")
@@ -452,10 +452,13 @@ function view:Refresh()
     terrain:SetTexture(("Interface\\AddOns\\AzerothRoutes\\Interiors\\%d-%d.tga"):format(guide.id, guide.floor))
     details(art, floor)
     if #guide.map.floors > 1 then
+        mainFloor:Hide()
         menu:Show()
-        UIDropDownMenu_SetText(menu, floor.name)
+        -- Keep the full floor names in the list, even for long wing names.
+        UIDropDownMenu_SetText(menu, #floor.name <= 14 and floor.name or "Floor " .. guide.floor)
     else
         menu:Hide()
+        mainFloor:Show()
     end
     if manualFloor then followButton:Show() else followButton:Hide() end
     local n, done = 0, 0

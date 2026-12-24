@@ -1,4 +1,4 @@
-Azeroth Routes 3.16.0-snapshot.5 — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes 3.16.0-snapshot.6 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -138,7 +138,7 @@ Outdoor navigation and full achievement scans pause inside an instance.
 A combat listener records boss credit when a repeat is queued for this
 instance type. Leaving refreshes your credit and resumes your outdoor route.
 
-Internal maps (3.16.0-snapshot.5)
+Internal maps (3.16.0-snapshot.6)
 Open /aroute options and check Internal maps on any tab. This optional
 feature covers Classic and Burning Crusade dungeons and raids as they
 appear in WoW 3.3.5a, including Onyxia's Lair. Boss pins appear on the
@@ -149,24 +149,33 @@ instance map, keeping the minimap clear.
 • The plan stays north-up. Look for the compass, entrance label and yard
   scale where space permits. Raised edges and shadows show depth. Lava is
   orange and water is blue. The scenery around the floor is decorative.
-• Hover over a skull to see its name and a tip. Left-click any skull to
-  route from your marker, even if you skipped a boss. Automatic targeting
-  skips optional encounters. You can still select them yourself.
+• Left-click a skull to draw a route from your marker. If you join mid-run,
+  select the boss your group is heading to. Automatic targeting skips
+  optional encounters. You can still select them yourself.
+• Hover over a skull for maximum health and mana where applicable. The
+  tooltip uses live values when available. Estimates assume default server
+  rates and may differ on your realm. A small portrait appears if the client
+  can show the boss or has its model cached.
 • Red skulls mark bosses required for the achievement. In Ragefire Chasm
   that is Taragaman the Hungerer. Some achievements require several bosses.
-• An X marks a boss defeated this run. Right-click a skull to mark a kill
-  you missed or right-click an X to reopen it. This never moves the marker
-  or changes your character's achievement credit.
+• An X appears automatically when your combat log confirms a defeat. The
+  counter tracks this visit separately from permanent achievements. Marks
+  stay local. The add-on cannot import kills from before you joined.
 • Cyan dots follow mapped corridors. Amber dots indicate direction across
   an uncertain connection. Watch for locked doors and obstacles. The
   tracker arrow points toward the boss.
-• Use the dropdown at the top right to choose a floor or wing. Click the
-  target name to see its floor. Choose Follow player or reopen M to return.
-  For separate entrances, choose the wing you entered.
+• The top right shows Main Floor on single-floor maps. On larger maps,
+  use the dropdown there to choose a floor or wing. Click the target name
+  to see its floor. Choose Follow player or reopen the map to return to
+  your floor. For separate entrances, choose the wing you entered.
 • Reset run clears this visit's boss marks. Leaving the instance clears
   them too. Using /reload inside the same instance preserves them.
 
 Movement and positioning
+• The tracker shows straight-line yards to a boss on your floor. A tilde
+  (~) marks an estimate. Across floors, ~250 yd via route means about 250
+  yards along the mapped path. The tracker omits cross-floor yardage if
+  any part of the route is unmeasured.
 • The tracker uses native coordinates when available. Otherwise it estimates
   your position using the entrance, minimap movement, speed and facing.
   Overlapping floors, teleports, deaths and late entry may cause drift.

@@ -279,7 +279,7 @@ function position.Get()
 end
 
 -- Only a combat-confirmed nearby encounter can correct a fallback estimate.
--- A manual checklist edit or a distant party kill must not move the player.
+-- Selecting a skull or witnessing a distant party kill must not move the player.
 function position.Encounter(fi, boss)
     local s = active
     if not s or s.dead or s.reliable then return end

@@ -50,8 +50,9 @@ end
 local function targetTree(g, target)
     if g.target == target then return end
     g.target = target
+    g.origin = nil
     for _, node in ipairs(g.nodes) do
-        node.cost, node.next, node.visited = math.huge, nil, nil
+        node.cost, node.next, node.visited, node.walkable = math.huge, nil, nil, false
     end
     local queue = {}
     local function push(node, cost)
@@ -76,7 +77,7 @@ local function targetTree(g, target)
         end
         return first.node
     end
-    target.cost = 0
+    target.cost, target.walkable = 0, true
     push(target, 0)
     while #queue > 0 do
         local node = pop()
@@ -86,6 +87,7 @@ local function targetTree(g, target)
                 local other, cost = link.to, node.cost + link.cost
                 if cost < other.cost then
                     other.cost, other.next, other.kind = cost, node, link.kind
+                    other.walkable = node.walkable and not link.kind
                     push(other, cost)
                 end
             end
@@ -123,16 +125,40 @@ local function join(g, fi, x, y)
     return best, u, v, sqrt(score) * g.map.floors[fi].size
 end
 
--- Legs use floor-local coordinates. Never draw a straight line from a
--- point on one floor to a point in a different coordinate system.
-function routing.Path(id, fi, x, y, targetFloor, targetIndex)
+-- The map and the tracker use the same projection onto the graph. Cache the
+-- join so turning in place never has to rescan every segment on this floor.
+local function approach(id, fi, x, y, targetFloor, targetIndex)
     if not fi or not x or not y or not targetFloor or not targetIndex then return end
     local g = graph(id)
     local target = g.nodes[g.data.targets[targetFloor][targetIndex]]
     local boss = g.map.floors[targetFloor].bosses[targetIndex]
     if not target or not g.floors[fi] then return end
     targetTree(g, target)
-    local start, u, v, offset = join(g, fi, x, y)
+    if g.origin ~= fi or g.x ~= x or g.y ~= y then
+        g.origin, g.x, g.y = fi, x, y
+        g.start, g.u, g.v, g.offset = join(g, fi, x, y)
+    end
+    local last = sqrt((target.x-boss[3])^2 + (target.y-boss[4])^2) * g.map.floors[targetFloor].size
+    return g, boss, last
+end
+
+-- The graph's costs are horizontal yards, including between landings.
+-- A gap has an artificial pathfinding penalty, and lift travel is unknown.
+-- Reject both before displaying a distance. No need to allocate route legs.
+function routing.Distance(id, fi, x, y, targetFloor, targetIndex)
+    local g, _, last = approach(id, fi, x, y, targetFloor, targetIndex)
+    if not g or not g.start or not g.start.walkable or g.offset > 10 or last > 10 then return end
+    local node = g.start
+    local partial = sqrt((node.x-g.u)^2 + (node.y-g.v)^2) * g.map.floors[fi].size
+    return g.offset + partial + node.cost + last
+end
+
+-- Legs use floor-local coordinates. Never draw a straight line from a
+-- point on one floor to a point in a different coordinate system.
+function routing.Path(id, fi, x, y, targetFloor, targetIndex)
+    local g, boss, last = approach(id, fi, x, y, targetFloor, targetIndex)
+    if not g then return end
+    local start, u, v, offset = g.start, g.u, g.v, g.offset
     local result = {}
     local leg
     local function add(floor, px, py, kind)
@@ -163,7 +189,6 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex)
         add(node.fi, node.x, node.y, kind)
         node, kind = node.next, node.kind
     end
-    local last = sqrt((target.x-boss[3])^2 + (target.y-boss[4])^2) * g.map.floors[targetFloor].size
     add(targetFloor, boss[3], boss[4], last > 10 and "gap" or nil)
     return result
 end

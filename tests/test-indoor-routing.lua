@@ -15,12 +15,25 @@ local function path(id, fi, x, y, floor, index)
     local first, last = result[1], result[#result]
     assert(first.floor == fi and first[1] == x and first[2] == y, 'player origin: '..boss[1])
     assert(last.floor == floor and last[#last-1] == boss[3] and last[#last] == boss[4], boss[1])
+    local measured, prevW, prevN = 0
     for i, leg in ipairs(result) do
         assert(#leg >= 2 and #leg % 2 == 0 and atlas[id].floors[leg.floor], boss[1])
+        local frame = atlas[id].floors[leg.floor]
+        for j=1,#leg,2 do
+            local w,n = frame.west - frame.size*leg[j], frame.north - frame.size*leg[j+1]
+            if prevW then measured = measured + math.sqrt((w-prevW)^2 + (n-prevN)^2) end
+            prevW,prevN = w,n
+        end
         local nextLeg = result[i+1]
         if nextLeg and nextLeg.floor ~= leg.floor then
             assert(leg.exit == nextLeg.floor, 'missing floor transition: '..boss[1])
         end
+    end
+    local yards = AzerothRouteIndoorRouting.Distance(id, fi, x, y, floor, index)
+    if result.gap or result.transfer then
+        assert(not yards, 'uncertain distance: '..boss[1])
+    else
+        assert(yards and math.abs(yards-measured)<.1, 'wrong length including landings: '..boss[1])
     end
     return result
 end
@@ -125,6 +138,9 @@ local k = 2 * math.floor(#full / 4) - 1
 local midX, midY = (full[k]+full[k+2])/2, (full[k+1]+full[k+3])/2
 local moved = ragefire(midX, midY, 2)
 assert(#moved < #full and moved[3] == full[k+2] and moved[4] == full[k+3], 'backtracked after moving')
+local yards = AzerothRouteIndoorRouting.Distance
+assert(yards(389,1,midX,midY,1,2) < yards(389,1,x,y,1,2), 'corridor distance follows movement')
+assert(not yards(389,1,0,0,1,2), 'unknown approach from outside the floor')
 ragefire(midX, midY, 1)
 local second = rfc.bosses[2]
 ragefire(second[3], second[4], 1)

@@ -46,15 +46,17 @@ Entering a dungeon or raid pauses outdoor navigation and full achievement scans.
 
 ### Internal maps in the 3.16 snapshots
 
-[Download Snapshot 5 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0-snapshot.5/AzerothRoutes-v3.16.0-snapshot.5-WoW-3.3.5a.zip). Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
+[Download Snapshot 6 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0-snapshot.6/AzerothRoutes-v3.16.0-snapshot.6-WoW-3.3.5a.zip). Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 50 Classic and Burning Crusade instances across 113 floors and wings, including Onyxia’s Lair as it appears in 3.3.5a.
 
 - **Read the floor plan.** The map stays north-up. Raised edges and shadows show changes in elevation. Orange marks lava and blue marks water. Look for the entrance label, compass and yard scale where there’s space. The illustrated scenery around the floor is decorative.
-- **Choose any boss.** Hover over a skull for the boss name and a short tip. Left-click it to draw a route from your player marker. You can skip bosses, double back or choose an optional encounter. Automatic navigation skips optional bosses.
+- **Choose any boss.** Left-click a skull to draw a route from your player marker. If you join mid-run, select the boss your group is heading to. You can skip bosses, double back or choose an optional encounter. Automatic navigation skips optional bosses.
+- **Inspect a boss.** Hover over a skull for maximum health and mana where applicable. The tooltip uses live values when available and estimates otherwise. The estimates assume default server rates. A small portrait appears when the client can show the boss or has its model cached.
 - **Red skulls** mark bosses required for achievement credit. In Ragefire Chasm, Taragaman the Hungerer has the red skull. Some achievements have several required bosses.
-- **A large X** marks an encounter defeated during this visit. Right-click a skull to mark it defeated or an X to reopen it. Neither action changes your location. The floor counter is separate from your character’s permanent achievement.
-- **Follow the dots.** Cyan dots follow mapped corridors. Amber dots indicate the direction across an uncertain connection. Check the terrain and any locked doors before proceeding. The tracker arrow points toward the boss.
-- **Browse floors.** Use the top-right dropdown on multi-floor maps. Click the target name to see its floor. Click **Follow player** or reopen the map to return to your floor. In instances with separate entrances, choose the wing you entered. **World map** and **Instance map** switch views.
-- **Reset run** clears this visit’s boss marks. A UI reload in the same instance preserves them. Leaving clears them. If you joined partway through, right-click bosses the group already defeated.
+- **A large X** appears automatically when your combat log confirms a boss defeat. The counter tracks this visit separately from permanent achievements. The add-on keeps these marks local and cannot import kills from before you joined.
+- **Follow the dots.** Cyan dots follow mapped corridors. Amber dots indicate the direction across an uncertain connection. Check the terrain and any locked doors before proceeding.
+- **Read the tracker.** The arrow points toward the boss. On the same floor, the distance is a straight line. A tilde (`~`) marks an estimate. Across floors, `~250 yd via route` means about 250 yards along the mapped path. The tracker omits cross-floor yardage if any part of the route is unmeasured.
+- **Browse floors.** The top-right corner shows **Main Floor** on single-floor maps and a dropdown on multi-floor maps. Click the target name to see its floor. Click **Follow player** or reopen the map to return to your floor. In instances with separate entrances, choose the wing you entered. **World map** and **Instance map** switch views.
+- **Reset run** clears this visit’s boss marks. A UI reload in the same instance preserves them. Leaving clears them.
 
 The arrow follows native coordinates when available. Otherwise the add-on estimates movement from the entrance using minimap offsets, speed and facing. Stacked floors, teleports, deaths and late entry can affect alignment. Outside Ragefire Chasm, Hellfire Ramparts and Karazhan, clicking empty map terrain can correct an estimate. In those three instances only, the add-on can send one fallback minimap ping per solo visit and suppress its sound in the stock UI. It never sends an automatic ping while grouped. Minimap rotation, zoom and ordinary player pings stay unchanged.
 
@@ -141,7 +143,7 @@ for test in tests/test-*.lua; do lua5.1 "$test" || exit 1; done
 
 ### Publishing snapshots
 
-Give each new test build a unique version such as `3.16.0-snapshot.5` in the add-on manifest and bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.5` in this example). Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
+Give each new test build a unique version such as `3.16.0-snapshot.6` in the add-on manifest and bundled guide. Build and test that commit, then create a GitHub **Pre-release** with the matching tag (`v3.16.0-snapshot.6` in this example). Attach the installable ZIP from `dist/` to the release. Keep earlier tags and assets intact so testers can reproduce an issue with the same build.
 
 ### Route data
 
@@ -152,5 +154,7 @@ The routes track 960 objectives across 879 exploration stops, 58 dungeon entranc
 `AzerothRoutes/InteriorData.lua` groups encounters by instance ID and floor. Each north-up plan in `Interiors/<id>-<floor>.tga` is a transparent 1024 × 512 relief texture drawn from [navigation polygons](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/mmaps). The [artwork build guide](tools/README.md) describes how to regenerate the maps and their placement data. The plans group nearby walkways by encounter and elevation, so stairs, overlapping rooms and some boundaries are approximate. Pins for patrols, random encounters and summons mark a representative location or trigger.
 
 Encounter IDs, entrance locations and boss positions use [AzerothCore world data](https://github.com/azerothcore/azerothcore-wotlk/tree/master/data/sql/base/db_world) and [encounter scripts](https://github.com/azerothcore/azerothcore-wotlk/tree/master/src/server/scripts). Optional coordinate transforms use [WDM map bounds](https://github.com/Trimitor/WDM-patch). The snapshot needs no client patch or external add-on.
+
+[`tools/build-boss-stats.py`](tools/build-boss-stats.py) generates `BossStats.lua` from [AzerothCore creature templates and level data](https://github.com/azerothcore/azerothcore-wotlk/tree/7c830e60a03ba65eb13b4cf6542f3de476f7d049/data/sql/base/db_world). The estimates use each creature’s highest spawn level and a 1× health multiplier. Encounter scripts and server settings can change these values.
 
 `IndoorPaths.lua` links walkable corridors to boss positions and floor transitions. `IndoorFloors.lua` and `IndoorTerrain.lua` store compact walkable-area masks. Karazhan room labels come from [WMOAreaTable](https://github.com/Elwynsiaa/data/blob/cefe45546e001f7745022479912dd140861a3647/dbc/WMOAreaTable.dbc). The minimap displacement approach was inspired by [Zugbonk’s Advanced Maps](https://www.curseforge.com/wow/addons/frosty-zugbonk-advanced-maps).

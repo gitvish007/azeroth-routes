@@ -381,7 +381,9 @@ function pointer:Initialize(savedSettings, onClick)
             GameTooltip:AddLine(instance.map.name, 1, 0.84, 0.44, true)
             if instance.boss then
                 GameTooltip:AddLine(instance.map.floors[instance.targetFloor].name, 0.6, 0.9, 1, true)
-                GameTooltip:AddLine(instance.boss[2], 1, 1, 1, true)
+                GameTooltip:AddLine(instance.boss[1], 1, .84, .44, true)
+                AzerothRouteBossInfo.Add(GameTooltip, instance, instance.boss)
+                GameTooltip:AddLine("~ marks an estimate. Yards are straight-line distance unless marked via route.", .86, .84, .76, true)
                 if instance:Automatic() then
                     GameTooltip:AddLine("The arrow points toward the boss. Open the map to see your floor and the route.", 1, 0.87, 0.58, true)
                 else

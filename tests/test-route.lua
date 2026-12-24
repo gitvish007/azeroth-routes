@@ -627,7 +627,8 @@ do
     function methods:SetTexCoord(...) self.uv = {...} end
     function methods:ClearLines() self.lines = {} end
     function methods:AddLine(s) self.lines = self.lines or {}; table.insert(self.lines,s) end
-    function UIDropDownMenu_SetWidth() end
+    function UIDropDownMenu_SetWidth(widget, width) widget.menuWidth = width end
+    function methods:RegisterForClicks(...) self.clicks = {...} end
     function UIDropDownMenu_SetText(widget, value) widget:SetText(value) end
     function UIDropDownMenu_CreateInfo() return {} end
     function UIDropDownMenu_AddButton(info) entries[#entries+1] = info end
@@ -667,6 +668,13 @@ do
     ShowUIPanel(WorldMapFrame)
     local panel = menu.parent
     assert(panel:IsShown() and not menu:IsShown())
+    local single
+    for _, o in ipairs(objects) do
+        if o.parent == panel and o.textValue == 'Main Floor' then single = o end
+    end
+    assert(single and single.kind == 'Font' and single:IsShown())
+    assert(single.lastAnchor[4] >= 840 and single.lastAnchor[5] >= -10)
+    assert(menu.lastAnchor[1] == 'TOPRIGHT' and menu.menuWidth <= 125)
     local switch = button('World map')
     local plan = pin('Oggleflint').parent
     local function checkLayers()
@@ -710,39 +718,39 @@ do
         if done == 4 then assert(dotCount == 0 and objective) end
     end
     checkRagefire(0)
-    -- Selecting or ticking off a later encounter must not require a prior
-    -- boss, move the player, or clear the route to the first boss.
+    -- Choosing a later boss works mid-run. Only combat events mark defeats.
     local tara, oggle = pin('Taragaman the Hungerer'), pin('Oggleflint')
     assert(not tara.number and tara.icon.raidIcon == 8 and tara.icon.tint[2] < .2)
     assert(oggle.icon.raidIcon == 8 and oggle.icon.tint[2] == 1)
     tara.scripts.OnEnter(tara)
     assert(GameTooltip.lines[2]:find('achievement'))
+    local lines = table.concat(GameTooltip.lines, ' ')
+    assert(lines:find('Health  ~1,869') and not lines:find('Mana') and not lines:find(tara.boss[2],1,true))
+    assert(not lines:find('Right%-click') and #tara.clicks == 1 and tara.clicks[1] == 'LeftButtonUp')
     click(tara)
     pointerIs('Taragaman')
     assert(tara.selected:IsShown() and not oggle.selected:IsShown())
     checkRagefire(0)
     click(tara, 'RightButton')
+    checkRagefire(0)
+    pointerIs('Taragaman')
+    assert(not guide:Done(tara.boss) and guide:Origin().index == 0)
+    kill(11520)
     checkRagefire(1)
     pointerIs('Oggleflint')
     assert(guide:Origin().index == 0 and tara.icon.raidIcon == 7 and tara.icon.width >= 36)
     tara.scripts.OnEnter(tara)
-    assert(GameTooltip.lines[2]:find('Defeated'))
+    assert(GameTooltip.lines[2]:find('Defeated') and not table.concat(GameTooltip.lines):find('reopen'))
     click(tara, 'RightButton')
-    assert(tara.icon.raidIcon == 8 and tara.icon.tint[2] < .2)
-    click(oggle)
-    click(tara, 'RightButton')
+    click(tara)
+    assert(tara.icon.raidIcon == 7 and guide:Done(tara.boss))
     checkRagefire(1)
     pointerIs('Oggleflint')
-    -- Both crossed out, as in the reported screenshot. Jergosh must
-    -- have a route from the player even if neither kill was witnessed.
-    click(oggle, 'RightButton')
+    kill(11517)
     checkRagefire(2)
     pointerIs('Jergosh')
     assert(guide:Origin().index == 0 and oggle.icon.raidIcon == 7)
-    click(oggle, 'RightButton')
-    checkRagefire(1)
-    pointerIs('Oggleflint')
-    click(tara, 'RightButton')
+    click(button('Reset run'))
     checkRagefire(0)
     click(switch)
     assert(not panel:IsShown() and WorldMapFrame:IsShown() and switch.textValue == 'Instance map')
@@ -756,15 +764,22 @@ do
     local b = pin('Jergosh the Invoker')
     b.scripts.OnEnter(b)
     assert(GameTooltip:IsShown())
+    assert(table.concat(GameTooltip.lines):find('Mana  ~1,712'))
     b.scripts.OnLeave(b)
     assert(not GameTooltip:IsShown())
     click(b)
     pointerIs('Jergosh')
     click(b, 'RightButton')
+    assert(not guide:Done(b.boss))
+    GameTooltip:ClearLines()
+    tracker.scripts.OnEnter(tracker)
+    local detail = table.concat(GameTooltip.lines)
+    assert(detail:find('Jergosh') and detail:find('Mana  ~1,712') and not detail:find(b.boss[2],1,true))
+    tracker.scripts.OnLeave(tracker)
+    kill(11518)
     assert(guide:Done(b.boss))
     pointerIs('Oggleflint')
-    click(b, 'RightButton')
-    assert(not guide:Done(b.boss))
+    click(button('Reset run'))
     assert(plan == b.parent)
     local player
     for _, o in ipairs(objects) do
@@ -843,10 +858,11 @@ do
     function plan:GetEffectiveScale() return 2 end
     click(plan)
     assert(math.abs(guide:Origin().x-.25)<.001 and math.abs(guide:Origin().y-.5)<.001)
-    assert(trackerText('Floor 1  •  From checkpoint'))
+    local _, label = guide:Direction()
+    assert(label:match('Floor 1  •  From checkpoint  •  ~%d+ yd') and trackerText(label))
     setLocation('Karazhan', 'Karazhan', 'raid', 'Karazhan')
     fire('PLAYER_ENTERING_WORLD')
-    assert(menu:IsShown())
+    assert(menu:IsShown() and not single:IsShown())
     entries = {}
     buildMenu()
     assert(#entries == 10 and entries[10].text:find('Netherspace'))
@@ -872,6 +888,7 @@ do
         fire('PLAYER_ENTERING_WORLD')
         for fi, floor in ipairs(map.floors) do
             guide:Browse(fi)
+            assert(menu:IsShown() == (#map.floors > 1) and single:IsShown() == (#map.floors == 1))
             checkLayers()
             assert(terrain.textureFile == ([[Interface\AddOns\AzerothRoutes\Interiors\%d-%d.tga]]):format(id,fi))
             local art = AzerothRouteFloorArt[id][fi]

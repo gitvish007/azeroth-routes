@@ -51,6 +51,7 @@ local function initialWing(id, stop)
 end
 
 function guide:Active() return run ~= nil end
+function guide:Difficulty() return run and run.difficulty end
 function guide:Automatic() return run ~= nil and position.Pilot(run.id) end
 
 function guide:PlayerPosition()
@@ -189,25 +190,6 @@ function guide:Checkpoint(x, y)
     refresh(false)
 end
 
-function guide:Toggle(fi, bi, killed)
-    local floor = run and self.map.floors[fi]
-    local boss = floor and floor.bosses[bi]
-    if not boss or not self:Available(boss) then return end
-    local key = boss[5][1]
-    if self:Done(boss) then
-        run.done[key] = nil
-        for _, id in ipairs(boss[5]) do run.kills[id] = nil end
-    else
-        run.done[key] = true
-        if run.selected == key then run.selected = nil end
-        -- Only a combat event supplies evidence about player location.
-        if killed and position.Encounter(fi, boss) and not self:Automatic() then
-            run.origin = {floor = fi, index = bi, x = boss[3], y = boss[4]}
-        end
-    end
-    refresh(true)
-end
-
 function guide:CombatLog(_, event, _, _, flags, dest)
     local damage = runs.DamageEvents[event]
     if not run or (not damage and event ~= "PARTY_KILL" and event ~= "UNIT_DIED") then return end
@@ -228,7 +210,14 @@ function guide:CombatLog(_, event, _, _, flags, dest)
     if not info.boss.any then
         for _, npc in ipairs(info.boss[5]) do if not run.kills[npc] then return end end
     end
-    self:Toggle(info.floor, info.index, true)
+    local boss, fi = info.boss, info.floor
+    local key = boss[5][1]
+    run.done[key] = true
+    if run.selected == key then run.selected = nil end
+    if position.Encounter(fi, boss) and not self:Automatic() then
+        run.origin = {floor = fi, index = info.index, x = boss[3], y = boss[4]}
+    end
+    refresh(true)
 end
 
 -- The world axes in the client data are west and north. Only use live
@@ -239,7 +228,7 @@ livePosition = function()
     local b = guide.map.bounds[level]
     if not b then return end
     local x, y = GetPlayerMapPosition("player")
-    if not x or not y or (x == 0 and y == 0) or x < 0 or y < 0 or x > 1 or y > 1 then return end
+    if not x or not y or (x == 0 and y == 0) or not (x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
     return b[1] - x * b[3], b[2] - y * b[4]
 end
 
@@ -251,36 +240,31 @@ function guide:Direction()
     if not run or not self.boss then return nil, "Open the map to review this run." end
     local floor, origin = self.map.floors[self.targetFloor], run.origin
     local label = "Floor " .. self.targetFloor
-    local west, north, live
-    if self:Automatic() then
-        local fi
-        west, north, fi, live = position.Get()
-        if not west then return nil, label end
-        live = live and fi == self.targetFloor
-    else
-        west, north = livePosition()
-        live = west ~= nil
-        if not west then
-            local fi, reliable
-            west, north, fi, reliable = position.Get()
-            live = reliable and fi == self.targetFloor
-            if west and not live and origin then
-                local source = origin.index == 0 and "entrance" or origin.index and "last boss" or "checkpoint"
-                label = label .. "  •  From " .. source
-            end
-        end
-    end
-    if not west then
-        if not origin then return nil, label .. "  •  Click map to set position" end
-        local start = self.map.floors[origin.floor]
-        west, north = start.west - start.size * origin.x, start.north - start.size * origin.y
-        local from = origin.index == 0 and "entrance" or origin.index and "last boss" or "checkpoint"
-        label = label .. "  •  From " .. from
-    end
+    local west, north, fi = position.Get()
+    if not west or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return nil, label end
+    local nativeWest, nativeNorth = livePosition()
+    if nativeWest then west, north = nativeWest, nativeNorth end
     local east = west - (floor.west - floor.size * self.boss[3])
     local south = north - (floor.north - floor.size * self.boss[4])
     local distance = math.sqrt(east * east + south * south)
-    if live then label = label .. ("  •  %d yd"):format(math.floor(distance + 0.5)) end
+    if fi == self.targetFloor then
+        -- Passive minimap movement can be quite reliable while its starting
+        -- position is still inferred. Reserve unqualified yards for live XY.
+        if not nativeWest and not self:Automatic() and origin and origin.floor == fi
+           and math.abs(west - (floor.west - origin.x * floor.size)) < .01
+           and math.abs(north - (floor.north - origin.y * floor.size)) < .01 then
+            local from = origin.index == 0 and "entrance" or origin.index and "last boss" or "checkpoint"
+            label = label .. "  •  From " .. from
+        end
+        label = label .. ("  •  %s%d yd"):format(nativeWest and "" or "~", math.floor(distance + .5))
+    else
+        -- Stacked floors can share coordinates. Use only a mapped path
+        -- between them, never the straight-line bearing's horizontal range.
+        local here = self.map.floors[fi]
+        local yards = AzerothRouteIndoorRouting.Distance(run.id, fi,
+            (here.west - west) / here.size, (here.north - north) / here.size, self.targetFloor, self.targetIndex)
+        if yards then label = label .. ("  •  ~%d yd via route"):format(math.floor(yards + .5)) end
+    end
     local facing = GetPlayerFacing and GetPlayerFacing()
     if not facing or distance < 3 then return nil, label end
     return math.floor((math.atan2(east, -south) + facing) * 8 / math.pi + 0.5) % 16, label

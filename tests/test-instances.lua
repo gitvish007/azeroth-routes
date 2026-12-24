@@ -7,6 +7,7 @@ dofile(root..'IndoorTerrain.lua')
 dofile(root..'IndoorPaths.lua')
 dofile(root..'IndoorFloors.lua')
 dofile(root..'IndoorPosition.lua')
+dofile(root..'IndoorRouting.lua')
 local noop = function() end
 function CreateFrame()
     return {RegisterEvent = noop, UnregisterEvent = noop, SetScript = noop}
@@ -99,6 +100,16 @@ assert(maps == 50 and floors >= 113 and encounters >= 363, 'incomplete catalog')
 -- advance the count once, even if we skip the first boss and reload.
 enter('Ragefire Chasm')
 local ragefire = guide.map.floors[1]
+local function expectedYards(f, x, y, boss)
+    return math.floor(math.sqrt((x-boss[3])^2 + (y-boss[4])^2) * f.size + .5)
+end
+local function detail() return select(2, guide:Direction()) end
+local firstYards = expectedYards(ragefire, ragefire.entry[1], ragefire.entry[2], guide.boss)
+assert(detail() == 'Floor 1  •  ~'..firstYards..' yd', 'estimated distance from the portal')
+guide:Target(1, 2)
+local secondYards = expectedYards(ragefire, ragefire.entry[1], ragefire.entry[2], guide.boss)
+assert(detail() == 'Floor 1  •  ~'..secondYards..' yd' and firstYards ~= secondYards, 'retargeted')
+guide:Target(1, 1)
 for count, guid in ipairs({'0xF130002D0000BE42', '0xF130002CFF00BE6E',
                           '0xF130002CFD00BE04', '0xF130002CFE00BE64'}) do
     guide:CombatLog(12345, 'SWING_DAMAGE', '0x0000000000123456', 'Player', 0x511, guid)
@@ -147,9 +158,8 @@ reload()
 target(3976)
 kill(3976)
 assert(guide:Done(atlas[189].floors[4].bosses[2]) and not guide.boss, 'both kills across reload')
-guide:Toggle(4, 2)
 kill(3976)
-target(3976) -- undo clears both kills
+assert(guide:Done(atlas[189].floors[4].bosses[2]) and not guide.boss, 'duplicate kill keeps the encounter closed')
 guide:Reset()
 assert(guide.floor == 4 and guide:Origin().index == 0 and not next(saved.instanceRun.kills))
 guide:Browse(2)
@@ -173,6 +183,10 @@ combat('SWING_DAMAGE', 18436, 0x512)
 combat('UNIT_DIED', 18436)
 target(17308)
 assert(guide.floor == 2 and guide:Origin().floor == 1)
+assert(detail():match('^Floor 2  •  ~%d+ yd via route$'), 'mapped ascent between floors')
+local crossing = detail()
+guide:Browse(1)
+assert(detail()==crossing, 'browsing does not change the tracked yardage')
 updates = view.updates
 kill(18436)
 assert(view.updates == updates)
@@ -204,16 +218,22 @@ saved.internalMaps = true
 enter('Sethekk Halls', 2)
 target(23035)
 
--- A checkpoint supplies a bearing only. Yards require a matching, projected
--- map and a valid live position, even while browsing another zone.
+-- A lift has no measurable walking distance, even when the map on
+-- another floor appears to overlap your current position.
+enter('The Mechanar')
+guide:Target(2, 1)
+assert(guide.targetFloor == 2 and not detail():find(' yd'), 'lift has no reliable yardage')
+
+-- Entrance and checkpoint positions supply approximate range. Only the
+-- correct native map can supply a live same-floor distance.
 enter('The Stockade')
 local floor, boss = guide.map.floors[1], guide.boss
 local arrow, label = guide:Direction()
-assert(arrow and label:find('entrance') and not label:find(' yd'))
+assert(arrow and label:match('entrance  •  ~%d+ yd'))
 guide:Checkpoint(boss[3] - 0.1, boss[4])
 guide:Checkpoint(-1, 0.5)
 arrow, label = guide:Direction()
-assert(arrow == 4 and label:find('checkpoint') and not label:find(' yd'))
+assert(arrow == 4 and label:find('checkpoint  •  ~'..math.floor(floor.size*.1+.5)..' yd'))
 mapFile, level = guide.map.file, 1
 assert(guide:Direction() == 4, 'unavailable (0,0) must fall back')
 local bounds = guide.map.bounds[level]
@@ -221,14 +241,17 @@ px = (bounds[1] - floor.west + floor.size * boss[3]) / bounds[3]
 py = (bounds[2] - floor.north + floor.size * boss[4] + 30) / bounds[4]
 inside(px, py)
 arrow, label = guide:Direction()
-assert(arrow == 0 and label:find('30 yd') and not label:find('checkpoint'))
+assert(arrow == 0 and label == 'Floor 1  •  30 yd')
+function UnitIsDeadOrGhost(unit) assert(unit=='player'); return true end
+assert(not guide:Direction() and not detail():find(' yd'), 'no direction or distance while dead')
+UnitIsDeadOrGhost=nil
 facing = math.pi / 2
 assert(guide:Direction() == 4)
 facing = 0
 py = py - 30 / bounds[4]
 assert(not guide:Direction(), 'stop steering at the target')
 mapFile = 'Durotar'
-assert(guide:Direction() == 4)
+assert(guide:Direction() == 4 and detail():match('~%d+ yd'))
 
 -- Alternate names and backported numeric IDs. Never take over a Wrath map.
 enter('Tempest Keep', 1, nil, 'raid')
