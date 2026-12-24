@@ -161,9 +161,19 @@ If a build fails, inspect the Actions log. Rerunning a completed snapshot checks
 
 1. Test the numbered pre-release in game and note its exact tag.
 2. Sign in as `gitvish007`, open [Publish stable release](https://github.com/gitvish007/azeroth-routes/actions/workflows/release.yml) and select **Run workflow** on `main`.
-3. Enter the tested snapshot tag and type the matching stable tag to approve publication. For example, `v3.16.0-snapshot.10` pairs with `v3.16.0`. Selecting **Run workflow** submits your approval.
+3. Review the matching section in [CHANGELOG.md](CHANGELOG.md) on `main`. Enter the tested snapshot tag and type the matching stable tag. For example, `v3.16.0-snapshot.10` pairs with `v3.16.0`.
+4. Leave **Also upload this stable release to CurseForge** unchecked for GitHub only. Check it to submit the same ZIP and player-facing changelog to CurseForge after GitHub publication succeeds.
+5. Select **Run workflow** to approve the selected destinations.
 
-The workflow builds the selected snapshot commit, checks its public pre-release ZIP, and allows only version text to change in the manifest and bundled README. It publishes the new stable ZIP and marks it **Latest**. A rerun requires a fresh manual approval. This workflow supports the current single-folder packaging layout introduced with Snapshot 8. CurseForge publishing remains separate.
+The workflow builds the selected snapshot commit, checks its public pre-release ZIP, and allows only version text to change in the manifest and bundled README. It publishes the new stable ZIP and marks it **Latest**. Stable publication requires a fresh manual approval. This workflow supports the current single-folder packaging layout introduced with Snapshot 8.
+
+### CurseForge setup and recovery
+
+- **One-time setup.** Generate an [author upload token](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api) with access to [Azeroth Routes](https://www.curseforge.com/wow/addons/azeroth-routes). In [GitHub Actions secrets](https://github.com/gitvish007/azeroth-routes/settings/secrets/actions), add a repository secret named `CURSEFORGE_API_TOKEN`. Keep the token out of code, chat and logs. GitHub-only releases and snapshots need no CurseForge credentials.
+- **Release notes.** Keep one `## vX.Y.Z` heading per release in [CHANGELOG.md](CHANGELOG.md). Use `###` for subheadings. The workflow takes notes from the commit on `main` at dispatch, so verify that they describe the snapshot you tested. A missing, blank or duplicate section stops stable publication.
+- **Preview.** With the snapshot tag fetched locally, run `python3 tools/curseforge.py dry-run v3.16.0-snapshot.10`. Set `LUA` if needed. This downloads the public GitHub snapshot, tests a temporary stable build, compares its contents and prepares the upload in memory. It never creates a tag or sends a file. It cannot verify CurseForge credentials or moderation.
+- **Submission.** The optional upload checks that the approved release is still GitHub's latest stable release and verifies its ZIP checksum. It targets project `1878796`, game version `3.3.5`, release type **Release**. The Actions job summary records the returned file ID. CurseForge reviews the file before making it available.
+- **Retry.** If the upload fails, the GitHub release stays published. First check the [author dashboard](https://authors.curseforge.com/) for an accepted or pending file, especially after a timeout. If no upload was received, fix the cause and use **Re-run failed jobs** on that workflow run as the owner. The upload job rejects earlier successes and superseded releases. There are no automatic submission retries.
 
 ### Route data
 

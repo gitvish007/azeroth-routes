@@ -54,16 +54,32 @@ def next_snapshot(base, tags):
     return f'v{series}-snapshot.{max(numbers, default=0) + 1}'
 
 
-def approval(env):
+def approved_pair(env):
     if (env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
             or env.get('GITHUB_ACTOR') != OWNER or env.get('GITHUB_TRIGGERING_ACTOR') != OWNER
-            or env.get('GITHUB_RUN_ATTEMPT') != '1'):
-        raise ValueError('A new manual run by the repository owner is required')
+            or env.get('GITHUB_REPOSITORY') != REPO or env.get('GITHUB_REF') != 'refs/heads/main'):
+        raise ValueError('A manual run by the repository owner on main is required')
     snapshot = env.get('APPROVED_SNAPSHOT', '')
     match = SNAPSHOT.fullmatch(snapshot)
     if not match or env.get('APPROVED_TAG') != 'v' + match[1]:
         raise ValueError('Enter the exact tested snapshot tag and its matching stable tag')
     return snapshot, 'v' + match[1]
+
+
+def approval(env):
+    if env.get('GITHUB_RUN_ATTEMPT') != '1':
+        raise ValueError('A new manual run by the repository owner is required')
+    return approved_pair(env)
+
+
+def changelog(tag):
+    """Read only the approved version's section from the dispatch commit."""
+    content = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
+    sections = re.split(r'^##[ \t]+(.+?)\s*$', content, flags=re.MULTILINE)
+    entries = [body.strip() for title, body in zip(sections[1::2], sections[2::2]) if title == tag]
+    if len(entries) != 1 or not entries[0]:
+        raise ValueError(f'Expected one nonempty "## {tag}" section in CHANGELOG.md')
+    return entries[0]
 
 
 @dataclass(frozen=True)
@@ -106,7 +122,7 @@ def plan(env):
     return Plan(tag, commit, snapshot)
 
 
-def build(job):
+def build(job, *, output_dir=None):
     # Build the approved tree even if main has moved on since the in-game test.
     with TemporaryDirectory() as tmp:
         source = ROOT
@@ -117,8 +133,10 @@ def build(job):
                             job.commit, NAME, 'tests'], cwd=ROOT, check=True)
             with ZipFile(archive) as tree:
                 tree.extractall(source)
-        subprocess.run([sys.executable, ROOT / 'tools/build.py', '--source-dir', source,
-                        '--version', job.tag[1:]], cwd=ROOT, check=True)
+        args = [sys.executable, ROOT / 'tools/build.py', '--source-dir', source, '--version', job.tag[1:]]
+        if output_dir is not None:
+            args.extend(['--output-dir', output_dir])
+        subprocess.run(args, cwd=ROOT, check=True)
 
 
 def release(tag):
@@ -164,13 +182,11 @@ def publish(job):
     if not job.existing:
         if job.snapshot:
             summary = f'Stable build approved from {job.snapshot}.'
-            previous = git('tag', '--merged', job.commit, '--sort=-v:refname').splitlines()
-            base = next((tag for tag in previous if STABLE.fullmatch(tag)), None)
+            changes = changelog(job.tag)
         else:
             summary = 'Test build for WoW 3.3.5a. Please report issues with the snapshot number.'
             base = git('describe', '--tags', '--abbrev=0', '--always', job.commit + '^')
-        changes = git('log', '--no-merges', '--pretty=format:- %s',
-                      f'{base}..{job.commit}' if base else job.commit)
+            changes = git('log', '--no-merges', '--pretty=format:- %s', f'{base}..{job.commit}')
         notes = (f'{summary}\n\nDownload `{job.asset}` and extract it into `Interface/AddOns/`.\n\n'
                  f'## Changes\n\n{changes or "- Build and packaging updates"}\n\n'
                  f'Commit `{job.commit}`\n\nSHA-256 `{digest}`\n')
@@ -188,6 +204,9 @@ def publish(job):
             remote_digest = 'sha256:' + hashlib.sha256(uploaded.read_bytes()).hexdigest()
     if asset['size'] != path.stat().st_size or remote_digest != 'sha256:' + digest:
         raise ValueError('Published asset differs from the tested ZIP')
+    if job.snapshot and os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+            print(f"release_id={int(info['id'])}\nsha256={digest}", file=out)
     print(info['html_url'], asset['browser_download_url'], digest, sep='\n')
 
 

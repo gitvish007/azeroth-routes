@@ -10,6 +10,11 @@ on:
         description: 'Type the matching stable tag to approve public release, e.g. v3.16.0'
         required: true
         type: string
+      curseforge:
+        description: 'Also upload this stable release to CurseForge'
+        type: boolean
+        required: false
+        default: false
 
 # Serialize tag selection and keep pending pushes when several arrive together.
 concurrency:
@@ -33,6 +38,9 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+    outputs:
+      release_id: ${{ steps.publish.outputs.release_id }}
+      sha256: ${{ steps.publish.outputs.sha256 }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         env:
@@ -45,6 +53,38 @@ jobs:
       - name: Build and test the selected commit
         run: python3 tools/release.py build
       - name: Publish and verify the GitHub release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/release.py publish
+
+  curseforge:
+    name: Upload to CurseForge
+    needs: stable
+    if: >-
+      inputs.curseforge && needs.stable.result == 'success' &&
+      github.repository == 'gitvish007/azeroth-routes' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor_id == github.repository_owner_id &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - name: Verify latest stable ZIP and submit it once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SNAPSHOT: ${{ inputs.snapshot }}
+          APPROVED_TAG: ${{ inputs.approve }}
+          UPLOAD_CURSEFORGE: ${{ inputs.curseforge }}
+          STABLE_RELEASE_ID: ${{ needs.stable.outputs.release_id }}
+          STABLE_SHA256: ${{ needs.stable.outputs.sha256 }}
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+        run: python3 tools/curseforge.py upload
