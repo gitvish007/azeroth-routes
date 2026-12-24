@@ -4,7 +4,7 @@ local view = {}
 AzerothRouteInstanceMap = view
 local guide = AzerothRouteInstances
 local panel, switch, plan, terrain, title, menu, subtitle, heading, objective, hint, originText, marker
-local player, followButton, instructions, manualFloor
+local player, followButton, instructions, manualFloor, focus, reset
 local pins, rows, dots = {}, {}, {}
 local side = 544
 local gold, ivory, mint, muted = {1, .8, .26}, {.96, .94, .85}, {.38, .94, .75}, {.68, .75, .79}
@@ -90,7 +90,6 @@ local function showBoss(n, index, boss)
     pin.number:SetText(index)
     pin.number:SetTextColor(unpack(color))
     pin.rim:SetVertexColor(unpack(color))
-    pin:SetFrameLevel(plan:GetFrameLevel() + (current and 3 or 1))
     -- Separate nearby pins without moving the underlying encounter coordinates.
     local px, py = boss[3] * side, boss[4] * side
     local x, y = px, py
@@ -160,9 +159,31 @@ local function floorMenu()
     end
 end
 
+-- The 3.3.5a world map resets its button to level 90 and POIs to 100.
+-- Keep controls close to the POIs. At very high levels child frames can
+-- end up underneath their own opaque panel, especially in windowed mode.
+local function setLevel(frame, level)
+    if frame and frame:GetFrameLevel() ~= level then frame:SetFrameLevel(level) end
+end
+
 local function layout()
+    if not guide:Active() then return end
     local scale = math.min(WorldMapButton:GetWidth() / 1002, WorldMapButton:GetHeight() / 668)
-    if scale > 0 then panel:SetScale(scale) end
+    if scale > 0 and scale ~= panel:GetScale() then panel:SetScale(scale) end
+    setLevel(panel, (WORLDMAP_POI_FRAMELEVEL or 100) + 5)
+    local content = panel:GetFrameLevel() + 1
+    setLevel(plan, content)
+    setLevel(menu, content)
+    setLevel(AzerothRoutesFloorMenuButton, content + 1)
+    setLevel(focus, content)
+    setLevel(followButton, content)
+    setLevel(reset, content)
+    for i, pin in ipairs(pins) do
+        setLevel(rows[i], content)
+        setLevel(pin, content + (pin.boss == guide.boss and 2 or 1))
+    end
+    setLevel(player, content + 3)
+    setLevel(switch, content + 4)
 end
 
 -- Keep the player above boss pins without intercepting clicks. The atlas is
@@ -176,7 +197,7 @@ local function drawPlayer(fi, x, y, facing)
         player = CreateFrame("Frame", nil, plan)
         player:SetWidth(34)
         player:SetHeight(34)
-        player:SetFrameLevel(plan:GetFrameLevel() + 5)
+        player:SetFrameLevel(plan:GetFrameLevel() + 3)
         player:EnableMouse(false)
         player.arrow = player:CreateTexture(nil, "OVERLAY")
         player.arrow:SetAllPoints(player)
@@ -218,7 +239,6 @@ end
 
 local function build()
     panel = CreateFrame("Frame", "AzerothRoutesInstancePanel", WorldMapButton)
-    panel:SetFrameLevel(WorldMapButton:GetFrameLevel() + 120)
     panel:SetWidth(1002)
     panel:SetHeight(668)
     panel:SetPoint("CENTER", WorldMapButton, "CENTER", 0, 0)
@@ -229,7 +249,10 @@ local function build()
     title = text(panel, 24, 12, 490, 36, "GameFontNormalLarge", gold)
     text(panel, 515, 12, 53, 36, "GameFontNormalSmall", muted, "RIGHT"):SetText("NORTH")
     plan = box(panel, side, side, 24, 58, "Button")
-    terrain = fill(plan, "BACKGROUND", 0, 0, 0, 1)
+    -- Paint the floor directly above the panel's opaque fills. The button
+    -- remains a transparent hit area for checkpoints, dots and boss pins.
+    terrain = panel:CreateTexture(nil, "ARTWORK")
+    terrain:SetAllPoints(plan)
     plan:RegisterForClicks("LeftButtonUp")
     plan:SetScript("OnClick", function(self)
         if guide:Automatic() then return end
@@ -248,7 +271,7 @@ local function build()
     UIDropDownMenu_SetWidth(menu, 344)
     UIDropDownMenu_Initialize(menu, floorMenu)
     heading = text(panel, 594, 59, 380, 36, "GameFontNormal", gold)
-    local focus = box(panel, 388, 40, 590, 461, "Button")
+    focus = box(panel, 388, 40, 590, 461, "Button")
     fill(focus, "BACKGROUND", .05, .08, .095, .9)
     fill(focus, "HIGHLIGHT", 1, .84, .46, .12)
     objective = text(focus, 10, 0, 368, 40, "GameFontNormal", gold)
@@ -264,12 +287,11 @@ local function build()
     followButton = box(panel, 148, 24, 600, 574, "Button", "UIPanelButtonTemplate")
     followButton:SetText("Follow player")
     followButton:SetScript("OnClick", function() view:Open() end)
-    local reset = box(panel, 112, 24, 866, 623, "Button", "UIPanelButtonTemplate")
+    reset = box(panel, 112, 24, 866, 623, "Button", "UIPanelButtonTemplate")
     reset:SetText("Reset run")
     reset:SetScript("OnClick", function() guide:Reset() end)
     instructions = text(panel, 147, 614, 707, 40, "GameFontHighlightSmall", ivory, "CENTER")
     switch = CreateFrame("Button", nil, WorldMapButton, "UIPanelButtonTemplate")
-    switch:SetFrameLevel(panel:GetFrameLevel() + 5)
     switch:SetWidth(118)
     switch:SetHeight(24)
     switch:SetPoint("BOTTOMLEFT", WorldMapButton, "BOTTOMLEFT", 18, 21)
@@ -290,7 +312,9 @@ local function build()
         if guide:Active() then view:Open() end
     end)
     WorldMapButton:HookScript("OnSizeChanged", layout)
-    layout()
+    if hooksecurefunc and WorldMapFrame_ResetFrameLevels then
+        hooksecurefunc("WorldMapFrame_ResetFrameLevels", layout)
+    end
 end
 
 function view:Refresh()
@@ -307,7 +331,7 @@ function view:Refresh()
     plan:SetScript("OnUpdate", automatic and updatePlayer or nil)
     local floor, boss = guide.map.floors[guide.floor], guide.boss
     title:SetText(guide.map.name)
-    terrain:SetTexture(("Interface\\AddOns\\AzerothRoutes\\Interiors\\%d-%d"):format(guide.id, guide.floor))
+    terrain:SetTexture(("Interface\\AddOns\\AzerothRoutes\\Interiors\\%d-%d.tga"):format(guide.id, guide.floor))
     if #guide.map.floors > 1 then
         subtitle:Hide()
         menu:Show()
@@ -325,6 +349,7 @@ function view:Refresh()
         end
     end
     for i = n + 1, #pins do pins[i]:Hide(); rows[i]:Hide() end
+    layout()
     heading:SetText(("Bosses on this floor    %d / %d defeated"):format(done, n))
     if boss then
         objective:SetText(("Next   •   Floor %d   /   #%d  %s"):format(guide.targetFloor, guide.targetIndex, boss[1]))

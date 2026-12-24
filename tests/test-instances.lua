@@ -95,6 +95,26 @@ for id, map in pairs(atlas) do
 end
 assert(maps == 50 and floors >= 113 and encounters >= 363, 'incomplete catalog')
 
+-- Ragefire Chasm grants dungeon credit for Taragaman, but the indoor map
+-- counts each distinct boss. A solo kill and its duplicate death event must
+-- advance the count once, even if we skip the first boss and reload.
+enter('Ragefire Chasm')
+local ragefire = guide.map.floors[1]
+for count, guid in ipairs({'0xF130002D0000BE42', '0xF130002CFF00BE6E',
+                          '0xF130002CFD00BE04', '0xF130002CFE00BE64'}) do
+    guide:CombatLog(12345, 'SWING_DAMAGE', '0x0000000000123456', 'Player', 0x511, guid)
+    guide:CombatLog(12345, 'UNIT_DIED', '0x0000000000000000', nil, 0x80000000, guid)
+    guide:CombatLog(12345, 'PARTY_KILL', '0x0000000000123456', 'Player', 0x511, guid)
+    reload()
+    local done = 0
+    for _, boss in ipairs(ragefire.bosses) do
+        if guide:Done(boss) then done = done + 1 end
+    end
+    assert(done == count, 'Ragefire run should retain '..count..' kills')
+    if count < 3 then target(11517) end
+end
+assert(not guide.boss and not guide:Direction(), 'all Ragefire bosses defeated')
+
 -- An ordinary floor preview leaves navigation alone. Switching wings changes
 -- the route, and even optional encounters can be selected explicitly.
 enter('The Stockades')

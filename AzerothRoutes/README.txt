@@ -1,4 +1,4 @@
-Azeroth Routes 3.16-snapshot — World of Warcraft 3.3.5a (build 12340)
+Azeroth Routes 3.16.0-snapshot.3 — World of Warcraft 3.3.5a (build 12340)
 
 Install
 Exit WoW. Extract the AzerothRoutes folder from the release ZIP into
@@ -138,7 +138,7 @@ Outdoor navigation and full achievement scans pause inside an instance.
 A combat listener records boss credit when a repeat is queued for this
 instance type. Leaving refreshes your credit and resumes your outdoor route.
 
-Internal maps (3.16-snapshot)
+Internal maps (3.16.0-snapshot.3)
 Open /aroute options and check Internal maps on any tab. This optional
 feature covers Classic and Burning Crusade dungeons and raids as they
 appear in WoW 3.3.5a, including Onyxia's Lair. Boss pins appear on the
@@ -158,6 +158,9 @@ Automatic positioning in Ragefire Chasm, Hellfire Ramparts and Karazhan
   entry provides the most reliable starting point.
 
 All internal maps
+• The floor plan is available on entry and stays visible after the last
+  boss. The counter tracks bosses defeated on this floor during your run.
+  The dungeon achievement may require only one of them.
 • Press M inside a supported instance to open its map. Choose World map to
   browse elsewhere and Instance map to return. Use the dropdown to choose
   a floor or wing. If you used another entrance, select its wing. The

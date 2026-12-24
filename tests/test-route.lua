@@ -19,6 +19,9 @@ function methods:GetWidth() return self.width or 1002 end
 function methods:GetHeight() return self.height or 668 end
 function methods:GetCenter() return self.centerX or 501, self.centerY or 334 end
 function methods:SetPoint(anchor, relative, relativeAnchor, x, y) self.lastAnchor = {anchor, relative, relativeAnchor, x, y} end
+function methods:SetAllPoints(target) self.allPoints = target or self.parent end
+function methods:SetScale(scale) self.scale = scale end
+function methods:GetScale() return self.scale or 1 end
 function methods:ClearAllPoints() self.lastAnchor = nil end
 function methods:SetMovable(value) self.movable = value end
 function methods:SetClampedToScreen(value) self.clamped = value end
@@ -33,7 +36,11 @@ local function object(kind,parent)
   setmetatable(o,{__index=function(t,k) if methods[k] then return methods[k] end; if k:match("^(%u)") then return noop end end})
   objects[#objects+1]=o;return o
 end
-function methods:CreateTexture()return object('Texture',self) end
+function methods:CreateTexture(_,layer)
+    local texture = object('Texture',self)
+    texture.layer = layer
+    return texture
+end
 function methods:CreateFontString()return object('Font',self) end
 function methods:SetText(s) self.textValue=s end
 function CreateFrame(kind,name,parent) return object(kind,parent) end
@@ -601,6 +608,19 @@ assert(loginMessages == 1, 'zone, map and instance changes never repeat the logi
 -- The WoW map remains open while switching between the two views.
 do
     local menu, buildMenu, entries
+    -- Stock 3.3.5a restores the map button to POI level minus ten when
+    -- changing modes. Simulate children losing their relative levels.
+    WORLDMAP_POI_FRAMELEVEL = 100
+    WorldMapButton:SetFrameLevel(90)
+    local onReset
+    function WorldMapFrame_ResetFrameLevels()
+        WorldMapButton:SetFrameLevel(90)
+        if onReset then onReset() end
+    end
+    function hooksecurefunc(name, callback)
+        assert(name == 'WorldMapFrame_ResetFrameLevels')
+        onReset = callback
+    end
     function UIDropDownMenu_Initialize(widget, callback) menu, buildMenu = widget, callback end
     function UIDropDownMenu_SetWidth() end
     function UIDropDownMenu_SetText(widget, value) widget:SetText(value) end
@@ -643,6 +663,44 @@ do
     local panel = menu.parent
     assert(panel:IsShown() and not menu:IsShown())
     local switch = button('World map')
+    local plan = pin('Oggleflint').parent
+    local function checkLayers()
+        assert(panel:GetFrameLevel() > WORLDMAP_POI_FRAMELEVEL and panel:GetFrameLevel() < 120,
+            'leave space for map controls above the panel on legacy clients')
+        assert(switch:GetFrameLevel() > panel:GetFrameLevel())
+        for _, o in ipairs(objects) do
+            if (o.parent == panel or o.parent == plan) and (o.kind == 'Button' or o.kind == 'Frame') and o:IsShown() then
+                assert(o:GetFrameLevel() > o.parent:GetFrameLevel() and o:GetFrameLevel() < 128,
+                    'covered map child: '..(o.textValue or (o.boss and o.boss[1]) or o.kind))
+            end
+        end
+    end
+    local terrain
+    local function checkRagefire(done)
+        checkLayers()
+        local art, counter, objective, rowCount, pinCount, dotCount = false, false, false, 0, 0, 0
+        for _, o in ipairs(objects) do
+            if o:IsShown() and o.parent == panel then
+                if o.textureFile == [[Interface\AddOns\AzerothRoutes\Interiors\389-1.tga]] then
+                    terrain = o
+                    art = o.allPoints == plan and o.layer == 'ARTWORK'
+                elseif o.boss then
+                    rowCount = rowCount + 1
+                elseif o.textValue == ('Bosses on this floor    %d / 4 defeated'):format(done) then
+                    counter = true
+                end
+            elseif o:IsShown() and o.parent == plan then
+                if o.boss then pinCount = pinCount + 1
+                elseif o.layer == 'ARTWORK' then dotCount = dotCount + 1 end
+            elseif o.parent and o.parent.parent == panel and o.textValue == 'Boss route complete' then
+                objective = o.parent:IsShown()
+            end
+        end
+        assert(art and counter and rowCount == 4 and pinCount == 4 and button('Reset run'))
+        if done == 0 then assert(dotCount > 0) end
+        if done == 4 then assert(dotCount == 0 and objective) end
+    end
+    checkRagefire(0)
     click(switch)
     assert(not panel:IsShown() and WorldMapFrame:IsShown() and switch.textValue == 'Instance map')
     click(switch)
@@ -651,6 +709,7 @@ do
     WorldMapFrame:Hide()
     clickPointer()
     assert(panel:IsShown() and switch.textValue == 'World map')
+    checkRagefire(0)
     local b = pin('Jergosh the Invoker')
     b.scripts.OnEnter(b)
     assert(GameTooltip:IsShown())
@@ -663,7 +722,7 @@ do
     pointerIs('Oggleflint')
     click(b, 'RightButton')
     assert(not guide:Done(b.boss))
-    local plan = b.parent
+    assert(plan == b.parent)
     local player
     for _, o in ipairs(objects) do
         if o.parent and o.parent.parent == plan and o.kind == 'Texture' and
@@ -672,6 +731,19 @@ do
         end
     end
     assert(player and player:IsShown() and guide:Automatic() and handlers.MINIMAP_PING)
+    for _, o in ipairs(objects) do
+        if o.parent == panel or o.parent == plan then o.level = 1 end
+    end
+    WorldMapFrame_ResetFrameLevels()
+    checkRagefire(0)
+    assert(player:GetFrameLevel() > pin('Oggleflint'):GetFrameLevel())
+    for _, scale in ipairs({.573, 1}) do
+        WorldMapButton:SetWidth(1002 * scale)
+        WorldMapButton:SetHeight(668 * scale)
+        WorldMapButton.scripts.OnSizeChanged(WorldMapButton)
+        assert(math.abs(panel.scale - scale) < .001)
+        checkRagefire(0)
+    end
     local priorX = player.lastAnchor[4]
     speed, pingX = 7, pingX - .7 / 300
     local sampler = handlers.MINIMAP_PING
@@ -684,7 +756,22 @@ do
     local beforeX = player.lastAnchor[4]
     kill(guide.boss[5][1])
     pointerIs('Taragaman')
+    checkRagefire(1)
+    for count = 2, 4 do
+        kill(guide.boss[5][1])
+        checkRagefire(count)
+    end
+    click(switch)
+    panel.scripts.OnHide(panel)
+    assert(terrain.textureFile == nil)
+    click(switch)
+    checkRagefire(4)
+    WorldMapFrame:Hide()
+    panel.scripts.OnHide(panel)
+    ShowUIPanel(WorldMapFrame)
+    checkRagefire(4)
     click(button('Reset run'))
+    checkRagefire(0)
     pointerIs('Oggleflint')
     assert(guide:Origin().index == 0 and player.lastAnchor[4] == beforeX)
     command('hide'); assert(not tracker:IsShown())
@@ -727,6 +814,8 @@ do
         fire('PLAYER_ENTERING_WORLD')
         for fi, floor in ipairs(map.floors) do
             guide:Browse(fi)
+            checkLayers()
+            assert(terrain.textureFile == ([[Interface\AddOns\AzerothRoutes\Interiors\%d-%d.tga]]):format(id,fi))
             local placed = {}
             for _, boss in ipairs(floor.bosses) do
                 local p = pin(boss[1])

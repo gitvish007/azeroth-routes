@@ -44,9 +44,11 @@ The window starts locked and still opens the target map when clicked. To move it
 
 Entering a dungeon or raid pauses outdoor navigation and full achievement scans. A lightweight combat listener can record queued repeats of the current instance type. On exit the add-on refreshes credit and resumes your outdoor route.
 
-### Internal maps in 3.16-snapshot
+### Internal maps in the 3.16 snapshots
 
-[Snapshot 1](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.1) introduced internal maps and manual checkpoints. [Snapshot 2](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.2) added automatic positioning in three instances. Both original ZIPs display `3.16-snapshot` in game. Use the number in the download filename when reporting issues.
+[Snapshot 3](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.3) fixes a blank instance map reported in Ragefire Chasm. The floor plan and boss list should appear as soon as you open the map and stay visible after the last boss. The counter tracks individual bosses on the displayed floor, independently of the dungeon achievement.
+
+[Snapshot 1](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.1) introduced internal maps and manual checkpoints. [Snapshot 2](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.2) added automatic positioning in three instances. Both earlier ZIPs display `3.16-snapshot` in game. Starting with Snapshot 3, the login message includes the snapshot number.
 
 Open `/aroute options` and check **Internal maps** on any tab. This optional feature covers Classic and Burning Crusade dungeons and raids as they appear in WoW 3.3.5a, including Onyxia’s Lair. Boss pins appear on the instance map, keeping the minimap clear.
 
