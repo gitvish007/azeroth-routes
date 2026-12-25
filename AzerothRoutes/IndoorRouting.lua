@@ -29,6 +29,11 @@ local function graph(id, track)
         if not list then list = {}; g.floors[fi] = list end
         list[#list+1] = node
     end
+    local function indexEdge(fi, edge)
+        local list = g.edges[fi]
+        if not list then list = {}; g.edges[fi] = list end
+        list[#list+1] = edge
+    end
     local function connect(links, kind)
         if not links then return end
         for i = 1, #links, 2 do
@@ -41,10 +46,9 @@ local function graph(id, track)
             -- Both directions and the floor projection share the same edge.
             local edge = {a = a, b = b, cost = cost, kind = kind}
             a[#a+1], b[#b+1] = edge, edge
-            if not kind and a.fi == b.fi then
-                local list = g.edges[a.fi]
-                if not list then list = {}; g.edges[a.fi] = list end
-                list[#list+1] = edge
+            if not kind then
+                indexEdge(a.fi, edge)
+                if b.fi ~= a.fi then indexEdge(b.fi, edge) end
             end
         end
     end
@@ -152,6 +156,34 @@ local function reachable(g, fi, x, y)
     end
 end
 
+-- A stair spans two plans with different scales. Only follow it after
+-- approaching its landing along a connected corridor, and only while
+-- the route actually leads to the other end. Never acquire stairs from
+-- an isolated position on a stacked floor.
+local function projection(g, fi, x, y, a, b, accept)
+    local ax, ay, bx, by = a.x, a.y, b.x, b.y
+    if a.fi ~= b.fi then
+        if not accept or g.target.fi == fi then return end
+        local f = g.map.floors[fi]
+        if a.fi == fi and a.next == b then
+            local w, n = world(g.map, b)
+            bx, by = (f.west-w)/f.size, (f.north-n)/f.size
+        elseif b.fi == fi and b.next == a then
+            local w, n = world(g.map, a)
+            ax, ay = (f.west-w)/f.size, (f.north-n)/f.size
+        else return end
+    end
+    local dx, dy = bx-ax, by-ay
+    local length = dx*dx + dy*dy
+    if length == 0 then return end
+    local t = ((x-ax)*dx + (y-ay)*dy) / length
+    -- The far landing isn't in this floor's node list. Keep matching
+    -- it until the room changes, even if the player steps just past it.
+    if a.fi ~= b.fi then t = max(0, math.min(1, t))
+    elseif t <= 0 or t >= 1 then return end
+    return t, ax+t*dx, ay+t*dy
+end
+
 -- Project onto a corridor, including halfway along long edges. If the
 -- local match drifts off course, reacquire from the entire current floor.
 local function join(g, fi, x, y, accept)
@@ -164,18 +196,13 @@ local function join(g, fi, x, y, accept)
     if edges then
         for _, e in ipairs(edges) do
             local a, b = e.a, e.b
-            local dx, dy = b.x - a.x, b.y - a.y
-            local length = dx*dx + dy*dy
-            if length > 0 then
-                local t = ((x-a.x)*dx + (y-a.y)*dy) / length
-                if t > 0 and t < 1 then
-                    local px, py = a.x+t*dx, a.y+t*dy
-                    local d = (px-x)^2 + (py-y)^2
-                    if d < score and (not accept or accept(nil, e, t)) then
-                        score, u, v = d, px, py
-                        edge, fraction = e, t
-                        best = a.cost+t*e.cost < b.cost+(1-t)*e.cost and a or b
-                    end
+            local t, px, py = projection(g, fi, x, y, a, b, accept)
+            if t then
+                local d = (px-x)^2 + (py-y)^2
+                if d < score and (not accept or accept(nil, e, t)) then
+                    score, u, v = d, px, py
+                    edge, fraction = e, t
+                    best = a.cost+t*e.cost < b.cost+(1-t)*e.cost and a or b
                 end
             end
         end
@@ -254,7 +281,7 @@ function routing.Distance(id, fi, x, y, targetFloor, targetIndex)
     local g, last = approach(id, fi, x, y, targetFloor, targetIndex)
     if not g or not g.start or not g.start.walkable or g.offset > 10 or last > 10 then return end
     local node = g.start
-    local partial = sqrt((node.x-g.u)^2 + (node.y-g.v)^2) * g.map.floors[fi].size
+    local partial = g.edge and (node == g.edge.a and g.t or 1-g.t) * g.edge.cost or 0
     return g.offset + partial + node.cost + last
 end
 

@@ -334,6 +334,22 @@ at(nativeWest, nativeNorth, 7)
 pos.Encounter(1, AzerothRouteInteriors[532].floors[1].bosses[1])
 at(nativeWest, nativeNorth, 7)
 assert(pings == 0)
+-- In a group the stock client may give us only an estimate and a
+-- minimap room. Honor a new room even when the player has stopped.
+reset()
+do
+    local saved = {indoor = {west = -1980.56, north = -10981.68, floor = 1}}
+    zone = "The Gatehouse"
+    pos.Start(532, saved, native)
+    at(-1980.56, -10981.68, 1)
+    zone = "The Grand Ballroom"
+    tick()
+    at(-1980.56, -10981.68, 2)
+    assert(pos.Trail().floor == 2 and #pos.Trail() == 1)
+    x, y, speed = nil, nil, 7
+    tick()
+    at(-1980.56, -10980.98, 2)
+end
 -- Other maps also get a moving estimate and never send a ping.
 reset()
 pos.Start(34, {}, native)

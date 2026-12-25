@@ -271,6 +271,38 @@ do
     assert(not blocked.nearby and #blocked[1] > 4, 'keep the route around the hole at Spawn of Hakkar')
 end
 
+-- Follow the long Gatehouse staircase in both directions while the
+-- client still reports the floor where the player started the climb.
+do
+    local plans = atlas[532].floors
+    local function stairs(fi, target, index)
+        AzerothRouteIndoorRouting.Clear()
+        local f, previous = plans[fi]
+        for i = 0, 12 do
+            local fraction = (fi == 1 and i or 12-i) / 12
+            local w, n = -1973.5 + 14*fraction, -11036 + 45.8*fraction
+            local x, y = (f.west-w)/f.size, (f.north-n)/f.size
+            local legs = path(532, fi, x, y, target, index)
+            assert(legs[1].exit == target and not legs.gap and not legs.transfer)
+            local remaining = assert(yards(532, fi, x, y, target, index))
+            if previous then
+                assert(math.abs(previous - remaining - 4) < .2, 'stair progress must shorten the route')
+                local leg = legs[1]
+                assert(math.abs(leg[#leg-1]-x)*f.size < 1 and math.abs(leg[#leg]-y)*f.size < 1,
+                       'route doubled back toward the previous landing')
+            end
+            previous = remaining
+        end
+    end
+    stairs(1, 2, 1)
+    stairs(2, 1, 0)
+    -- A single position underneath the stairs is insufficient evidence.
+    AzerothRouteIndoorRouting.Clear()
+    local floor = plans[1]
+    local x, y = (floor.west+1966.5)/floor.size, (floor.north+11013.1)/floor.size
+    assert(not yards(532, 1, x, y, 2, 1))
+end
+
 -- Walking backwards on a long edge must increase the remaining distance.
 local ax, ay, dx, dy = .7116, .4129, .7124-.7116, .4678-.4129
 local length = math.sqrt(dx*dx+dy*dy)*rfc.size

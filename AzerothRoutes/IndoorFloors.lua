@@ -63,7 +63,9 @@ local function footprint(id, fi, west, north, margin)
     local scale = #rows / plan.size
     local x = math.floor((plan.west - west) * scale)
     local y = math.floor((plan.north - north) * scale) + 1
-    if x < 0 or x >= #rows or y < 1 or y > #rows then return false end
+    -- Landings can touch the very edge of a cropped floor. Keep the
+    -- same one-cell allowance there as on the interior of the plan.
+    if x < -margin or x >= #rows + margin or y < 1 - margin or y > #rows + margin then return false end
     return contains(rows[y], x, margin)
        or (margin > 0 and (contains(rows[y-1], x, margin) or contains(rows[y+1], x, margin)))
 end
@@ -144,10 +146,12 @@ function floors.Resolve(id, west, north, previous, subzone, minimapZone)
     if #grids == 1 then return 1 end
     if not grids[previous] then previous = nil end
     if id == 532 then
-        local hint = roomFloor(subzone) or roomFloor(minimapZone)
-        -- A label can lag the player's movement or refer to a connecting
-        -- hallway. Check it against the room's footprint before switching.
+        -- The minimap can have the new room while the subzone still
+        -- names the previous one. Only trust labels near mapped terrain.
+        local hint = roomFloor(minimapZone)
         if hint and floors.Walkable(id, hint, west, north) then return hint end
+        local other = roomFloor(subzone)
+        if other and other ~= hint and floors.Walkable(id, other, west, north) then return other end
     end
     -- One cell of hysteresis prevents a wobble between floors on stairs.
     if previous and floors.Walkable(id, previous, west, north) then return previous end
