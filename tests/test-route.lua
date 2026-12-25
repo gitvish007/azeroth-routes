@@ -715,6 +715,16 @@ do
         error('Missing button '..label)
     end
     local function click(b, mouse) b.scripts.OnClick(b, mouse or 'LeftButton') end
+    local function checkPortrait(path)
+        for _, obj in ipairs(objects) do
+            if obj.kind == 'PlayerModel' and obj.parent.parent == GameTooltip then
+                local box = obj.parent
+                assert(box:IsVisible() and box.cover:IsVisible() and box.icon.textureFile == path)
+                return
+            end
+        end
+        error("No portrait on hovered tooltip")
+    end
     local function pin(name)
         for _, o in ipairs(objects) do
             if o.kind == 'Button' and o.boss and o.boss[1] == name and o.width == 30 and o:IsShown() then return o end
@@ -755,6 +765,7 @@ do
         assert(rawget(floors[1], 'bosses') and not rawget(floors[2], 'bosses'))
         assert(not first.parent.scripts.OnUpdate)
         first.scripts.OnEnter(first)
+        checkPortrait([[Interface\Icons\Ability_Hunter_Pet_Turtle]])
         local tip = table.concat(GameTooltip.lines)
         assert(tip:find('Health') and not tip:find('Left%-click to route') and not GameTooltip.range)
         click(first)
@@ -767,7 +778,9 @@ do
         weak[2] = pin('Lorgus Jett').boss
         fire('WORLD_MAP_UPDATE')
         assert(not p:IsVisible() and view:Previewing() and menu.parent:IsVisible())
-        click(button('World map'))
+        click(first.parent, 'RightButton')
+        assert(view:Previewing() and menu.textValue == 'The pools' and pin('Ghamoo-ra'):IsVisible())
+        click(first.parent, 'RightButton')
         assert(not view:Previewing() and p:IsVisible() and mapFile == 'Ashenvale')
         collectgarbage('collect')
         assert(not next(weak), 'preview pins must release encounters on return to the world map')
@@ -777,6 +790,10 @@ do
         command('kalimdor')
         click(outdoorPin('Kalimdor',93),'MiddleButton')
         assert(view:Previewing() and mapFile == 'Kalimdor')
+        click(button('World map'))
+        assert(not view:Previewing() and mapFile == 'Kalimdor')
+        click(outdoorPin('Kalimdor',93),'MiddleButton')
+        assert(view:Previewing())
         WorldMapFrame:Hide()
         WorldMapFrame.scripts.OnHide(WorldMapFrame)
         assert(not view:Previewing())
@@ -811,6 +828,7 @@ do
     assert(menu.lastAnchor[1] == 'TOPRIGHT' and menu.menuWidth <= 125)
     local switch = button('World map')
     local plan = pin('Oggleflint').parent
+    assert(plan.clicks[1] == 'LeftButtonUp' and plan.clicks[2] == 'RightButtonUp')
     local scaleBar
     for _, o in ipairs(objects) do
         if o.parent == plan then
@@ -890,6 +908,7 @@ do
     assert(not tara.number and tara.icon.raidIcon == 8 and tara.icon.tint[2] < .2)
     assert(oggle.icon.raidIcon == 8 and oggle.icon.tint[2] == 1)
     tara.scripts.OnEnter(tara)
+    checkPortrait([[Interface\Icons\Spell_Shadow_SummonFelGuard]])
     assert(GameTooltip.lines[2]:find('achievement'))
     local lines = table.concat(GameTooltip.lines, ' ')
     assert(lines:find('Health  1%.9k') and not lines:find('Mana') and not lines:find(tara.boss[2],1,true))
@@ -914,9 +933,11 @@ do
         if obj.item == 14148 then loot = obj.parent end
     end
     assert(loot and loot:IsVisible() and loot.parent == WorldMapFrame and loot.movable and loot.clamped)
-    click(switch)
+    assert(panel:IsVisible(), 'right-clicking a boss must not go back')
+    click(plan, 'RightButton')
     panel.scripts.OnHide(panel)
     assert(not panel:IsShown() and loot:IsShown() and switch.textValue == 'Instance map')
+    assert(guide.boss == tara.boss and guide:Active() and WorldMapFrame:IsShown())
     SetMapZoom(2)
     WorldMapFrame_ResetFrameLevels()
     assert(loot:IsVisible() and loot:GetFrameLevel() > WorldMapButton:GetFrameLevel(), 'world map hid the loot')
@@ -981,6 +1002,7 @@ do
     GameTooltip:ClearLines()
     tracker.scripts.OnEnter(tracker)
     local detail = table.concat(GameTooltip.lines)
+    checkPortrait([[Interface\AddOns\AzerothRoutes\Jergosh]])
     assert(detail:find('Jergosh') and detail:find('Mana  1%.7k') and not detail:find(b.boss[2],1,true))
     assert(not detail:find('~') and not detail:find('estimate'))
     tracker.scripts.OnLeave(tracker)
@@ -1103,7 +1125,20 @@ do
     assert(focus.textValue == 'Prince Malchezaar' and not focus.scripts.OnClick and not focus.mouse)
     entries[10].func()
     assert(guide.floor == 10 and menu.textValue == guide:FloorLabel(10))
-    click(button('Follow player'))
+    do
+        local origin = guide:Origin()
+        for fi = 9, 1, -1 do
+            if fi == 8 then panel.scripts.OnMouseUp(panel, 'RightButton')
+            else click(plan, 'RightButton') end
+            plan.scripts.OnUpdate(plan, .2)
+            assert(guide.floor == fi and menu.textValue == guide:FloorLabel(fi))
+            assert(guide:Origin() == origin and guide.targetFloor == 10 and guide.boss[1] == 'Prince Malchezaar')
+        end
+        click(plan, 'RightButton')
+        assert(not panel:IsShown() and WorldMapFrame:IsShown() and guide.targetFloor == 10)
+        click(switch)
+        assert(panel:IsShown() and player:IsShown() and not portal.selected:IsShown())
+    end
     -- Reuse the panel through every layout and verify that even clustered
     -- encounters keep distinct hit targets inside the texture.
     local layouts = 0
@@ -1138,6 +1173,12 @@ do
                     assert(math.abs(p.x-other.x) >= 30 or math.abs(p.y-other.y) >= 30, boss[1])
                 end
                 placed[#placed+1] = p
+            end
+            if id == 429 and fi == 3 then
+                local boss, origin = guide.boss, guide:Origin()
+                click(plan, 'RightButton')
+                assert(guide.floor == 2 and guide:ExitFloor() == 3 and guide.boss == boss and guide:Origin() == origin,
+                    'backing into another wing must preserve the current route and entrance')
             end
             layouts = layouts + 1
         end

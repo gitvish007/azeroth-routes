@@ -41,8 +41,9 @@ area, dungeon or raid in the route window and click Make current.
 
 Middle-click an instance pin on either map to look inside. This works with
 Internal maps off and keeps your current route and progress. In a preview,
-choose a floor, hover over bosses and right-click for loot. Select World map
-to return. Wrath instances with native maps use the client's floor controls
+choose a floor, hover over bosses and right-click for loot. Right-click the
+background to step back one floor or select World map to return directly.
+Wrath instances with native maps use the client's floor controls
 where available. Onyxia's Lair uses the Azeroth Routes preview.
 
 Click the tracker or type /aroute next to see its pin. This destination stays
@@ -164,10 +165,13 @@ maps releases the navigation data.
 • Left-click a skull to draw a route from your marker. If you join mid-run,
   select the boss your group is heading to. Automatic targeting skips
   optional encounters. You can still select them yourself.
-• Hover over a skull for its distance, portrait when available, and maximum
-  health and mana. Values like 1.4k mean about 1,400. When live stats are
+• Hover over a skull for distance, a portrait and maximum health and mana.
+  The map and tracker show a boss or creature icon when the model is
+  unavailable. Values like 1.4k mean about 1,400. When live stats are
   unavailable, the guide uses reference values at default server rates.
-• Right-click a skull or an X for tokens, quest items, rares and epics.
+• Right-click a skull or an X for tokens, quest items, rares, epics and
+  legendaries. Tokens come first, then cloth, leather, mail, plate and
+  other equipment. Mounts, companions and recipes follow gear.
   A red right-click hint means no eligible loot. Select Normal or Heroic
   where available. Onyxia uses 10-player and 25-player modes. Scroll for
   more items. Hover over an item for its full tooltip. The server may need
@@ -197,6 +201,9 @@ maps releases the navigation data.
   route to that boss. The blue heading only shows your destination.
   Choose Follow player or reopen the map to return to your floor.
   For separate entrances, choose the wing you entered.
+• Right-click empty map space to step back one floor in the dropdown.
+  From the first floor or Main Floor, this returns to the world map.
+  Your route and boss progress stay the same.
 • Reset run clears this visit's boss marks. Leaving the instance clears
   them too. Using /reload inside the same instance preserves them.
 

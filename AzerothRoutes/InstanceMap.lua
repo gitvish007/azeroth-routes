@@ -453,12 +453,37 @@ local function endPreview()
     redraw()
 end
 
+local function showWorldMap()
+    if preview then
+        endPreview()
+    else
+        panel:Hide()
+        switch:SetText("Instance map")
+    end
+end
+
+local function previousFloor()
+    local fi = (preview or guide).floor
+    if not fi then return end
+    if fi == 1 then
+        showWorldMap()
+        return
+    end
+    -- Only change the view. Browsing via guide:Browse would also change
+    -- the active route when stepping across a wing boundary.
+    if preview then preview.floor = fi - 1 else manualFloor = fi - 1 end
+    view:Refresh()
+end
+
 local function build()
     panel = CreateFrame("Frame", "AzerothRoutesInstancePanel", WorldMapButton)
     panel:SetWidth(1002)
     panel:SetHeight(668)
     panel:SetPoint("CENTER", WorldMapButton, "CENTER", 0, 0)
     panel:EnableMouse(true)
+    panel:SetScript("OnMouseUp", function(_, button)
+        if button == "RightButton" then previousFloor() end
+    end)
     panel:Hide()
     fill(panel, "BACKGROUND", .08, .066, .06, 1)
     title = text(panel, 18, 3, 302, 38, "GameFontNormalLarge", gold)
@@ -484,8 +509,9 @@ local function build()
     end
     terrain = panel:CreateTexture(nil, "ARTWORK")
     terrain:SetAllPoints(plan)
-    plan:RegisterForClicks("LeftButtonUp")
-    plan:SetScript("OnClick", function(self)
+    plan:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    plan:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then previousFloor(); return end
         if preview or guide:Automatic() then return end
         local x, y = GetCursorPosition()
         local scale = self:GetEffectiveScale()
@@ -529,14 +555,7 @@ local function build()
     switch:SetHeight(24)
     switch:SetPoint("BOTTOMLEFT", WorldMapButton, "BOTTOMLEFT", 18, 12)
     switch:SetScript("OnClick", function()
-        if preview then
-            endPreview()
-        elseif panel:IsShown() then
-            panel:Hide()
-            switch:SetText("Instance map")
-        else
-            view:Open()
-        end
+        if panel:IsShown() then showWorldMap() else view:Open() end
     end)
     panel:SetScript("OnHide", function()
         if hovered then hideTip() end
