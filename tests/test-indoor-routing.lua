@@ -21,9 +21,21 @@ do
         return data
     end
     local x, y = unpack(atlas[389].floors[1].entry)
+    collectgarbage('collect')
+    local before = collectgarbage('count')
     assert(route(389, 1, x, y, 1, 1))
     collectgarbage('collect')
     assert(not next(scratch))
+    -- Rebuilding the destination tree should need only the small frontier
+    -- queue. Compare to the retained graph, independent of Lua word size.
+    local loaded = collectgarbage('count')
+    collectgarbage('stop')
+    for i = 1, 20 do
+        assert(AzerothRouteIndoorRouting.Distance(389, 1, x, y, 1, i % 5 + 1))
+    end
+    local allocated = collectgarbage('count') - loaded
+    collectgarbage('restart')
+    assert(allocated < loaded - before, 'too much temporary memory switching boss targets')
     assert(route(389, 1, x, y, 1, 2) and reads == 1)
     AzerothRouteIndoorRouting.Clear()
     assert(route(389, 1, x, y, 1, 1) and reads == 2)

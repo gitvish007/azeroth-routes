@@ -5,8 +5,13 @@ AzerothRouteIndoorRouting = routing
 local active
 local sqrt, max = math.sqrt, math.max
 
-local function distance(a, b)
-    return sqrt((a.w - b.w)^2 + (a.n - b.n)^2)
+local function world(map, node)
+    local f = map.floors[node.fi]
+    return f.west - node.x*f.size, f.north - node.y*f.size
+end
+
+local function neighbor(edge, node)
+    return edge.a == node and edge.b or edge.a
 end
 
 local function graph(id, track)
@@ -18,8 +23,7 @@ local function graph(id, track)
                map = map, nodes = {}, edges = {}, floors = {}}
     for i = 1, #data.nodes, 3 do
         local fi, x, y = data.nodes[i], data.nodes[i+1], data.nodes[i+2]
-        local f = map.floors[fi]
-        local node = {fi = fi, x = x, y = y, w = f.west - x*f.size, n = f.north - y*f.size}
+        local node = {fi = fi, x = x, y = y, cost = math.huge, walkable = false}
         g.nodes[#g.nodes+1] = node
         local list = g.floors[fi]
         if not list then list = {}; g.floors[fi] = list end
@@ -29,15 +33,18 @@ local function graph(id, track)
         if not links then return end
         for i = 1, #links, 2 do
             local a, b = g.nodes[links[i]], g.nodes[links[i+1]]
-            local cost = max(.01, distance(a,b))
+            local aw, an = world(map, a)
+            local bw, bn = world(map, b)
+            local cost = max(.01, sqrt((aw-bw)^2 + (an-bn)^2))
             -- Only use an uncharted connection when walking won't get there.
             if kind == "gap" then cost = cost + 100000 end
-            a[#a+1] = {to = b, cost = cost, kind = kind}
-            b[#b+1] = {to = a, cost = cost, kind = kind}
+            -- Both directions and the floor projection share the same edge.
+            local edge = {a = a, b = b, cost = cost, kind = kind}
+            a[#a+1], b[#b+1] = edge, edge
             if not kind and a.fi == b.fi then
                 local list = g.edges[a.fi]
                 if not list then list = {}; g.edges[a.fi] = list end
-                list[#list+1] = {a = a, b = b, cost = cost}
+                list[#list+1] = edge
             end
         end
     end
@@ -58,37 +65,42 @@ local function targetTree(g, target)
     for _, node in ipairs(g.nodes) do
         node.cost, node.next, node.visited, node.walkable = math.huge, nil, nil, false
     end
-    local queue = {}
+    -- Keep the cost at insertion alongside each node, without allocating
+    -- a new table for every push when a different boss is hovered.
+    local queue, costs, size = {}, {}, 0
     local function push(node, cost)
-        local i = #queue + 1
+        size = size + 1
+        local i = size
         while i > 1 do
             local p = math.floor(i/2)
-            if queue[p].cost <= cost then break end
-            queue[i], i = queue[p], p
+            if costs[p] <= cost then break end
+            queue[i], costs[i], i = queue[p], costs[p], p
         end
-        queue[i] = {node = node, cost = cost}
+        queue[i], costs[i] = node, cost
     end
     local function pop()
-        local first, last, i = queue[1], table.remove(queue), 1
-        if #queue > 0 then
-            while i*2 <= #queue do
+        local first, last, cost, i = queue[1], queue[size], costs[size], 1
+        queue[size], costs[size] = nil, nil
+        size = size - 1
+        if size > 0 then
+            while i*2 <= size do
                 local j = i*2
-                if queue[j+1] and queue[j+1].cost < queue[j].cost then j = j+1 end
-                if queue[j].cost >= last.cost then break end
-                queue[i], i = queue[j], j
+                if costs[j+1] and costs[j+1] < costs[j] then j = j+1 end
+                if costs[j] >= cost then break end
+                queue[i], costs[i], i = queue[j], costs[j], j
             end
-            queue[i] = last
+            queue[i], costs[i] = last, cost
         end
-        return first.node
+        return first
     end
     target.cost, target.walkable = 0, true
     push(target, 0)
-    while #queue > 0 do
+    while size > 0 do
         local node = pop()
         if not node.visited then
             node.visited = true
             for _, link in ipairs(node) do
-                local other, cost = link.to, node.cost + link.cost
+                local other, cost = neighbor(link, node), node.cost + link.cost
                 if cost < other.cost then
                     other.cost, other.next, other.kind = cost, node, link.kind
                     other.walkable = node.walkable and not link.kind
@@ -128,7 +140,8 @@ local function reachable(g, fi, x, y)
     for _, node in ipairs(queue) do
         for _, link in ipairs(node) do
             if link.kind then return end
-            if link.to.fi == fi then visit(link.to, reach[node] + link.cost) end
+            local other = neighbor(link, node)
+            if other.fi == fi then visit(other, reach[node] + link.cost) end
         end
     end
     return function(node, edge, t)
