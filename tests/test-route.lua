@@ -1222,8 +1222,45 @@ do
     assert(math.abs(guide:Origin().x-.25)<.001 and math.abs(guide:Origin().y-.5)<.001)
     local _, label = guide:Direction()
     assert(label:match('^Prison and courtyard    %d+yd$') and trackerText(label))
+    -- The Sethekk passage extends past the visible plan. Retain the
+    -- marker at the edge, then follow the player onto the upper floor.
+    do
+        setLocation('SethekkHalls', 'Sethekk Halls', 'party', 'Sethekk Halls')
+        fire('PLAYER_ENTERING_WORLD')
+        guide:Target(2,2)
+        local dir = arg[0]:match("^(.*[/\\])") or ""
+        local read = dofile(dir.."support/calibrate.lua")
+        local trace = read(dir)[556]["4:5"]
+        local p = AzerothRoutesSettings.instanceRun.indoor
+        local function arrive(w,n)
+            p.west,p.north = w,n
+            sampler.scripts.OnUpdate(sampler,.1)
+            plan.scripts.OnUpdate(plan,.2)
+            tracker.scripts.OnUpdate(tracker,.3)
+            assert(player:IsShown() and guide.floor==p.floor, "player disappeared on the Sethekk stairs")
+            if w>160 and w<210 then
+                assert(guide:Direction() and tracker:IsShown())
+                previousVisit[1] = assert(AzerothRouteIndoorTravel.Current(556,w,n))
+                previousVisit[2] = assert(previousVisit[1].points)
+            end
+        end
+        arrive(trace[4],trace[5])
+        for i=7,#trace-2,3 do
+            local w,n = trace[i-3],trace[i-2]
+            local u,v = trace[i]-w,trace[i+1]-n
+            local steps = math.ceil(math.sqrt(u*u+v*v)/2)
+            for j=1,steps do arrive(w+u*j/steps,n+v*j/steps) end
+        end
+        assert(guide.floor==2 and previousVisit[1], "missing Sethekk crossing")
+        arrive(trace[#trace-2]+10,trace[#trace-1])
+        arrive(trace[#trace-2]+11,trace[#trace-1])
+        collectgarbage('collect')
+        assert(previousVisit[1] and not previousVisit[2], "finished crossing retained every bend")
+    end
     setLocation('Karazhan', 'Karazhan', 'raid', 'Karazhan')
     fire('PLAYER_ENTERING_WORLD')
+    collectgarbage('collect')
+    assert(not next(previousVisit), 'the previous instance kept its decoded paths')
     assert(menu:IsShown() and not single:IsShown())
     assert(menu.textValue == "Stables and Servants' Quarters" and menu.menuWidth >= 250)
     pointerIs('Moroes')

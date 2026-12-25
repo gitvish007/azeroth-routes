@@ -1,0 +1,1 @@
+The tracker and blue dots now follow bends on mapped stairs between floors. When a passage extends beyond the map, your marker stays at the edge during the crossing. Taking a different staircase to the same floor is less likely to send you back.

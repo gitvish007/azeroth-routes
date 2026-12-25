@@ -72,6 +72,7 @@ Install a [3.16 test build](https://github.com/gitvish007/azeroth-routes/release
 - **Resume a saved run.** When the server confirms the same active lockout, the guide restores this character’s confirmed kills and any available boss you selected. This works for raids and saved dungeons, including Heroic runs. A reset or a new lockout starts fresh. Difficulty and raid size stay separate. Without a server save, progress lasts for the visit.
 - **Follow the dots.** Cyan dots follow mapped corridors. Amber dots indicate direction where the path is uncertain. When walkways overlap near a boss, the guide uses your recent steps to identify your ledge. If it can’t tell which ledge you’re on, a short amber line can point toward the boss. Check the height, terrain and any locked doors before proceeding.
 - **Read the tracker.** The arrow points to the selected destination. On a single floor you’ll see `Main Floor    100yd`. On multi-floor maps the tracker uses the destination floor’s dropdown label. On one floor this is straight-line range. Between floors it follows the mapped route. Yardage is approximate and is omitted when a lift or missing segment makes it unreliable.
+- **Follow the stairs.** On a recognized crossing the arrow points toward the next bend and the dots follow the passage. If the stair extends beyond the map, the player marker stays at the edge until the next floor comes into view. You can turn back down the same flight.
 - **Browse floors.** The top-right corner shows **Main Floor** on single-floor maps. On multi-floor maps, the dropdown fits the longest floor name. While you inspect another floor, the footer shows where you are. Left-click a living boss to route there and return to your player arrow. Tracking also resumes when you walk onto the displayed floor, select your own floor, click **Follow player** or reopen the map. In instances with separate entrances, choose the wing you entered. **World map** and **Instance map** switch views.
 - **Go back.** Right-click empty map space to step back one floor in the dropdown order. From the first floor or **Main Floor**, you’ll return to the underlying world map. This also works in previews and keeps your destination and progress.
 - **Reset run** restarts guidance before your first boss defeat. A confirmed or restored defeat disables the button. A UI reload preserves your marks.
@@ -152,6 +153,8 @@ On a repeat, the add-on checks new boss credit or an increase in the matching cl
 Names work across all four continents. Shift-right-click a zone-map pin to restore achievement tracking for that stop. Reopen a finished stop from its settings tab or with `/aroute redo "name"`.
 
 ## Build and test
+
+Use the [simulation handbook](docs/simulations/README.md) to reproduce a route, compare memory use or record a new test case. The [staircase report](docs/simulations/staircases.md) explains how to rebuild the calibration and check every instance offline.
 
 Install Python 3.9+ and Lua 5.1. From the repository root run the same build used by GitHub Actions.
 

@@ -411,7 +411,9 @@ local function playerPoint(fi, x, y)
     local px, py = project(x, y)
     if px < 0 or px > width or py < 0 or py > height then
         local f = guide.map.floors[fi]
-        if not AzerothRouteIndoorFloors.Walkable(guide.id, fi, f.west - x*f.size, f.north - y*f.size) then return end
+        local w,n = f.west - x*f.size, f.north - y*f.size
+        if not AzerothRouteIndoorFloors.Walkable(guide.id,fi,w,n)
+           and not AzerothRouteIndoorTravel.Current(guide.id,w,n) then return end
     end
     local r = arrowSize / 2
     return math.max(r, math.min(width-r, px)), math.max(r, math.min(height-r, py))

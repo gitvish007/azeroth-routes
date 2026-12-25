@@ -6,6 +6,8 @@ dofile(root..'InteriorData.lua')
 dofile(root..'IndoorTerrain.lua')
 dofile(root..'IndoorPaths.lua')
 dofile(root..'IndoorFloors.lua')
+dofile(root..'TransitionData.lua')
+dofile(root..'IndoorTravel.lua')
 dofile(root..'IndoorPosition.lua')
 dofile(root..'IndoorRouting.lua')
 local handlers = {}

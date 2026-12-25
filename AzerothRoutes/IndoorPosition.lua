@@ -3,6 +3,7 @@
 local position = {}
 AzerothRouteIndoorPosition = position
 local floors = AzerothRouteIndoorFloors
+local transitions = AzerothRouteIndoorTravel
 local active, driver, guard
 local events = {"MINIMAP_PING", "MINIMAP_UPDATE_ZOOM", "PLAYER_DEAD"}
 local function finite(x)
@@ -134,15 +135,19 @@ local function updateFloor(s, forced)
     local mini = GetMinimapZoneText and GetMinimapZoneText() or ""
     if not forced and p.west == s.lastWest and p.north == s.lastNorth and s.zone == zone and s.mini == mini then return end
     s.zone, s.mini, s.lastWest, s.lastNorth = zone, mini, p.west, p.north
-    p.floor = floors.Resolve(s.id, p.west, p.north, p.floor, zone, mini) or p.floor
+    p.floor = floors.Resolve(s.id, p.west, p.north, p.floor, zone, mini, transitions) or p.floor
 end
 
 local function estimate(s, distance, facing)
     if not facing or distance <= 0 then return end
     local p = s.saved
     local w, n = p.west + math.sin(facing)*distance, p.north + math.cos(facing)*distance
-    local fi = floors.Resolve(s.id, w, n, p.floor, s.zone, s.mini) or p.floor
-    if floors.Walkable(s.id, fi, w, n) then p.west, p.north = w, n end
+    local fi = floors.Resolve(s.id, w, n, p.floor, s.zone, s.mini, transitions) or p.floor
+    if floors.Walkable(s.id, fi, w, n) or transitions.Current(s.id,w,n) then
+        p.west, p.north, p.floor = w, n, fi
+    else
+        transitions.Reset()
+    end
     s.drift = s.drift + distance
 end
 
@@ -241,6 +246,7 @@ local function onEvent(_, event, who, x, y)
     -- A party ping changes the reference, not the player's location.
     s.x, s.stale, s.missing = nil, 0, 0
     if event == "PLAYER_DEAD" then
+        transitions.Reset()
         s.trail = nil
         s.dead, s.reliable = true, false
         restore(guard)
@@ -257,6 +263,7 @@ end
 function position.Stop()
     if not active then return end
     active = nil
+    transitions.Start(nil)
     floors.Clear()
     restore(guard)
     driver:SetScript("OnUpdate", nil)
@@ -266,6 +273,7 @@ end
 function position.Start(id, run, native)
     position.Stop()
     if not floors.Supported(id) then return end
+    transitions.Start(id)
     local p = run.indoor
     if type(p) ~= "table" or not finite(p.west) or not finite(p.north) or not AzerothRouteInteriors[id].floors[p.floor] then
         local origin = run.origin
@@ -296,6 +304,7 @@ end
 function position.Anchor(origin)
     local s = active
     if not s or not origin or position.Pilot(s.id) then return end
+    transitions.Reset()
     local f, p = AzerothRouteInteriors[s.id].floors[origin.floor], s.saved
     p.floor = origin.floor
     p.west, p.north = f.west - origin.x*f.size, f.north - origin.y*f.size
@@ -317,6 +326,7 @@ function position.Encounter(fi, boss)
     local f, p = AzerothRouteInteriors[s.id].floors[fi], s.saved
     local w, n = f.west - boss[3]*f.size, f.north - boss[4]*f.size
     if (p.west-w)^2 + (p.north-n)^2 > 35^2 then return end
+    transitions.Reset()
     p.floor = fi
     if s.drift > 4 then
         p.west, p.north, s.drift = w, n, 0

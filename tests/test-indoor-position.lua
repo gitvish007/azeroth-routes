@@ -54,6 +54,8 @@ end
 dofile(root .. "InteriorData.lua")
 dofile(root .. "IndoorTerrain.lua")
 dofile(root .. "IndoorFloors.lua")
+dofile(root .. "TransitionData.lua")
+dofile(root .. "IndoorTravel.lua")
 dofile(root .. "IndoorPosition.lua")
 dofile(root .. "IndoorPaths.lua")
 dofile(root .. "IndoorRouting.lua")
@@ -350,6 +352,107 @@ do
     tick()
     at(-1980.56, -10980.98, 2)
 end
+-- Exercise the position sampler, rendered path and arrow together on a
+-- passage which runs off the edge of both cropped plans. Pick one of
+-- the two parallel Sethekk approaches and follow it in both directions.
+do
+    local dir = arg[0]:match("^(.*[/\\])") or ""
+    local read = dofile(dir.."support/calibrate.lua")
+    local trace = read(dir)[556]["4:5"]
+    local routing, travel = AzerothRouteIndoorRouting, AzerothRouteIndoorTravel
+    local plans = AzerothRouteInteriors[556].floors
+    local function place(w,n)
+        nativeWest,nativeNorth = w,n
+        tick()
+        local west,north,fi = pos.Get()
+        return fi,(plans[fi].west-west)/plans[fi].size,(plans[fi].north-north)/plans[fi].size
+    end
+    local function sample(from,to,step,source,target,index)
+        local old, measured = nil,0
+        reset()
+        nativeWest,nativeNorth = trace[from],trace[from+1]
+        pos.Start(556,{indoor={floor=source,west=nativeWest,north=nativeNorth}},native)
+        routing.Clear()
+        for i=from+step,to,step do
+            local w,n=trace[i-step],trace[i-step+1]
+            local u,v = trace[i]-w,trace[i+1]-n
+            local count = math.ceil(math.sqrt(u*u+v*v)/1.5)
+            for j=1,count do
+                local x,y = w+j*u/count,n+j*v/count
+                local fi,px,py = place(x,y)
+                if x>150 and x<210 then
+                    assert(fi==source and travel.Current(556,x,y), "lost the passage")
+                    if measured==10 then routing.Clear() end -- open the map midway
+                    local path = routing.Path(556,fi,px,py,target,index,pos.Trail())
+                    assert(path.crossing==target and not path.gap and not path.transfer)
+                    local yards,_,east,south = routing.Distance(556,fi,px,py,target,index)
+                    assert(yards and east and (target==2 and east<0 or target==1 and east>0))
+                    assert(not old or yards<=old+.1,"reversed walking distance on a straight flight")
+                    local nextX = path[1][3]
+                    assert(nextX and (nextX-px)*east > 0,"dots and tracker disagree")
+                    old,measured = yards,measured+1
+                    routing.Distance(556,fi,px,py,source,1)
+                    assert(routing.Distance(556,fi,px,py,target,index)==yards,"hover changed the crossing")
+                end
+            end
+        end
+        assert(measured>25 and select(3,pos.Get())==target,"missing Sethekk landing")
+    end
+    sample(4,#trace-2,3,1,2,2)
+    sample(#trace-2,4,-3,2,1,0)
+
+    -- Turn back before reaching the landing. Standing halfway along an
+    -- overlap after a teleport cannot reacquire a trace without an approach.
+    reset()
+    nativeWest,nativeNorth=trace[4],trace[5]
+    pos.Start(556,{},native)
+    for i=4,16,3 do place(trace[i],trace[i+1]) end
+    for w=145,190 do place(w,39) end
+    assert(travel.Current(556,190,39))
+    for w=190,145,-1 do place(w,39) end
+    for i=16,4,-3 do place(trace[i],trace[i+1]) end
+    assert(select(3,pos.Get())==1 and not travel.Current(556,trace[4],trace[5]))
+    place(190,39)
+    assert(not travel.Current(556,190,39))
+    pos.Stop()
+end
+
+-- With no native or minimap position, supply only a heading and speed
+-- for each 100 ms tick. The sampler must keep moving across cropped
+-- terrain in either direction without receiving the destination floor.
+do
+    local dir = arg[0]:match("^(.*[/\\])") or ""
+    local read = dofile(dir.."support/calibrate.lua")
+    local total = 0
+    for id,traces in pairs(read(dir)) do
+        local nodes = AzerothRouteLoadIndoorPaths(id).nodes
+        for _,t in pairs(traces) do
+            for _,step in ipairs({3,-3}) do
+                local a,b,first,last = t[2],t[3],4,#t-2
+                if step<0 then a,b,first,last = b,a,last,first end
+                reset()
+                x,y = nil,nil
+                local start = {west=t[first],north=t[first+1],floor=nodes[3*a-2]}
+                pos.Start(id,{indoor=start},native)
+                for k=first+step,last,step do
+                    local u,v = t[k]-t[k-step],t[k+1]-t[k-step+1]
+                    local distance = math.sqrt(u*u+v*v)
+                    if distance>0 then
+                        local count = math.ceil(distance/.7)
+                        speed,facing = distance/(count*.1),math.atan2(u,v)
+                        tick(count)
+                    end
+                end
+                local w,n,fi = pos.Get()
+                assert(fi==nodes[3*b-2] and (w-t[last])^2+(n-t[last+1])^2<.01,
+                    ("Lost estimated position in map %d from %d to %d"):format(id,a,b))
+                total = total+1
+            end
+        end
+    end
+    assert(total==248)
+end
+
 -- Other maps also get a moving estimate and never send a ping.
 reset()
 pos.Start(34, {}, native)

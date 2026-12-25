@@ -466,15 +466,19 @@ local function measure(targetFloor, index)
     local routing = AzerothRouteIndoorRouting
     local stairs = routing.AtGatehouse(run.id, fi, west, north)
     local yards = distance
-    if fi ~= targetFloor or stairs then
+    local crossing = AzerothRouteIndoorTravel.Current(run.id,west,north)
+    if fi ~= targetFloor or stairs or crossing then
         -- Room labels can change halfway up the Gatehouse stairs. Keep
         -- guiding along the stair until we actually reach the landing.
         local here = guide.map.floors[fi]
         local tracking = stairs and targetFloor == guide.targetFloor and index == guide.targetIndex
-        local remaining, landing = routing.Distance(run.id, fi,
+        local remaining, landing, dx, dy = routing.Distance(run.id, fi,
             (here.west - west) / here.size, (here.north - north) / here.size, targetFloor, index,
             tracking and position.Trail() or nil)
-        if fi ~= targetFloor or landing then yards = remaining end
+        if fi ~= targetFloor or landing or dx then yards = remaining end
+        -- A destination above us can be close in XY while the next
+        -- bend is still a long walk away.
+        if dx and (dx~=0 or dy~=0) then east,south,distance = dx,dy,remaining end
         if landing then east, south = 0, landing == 2 and -1 or 1 end
     end
     return yards and math.floor(yards + .5), east, south, distance

@@ -2,6 +2,8 @@
 
 All game textures are already packaged in `AzerothRoutes/`. Players can install the ZIP without these tools. Run these commands from the repository root to regenerate the artwork.
 
+For route calibration, see [staircases and floor transitions](../docs/simulations/staircases.md). The [simulation handbook](../docs/simulations/README.md) lists other offline checks and the process for recording a new case.
+
 ## Terrain
 
 Use Python 3.9 or later, Lua 5.1, a C++17 compiler on a little-endian system and the [navigation tiles used for the map data](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/mmaps).

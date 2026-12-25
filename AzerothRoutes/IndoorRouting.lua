@@ -3,6 +3,7 @@
 local routing = {}
 AzerothRouteIndoorRouting = routing
 local active
+local travel = AzerothRouteIndoorTravel
 local sqrt, max = math.sqrt, math.max
 
 local function world(map, node)
@@ -41,6 +42,9 @@ local function graph(id, track)
             local aw, an = world(map, a)
             local bw, bn = world(map, b)
             local cost = max(.01, sqrt((aw-bw)^2 + (an-bn)^2))
+            if travel and not kind and a.fi ~= b.fi then
+                cost = travel.Length(id,links[i],links[i+1]) or cost
+            end
             -- Only use an uncharted connection when walking won't get there.
             if kind == "gap" then cost = cost + 100000 end
             -- Both directions and the floor projection share the same edge.
@@ -259,13 +263,37 @@ local function gatehouse(g, fi, x, y)
     return true
 end
 
+-- Use the remaining bends in world coordinates. Never draw a line from
+-- the player to the other end of a curved passage through a wall.
+local function crossing(g, fi, x, y)
+    if not travel then return end
+    local floor = g.map.floors[fi]
+    local w,n = floor.west-x*floor.size, floor.north-y*floor.size
+    local lane, dest, remaining = travel.Toward(g.id,w,n,g.nodes,g.target.fi)
+    if not lane then return end
+    local points = lane.points
+    local forward = dest.fi == lane.fb
+    local i = forward and lane.segment+3 or lane.segment
+    local stop, step = forward and #points-2 or 1, forward and 3 or -3
+    -- Aim beyond an imminent corner so a tiny position error cannot
+    -- flick the arrow backwards at that corner.
+    local aim = i
+    while aim ~= stop and (points[aim]-w)^2+(points[aim+1]-n)^2 < 2^2 do aim = aim+step end
+    g.east, g.south = w-points[aim], n-points[aim+1]
+    g.lane,g.first,g.stop,g.step = points,i,stop,step
+    g.start,g.u,g.v,g.walk = dest,x,y,remaining
+    g.offset,g.edge,g.t,g.linked = 0,nil,nil,false
+    return true
+end
+
 -- Only a displayed path or the active tracker advances the match.
 -- Hovering another boss cannot change the player's corridor.
 local function project(g, fi, x, y, track)
     if g.origin ~= fi or g.x ~= x or g.y ~= y then
         g.origin, g.x, g.y = fi, x, y
-        g.stairDistance = nil
-        if not (g.stairLanes and fi <= 2 and gatehouse(g, fi, x, y)) then
+        g.stairDistance,g.lane,g.walk,g.east,g.south = nil,nil,nil,nil,nil
+        if not (g.stairLanes and fi <= 2 and gatehouse(g, fi, x, y))
+           and not crossing(g,fi,x,y) then
             g.start, g.u, g.v, g.offset, g.edge, g.t, g.linked = join(g, fi, x, y, reachable(g, fi, x, y))
         end
     end
@@ -328,7 +356,8 @@ function routing.Distance(id, fi, x, y, targetFloor, targetIndex, trail)
     if not g or not g.start or not g.start.walkable or g.offset > 10 or last > 10 then return end
     local node = g.start
     local partial = g.edge and (node == g.edge.a and g.t or 1-g.t) * g.edge.cost or 0
-    return g.offset + (g.stairDistance or partial) + node.cost + last, g.stairDistance and node.fi
+    return g.offset + (g.stairDistance or g.walk or partial) + node.cost + last,
+           g.stairDistance and node.fi, g.east, g.south
 end
 
 -- Without altitude, a cold or lost match can put the player on another
@@ -356,7 +385,7 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail)
         return
     end
     local start, u, v, offset = g.start, g.u, g.v, g.offset
-    if targetIndex ~= 0 and fi == targetFloor and offset <= 10 and last <= 10
+    if not g.lane and targetIndex ~= 0 and fi == targetFloor and offset <= 10 and last <= 10
        and needsBearing(g, fi, x, y, tx, ty) then
         return {nearby = true, {floor = fi, kind = "nearby", x, y, tx, ty}}
     end
@@ -385,6 +414,13 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail)
         return result
     end
     add(fi, u, v, offset > 10 and "gap" or nil)
+    if g.lane then
+        local f = g.map.floors[fi]
+        result.crossing = start.fi
+        for i=g.first,g.stop,g.step do
+            add(fi,(f.west-g.lane[i])/f.size,(f.north-g.lane[i+1])/f.size)
+        end
+    end
     local node, kind = start
     while node do
         add(node.fi, node.x, node.y, kind)

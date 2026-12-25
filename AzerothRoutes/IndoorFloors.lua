@@ -140,11 +140,7 @@ function floors.Connected(id, a, b)
     return reaches(a)
 end
 
-function floors.Resolve(id, west, north, previous, subzone, minimapZone)
-    local grids = terrain[id]
-    if not grids then return end
-    if #grids == 1 then return 1 end
-    if not grids[previous] then previous = nil end
+local function roomHint(id, west, north, subzone, minimapZone)
     if id == 532 then
         -- The minimap can have the new room while the subzone still
         -- names the previous one. Only trust labels near mapped terrain.
@@ -153,6 +149,19 @@ function floors.Resolve(id, west, north, previous, subzone, minimapZone)
         local other = roomFloor(subzone)
         if other and other ~= hint and floors.Walkable(id, other, west, north) then return other end
     end
+end
+
+function floors.Resolve(id, west, north, previous, subzone, minimapZone, travel)
+    local grids = terrain[id]
+    if not grids then return end
+    if #grids == 1 then return 1 end
+    if not grids[previous] then previous = nil end
+    local hint = roomHint(id,west,north,subzone,minimapZone)
+    if travel and previous then
+        local crossing = travel.Step(previous,west,north)
+        if hint and hint ~= previous then travel.Reset() end
+        if hint or crossing then return hint or crossing end
+    elseif hint then return hint end
     -- One cell of hysteresis prevents a wobble between floors on stairs.
     if previous and floors.Walkable(id, previous, west, north) then return previous end
 

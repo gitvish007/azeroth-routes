@@ -233,6 +233,9 @@ Movement and positioning
   instances the tracker uses the destination floor’s dropdown label.
   Distances use straight-line yards on your floor and the mapped route
   between floors. The guide omits range over lifts and unmeasured gaps.
+• On a recognized staircase, follow the arrow to the next bend. If the
+  passage goes beyond the map, your marker stays at the edge until the
+  next floor comes into view. You can also turn back down the stairs.
 • On ledges, the route favors paths connected to your recent steps.
 • The tracker uses native coordinates when available. Otherwise it estimates
   your position using the entrance, minimap movement, speed and facing.
