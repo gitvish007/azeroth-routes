@@ -4,6 +4,7 @@ local routes = AzerothRouteData
 local progress = AzerothRouteProgress
 local pointer = AzerothRoutePointer
 local instances = AzerothRouteInstances
+local instanceMap = AzerothRouteInstanceMap
 local following = {}
 local targets, counts = {}, {}
 local nextButton
@@ -142,6 +143,61 @@ local function mapped(key, point)
     -- Some clients expose map-area IDs with a one-based index adjustment.
     if GetMapInfo() ~= point[2] then SetMapByID(id + 1) end
     if point.floor and SetDungeonMapLevel and GetMapInfo() == point[2] then SetDungeonMapLevel(point.floor) end
+end
+
+-- Wrath interiors already have client maps. WorldMapArea.dbc (12340) uses
+-- different IDs from the instance IDs in the Classic and BC atlas.
+local nativeMaps = {
+    ["The Nexus"] = {520, "TheNexus"},
+    ["The Culling of Stratholme"] = {521, "CoTStratholme"},
+    ["Ahn'kahet: The Old Kingdom"] = {522, "Ahnkahet"},
+    ["Utgarde Keep"] = {523, "UtgardeKeep"},
+    ["Utgarde Pinnacle"] = {524, "UtgardePinnacle"},
+    ["Halls of Lightning"] = {525, "HallsofLightning"},
+    ["Halls of Stone"] = {526, "Ulduar77"},
+    ["The Eye of Eternity"] = {527, "TheEyeofEternity"},
+    ["The Oculus"] = {528, "Nexus80"},
+    ["Ulduar"] = {529, "Ulduar"},
+    ["Gundrak"] = {530, "Gundrak"},
+    ["The Obsidian Sanctum"] = {531, "TheObsidianSanctum"},
+    ["Vault of Archavon"] = {532, "VaultofArchavon"},
+    ["Azjol-Nerub"] = {533, "AzjolNerub"},
+    ["Drak'Tharon Keep"] = {534, "DrakTharonKeep"},
+    ["Naxxramas"] = {535, "Naxxramas"},
+    ["The Violet Hold"] = {536, "VioletHold"},
+    ["Trial of the Champion"] = {542, "TheArgentColiseum"},
+    ["Trial of the Crusader"] = {543, "TheArgentColiseum"},
+    ["The Forge of Souls"] = {601, "TheForgeofSouls"},
+    ["Pit of Saron"] = {602, "PitofSaron"},
+    ["Halls of Reflection"] = {603, "HallsofReflection"},
+    ["Icecrown Citadel"] = {604, "IcecrownCitadel"},
+    ["The Ruby Sanctum"] = {609, "TheRubySanctum"},
+}
+
+local function openNativeMap(pin)
+    local key, point, target = pin.routeKey, pin.point, pin.nativeMap
+    local zone = routes[key].zones[GetMapInfo()]
+    local level = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel()
+    -- The two Trials share a filename. Resolve the client's offset using
+    -- the previous area before selecting either of those adjacent IDs.
+    local previous = zone and zone[2] or (key == "Northrend" and 485 or 13)
+    local current = GetCurrentMapAreaID and GetCurrentMapAreaID()
+    local offset = current == previous + 1 and 1 or 0
+    local function open(adjust)
+        return pcall(SetMapByID, target[1] + adjust) and GetMapInfo() == target[2]
+    end
+    if open(offset) or open(1 - offset) then
+        if GetNumDungeonMapLevels and GetNumDungeonMapLevels() > 0 and SetDungeonMapLevel then
+            SetDungeonMapLevel(1)
+        end
+    else
+        if zone then
+            mapped(key, point)
+            if level and level > 0 and SetDungeonMapLevel then SetDungeonMapLevel(level) end
+        else SetMapZoom(continents[key]) end
+        DEFAULT_CHAT_FRAME:AddMessage("Azeroth Routes couldn't open the client map for " .. point[3] .. ".")
+    end
+    render()
 end
 
 local function selectStop(key, point, zoom)
@@ -429,6 +485,8 @@ local function showTip(self)
         tip:AddLine('Right-click to mark '..objective..' done.', 0.81, 0.79, 0.74)
         if override then tip:AddLine('Shift-right-click to use achievement credit again.', 0.81, 0.79, 0.74) end
     end
+    if self.previewID then tip:AddLine('Middle-click to preview the instance map.', .53, .9, 1) end
+    if self.nativeMap then tip:AddLine('Middle-click to open the built-in instance map.', .53, .9, 1) end
     tip:Show()
 end
 
@@ -449,9 +507,19 @@ local function createPin()
     b.stemV = texture(canvas, "BACKGROUND", {1, 1, 1})
     b:SetScript("OnEnter", showTip)
     b:SetScript("OnLeave", hideTip)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(self, mouseButton)
         local p = self.point
+        if not p then return end
+        if mouseButton == "MiddleButton" then
+            if self.previewID then
+                hideTip()
+                instanceMap:Preview(self.previewID, self.previewFloor, render)
+            elseif self.nativeMap then
+                hideTip()
+                openNativeMap(self)
+            end
+            return
+        end
         local number = p.parent or p[1]
         if self.continent then
             selectStop(self.routeKey, p, true)
@@ -484,6 +552,12 @@ end
 local function showPin(position, p, key, continent, width, height)
     local pin = drawn[position]
     if not pin then pin = createPin(); drawn[position] = pin end
+    if pin.point ~= p then
+        pin.previewID, pin.previewFloor = instances:PreviewFor(p)
+        pin.nativeMap = SetMapByID and (p[4] == "portal" or p[4] == "raid") and nativeMaps[p[3]]
+        if pin.previewID or pin.nativeMap then pin:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
+        else pin:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+    end
     pin.point, pin.continent, pin.routeKey = p, continent, key
     local active = p[1] == settings.indices[key]
     local target = targets[key] == p[1]
@@ -512,6 +586,11 @@ end
 
 render = function()
     if suspended or not canvas then return end
+    if instanceMap:Previewing() then
+        canvas:Hide()
+        toolbar:Hide()
+        return
+    end
     local file = GetMapInfo()
     local key = file and fileRoute[file]
     if not WorldMapFrame:IsShown() or not key then
@@ -781,6 +860,7 @@ local function onUpdate(_, elapsed)
 end
 
 local function suspendNavigation()
+    if instanceMap:Previewing() then instanceMap:Close() end
     events:SetScript("OnUpdate", nil)
     for _, event in ipairs(navigationEvents) do events:UnregisterEvent(event) end
     refreshIn, sinceRefresh, sincePosition = nil, 0, 0

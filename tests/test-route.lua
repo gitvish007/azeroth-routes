@@ -42,7 +42,12 @@ function methods:CreateTexture(_,layer)
     texture.layer = layer
     return texture
 end
-function methods:CreateFontString()return object('Font',self) end
+function methods:CreateFontString(_, _, template)
+    local font = object('Font', self)
+    font.template = template
+    return font
+end
+function methods:RegisterForClicks(...) self.clicks = {...} end
 function methods:SetText(s) self.textValue=s end
 function CreateFrame(kind,name,parent) return object(kind,parent) end
 WorldMapFrame=object('Frame');WorldMapButton=object('Button',WorldMapFrame)
@@ -653,7 +658,6 @@ do
         self.colors[s] = {r,g,b}
     end
     function UIDropDownMenu_SetWidth(widget, width) widget.menuWidth = width end
-    function methods:RegisterForClicks(...) self.clicks = {...} end
     function UIDropDownMenu_SetText(widget, value) widget:SetText(value) end
     function UIDropDownMenu_CreateInfo() return {} end
     function UIDropDownMenu_AddButton(info) entries[#entries+1] = info end
@@ -676,6 +680,53 @@ do
     end
     local guide = AzerothRouteInstances
     assert(not controls.getInternalMaps())
+    local function outdoorPin(key, number)
+        for _, p in ipairs(objects) do
+            if p.routeKey == key and p.point == AzerothRouteData[key].stops[number] and p:IsVisible() then return p end
+        end
+        error("Missing outdoor pin "..key.." "..number)
+    end
+    -- The screenshot shows Blackfathom Deeps on the Ashenvale zone map.
+    -- Opening it from outside must not start a visit or move the tracker.
+    do
+        local view = AzerothRouteInstanceMap
+        local p = outdoorPin('Kalimdor',93)
+        assert(p.clicks[3] == 'MiddleButtonUp')
+        GameTooltip:ClearLines()
+        p.scripts.OnEnter(p)
+        assert(table.concat(GameTooltip.lines):find('Middle%-click to preview'))
+        local before = AzerothRoutesSettings.currentObjective
+        click(p,'MiddleButton')
+        assert(view:Previewing() and menu.parent:IsVisible() and menu.textValue == 'The pools')
+        assert(not guide:Active() and not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.MINIMAP_PING)
+        local first = pin('Ghamoo-ra')
+        assert(not first.parent.scripts.OnUpdate)
+        first.scripts.OnEnter(first)
+        local tip = table.concat(GameTooltip.lines)
+        assert(tip:find('Health') and not tip:find('Left%-click to route') and not GameTooltip.range)
+        click(first)
+        click(first.parent)
+        entries = {}
+        buildMenu()
+        assert(#entries == 2)
+        entries[2].func()
+        assert(not menu.textValue:find('pools') and pin('Lorgus Jett'):IsVisible())
+        fire('WORLD_MAP_UPDATE')
+        assert(not p:IsVisible() and view:Previewing() and menu.parent:IsVisible())
+        click(button('World map'))
+        assert(not view:Previewing() and p:IsVisible() and mapFile == 'Ashenvale')
+        assert(not controls.getInternalMaps() and not AzerothRoutesSettings.instanceRun and loads == 0)
+        assert(AzerothRoutesSettings.currentObjective == before)
+        waypointIs('Kalimdor',93)
+        command('kalimdor')
+        click(outdoorPin('Kalimdor',93),'MiddleButton')
+        assert(view:Previewing() and mapFile == 'Kalimdor')
+        WorldMapFrame:Hide()
+        WorldMapFrame.scripts.OnHide(WorldMapFrame)
+        assert(not view:Previewing())
+        ShowUIPanel(WorldMapFrame)
+        assert(not menu.parent:IsShown() and outdoorPin('Kalimdor',93))
+    end
     local speed, pingX, pingY = 0, .1, .2
     Minimap = object('Minimap')
     function Minimap:GetPingPosition() return pingX, pingY end
@@ -761,7 +812,8 @@ do
         if obj.parent == panel and obj.textValue == 'Entrance' and obj.kind == 'Font' then legend = obj end
         if obj.parent == panel and obj.textureFile == [[Interface\AddOns\AzerothRoutes\Entrance]] then gate = obj end
     end
-    assert(focus and focus.kind == 'Font' and not focus.scripts.OnClick and portal and portal:IsShown())
+    assert(focus and focus.kind == 'Font' and focus.template == 'GameFontNormalLarge')
+    assert(not focus.scripts.OnClick and portal and portal:IsShown())
     assert(legend and gate and gate.lastAnchor[4] > 395 and legend.lastAnchor[4] > gate.lastAnchor[4])
     portal.scripts.OnEnter(portal)
     assert(#GameTooltip.lines == 1 and GameTooltip.lines[1] == 'Entrance 0yd')
@@ -826,11 +878,14 @@ do
     checkRagefire(0)
     pointerIs('Taragaman')
     assert(not guide:Done(tara.boss) and guide:Origin().index == 0)
+    tara.scripts.OnEnter(tara)
+    assert(table.concat(GameTooltip.lines):find('Left%-click to route'))
     kill(11520)
     checkRagefire(1)
     pointerIs('Oggleflint')
     assert(guide:Origin().index == 0 and tara.icon.raidIcon == 7 and tara.icon.width >= 36)
-    tara.scripts.OnEnter(tara)
+    assert(GameTooltip:IsOwned(tara) and GameTooltip:IsShown() and not table.concat(GameTooltip.lines):find('Left%-click to route'),
+        'a kill must refresh the hovered boss without moving the cursor')
     assert(not table.concat(GameTooltip.lines):find('Defeated') and not table.concat(GameTooltip.lines):find('reopen'))
     click(tara, 'RightButton')
     assert(loads == 1 and loot:IsShown(), 'defeated bosses retain loot')
@@ -1032,5 +1087,92 @@ do
     assert(handlers.WORLD_MAP_UPDATE and tracker:IsShown() and widgetHeading() == outdoor)
     ShowUIPanel(WorldMapFrame)
     assert(not panel:IsShown() and not switch:IsShown() and not AzerothRoutesSettings.instanceRun)
+    -- Reuse a previously live panel to preview a raid. Keep player and
+    -- progress controls out of the preview, even on fullscreen transitions.
+    command('filter all')
+    command('expansion all')
+    -- Every atlas map is reachable. The Wrath entrances use client maps.
+    -- Several exploration pins have the same name as an instance.
+    do
+        local atlas, native, found = 0, 0, {}
+        command('continent all')
+        for key, route in pairs(AzerothRouteData) do
+            openContinent(key)
+            for _, p in ipairs(route.stops) do
+                local id, fi = guide:PreviewFor(p)
+                if id then
+                    atlas, found[id] = atlas + 1, true
+                    assert(AzerothRouteInteriors[id].floors[fi].entry, p[3])
+                end
+                if p[4] == 'portal' or p[4] == 'raid' or p[4] == 'alternate' then
+                    if not id then
+                        native = native + 1
+                        local marker = outdoorPin(key, p[1])
+                        assert(marker.nativeMap and marker.clicks[3] == 'MiddleButtonUp', p[3])
+                    end
+                else assert(not id) end
+            end
+        end
+        for id in pairs(AzerothRouteInteriors) do assert(found[id], id) end
+        assert(atlas == 63 and native == 24)
+        command('ek')
+        click(outdoorPin('Azeroth',92),'MiddleButton')
+        assert(menu.textValue == 'Armory' and pin('Herod'):IsVisible())
+        click(switch)
+        command('kalimdor')
+        click(outdoorPin('Kalimdor',200),'MiddleButton')
+        assert(menu.textValue == 'Floor 3', 'Dire Maul West starts on the third floor')
+        click(switch)
+        command('northrend')
+        local landmark = outdoorPin('Northrend',131)
+        assert(not landmark.previewID and not landmark.nativeMap and #landmark.clicks == 2)
+        local previous, old = GetMapInfo(), SetMapByID
+        local before = AzerothRoutesSettings.currentObjective
+        click(landmark,'MiddleButton')
+        assert(mapFile == previous and AzerothRoutesSettings.currentObjective == before)
+        local selected
+        function GetCurrentMapAreaID() return 486 end
+        function SetMapByID(id)
+            selected = id
+            if id == 543 or id == 544 then mapFile = 'TheArgentColiseum'
+            elseif id == 527 then mapFile = 'Ulduar77'
+            else old(id) end
+        end
+        function GetNumDungeonMapLevels() return 2 end
+        click(outdoorPin('Northrend',141),'MiddleButton')
+        assert(mapFile == 'TheArgentColiseum' and selected == 544 and floor == 1)
+        command('northrend 137')
+        click(outdoorPin('Northrend',137),'MiddleButton')
+        assert(mapFile == 'Ulduar77' and not guide:Active() and not AzerothRouteInstanceMap:Previewing())
+        SetMapByID, GetCurrentMapAreaID, GetNumDungeonMapLevels = old, nil, nil
+        command('northrend 146')
+        click(outdoorPin('Northrend',146),'MiddleButton')
+        assert(mapFile == 'Dalaran' and floor == 1 and DEFAULT_CHAT_FRAME.lastMessage:find('Violet Hold'))
+        assert(before == AzerothRoutesSettings.currentObjective and not AzerothRoutesSettings.instanceRun)
+    end
+    command('ek')
+    click(outdoorPin('Azeroth',362),'MiddleButton')
+    assert(AzerothRouteInstanceMap:Previewing() and not player:IsShown() and not plan.scripts.OnUpdate)
+    entries = {}
+    buildMenu()
+    entries[10].func()
+    click(pin('Prince Malchezaar'),'RightButton')
+    assert(loot:IsVisible() and loads == 1 and not guide:Active())
+    WorldMapFrame.blockWorldMapUpdate = true
+    WorldMapFrame:Hide()
+    WorldMapFrame.scripts.OnHide(WorldMapFrame)
+    ShowUIPanel(WorldMapFrame)
+    WorldMapFrame.blockWorldMapUpdate = nil
+    assert(AzerothRouteInstanceMap:Previewing() and loot:IsVisible() and menu.textValue == 'Netherspace')
+    click(switch)
+    assert(loot:IsVisible() and not panel:IsShown() and not switch:IsShown() and mapFile == 'Azeroth')
+    command('kalimdor 93')
+    click(outdoorPin('Kalimdor',93),'MiddleButton')
+    assert(not loot:IsShown())
+    setLocation('Ragefire', 'Ragefire Chasm', 'party', 'Ragefire Chasm')
+    fire('PLAYER_ENTERING_WORLD')
+    assert(not AzerothRouteInstanceMap:Previewing() and guide.id == 389 and guide:Active())
+    assert(button('Reset run'):IsVisible() and plan.scripts.OnUpdate)
+    print('Passed zone and continent previews, floor switching, raid loot and live instance handoff.')
     print('Passed indoor map controls, boss targeting, checkpoint scaling, toggles and outdoor route restoration.')
 end

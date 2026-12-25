@@ -50,6 +50,15 @@ local function initialWing(id, stop)
     return 1
 end
 
+-- Resolve the pin's entrance without consulting the player's location or
+-- starting a visit. Use the full stop name to select the right wing.
+function guide:PreviewFor(stop)
+    if stop[4] ~= "portal" and stop[4] ~= "raid" and stop[4] ~= "alternate" then return end
+    local name = stop[3]:match("^(.-) · ") or stop[3]
+    local id = name:match("^Dire Maul ") and 429 or instanceID(name)
+    if id then return id, initialWing(id, stop[3]) end
+end
+
 function guide:Active() return run ~= nil end
 function guide:Difficulty() return run and run.difficulty end
 function guide:Automatic() return run ~= nil and position.Pilot(run.id) end

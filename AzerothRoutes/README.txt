@@ -38,6 +38,13 @@ On a continent map, left-click or right-click a pin to open its zone map.
 On a zone map, left-click the pin to make it current or right-click to mark
 it done. An alternate entrance acts on its dungeon. You can also select an
 area, dungeon or raid in the route window and click Make current.
+
+Middle-click an instance pin on either map to look inside. This works with
+Internal maps off and keeps your current route and progress. In a preview,
+choose a floor, hover over bosses and right-click for loot. Select World map
+to return. Wrath instances with native maps use the client's floor controls
+where available. Onyxia's Lair uses the Azeroth Routes preview.
+
 Click the tracker or type /aroute next to see its pin. This destination stays
 selected across logins and takes priority over your tracking filters. If it is on
 another continent, the tracker names that continent until you get there.
@@ -164,6 +171,9 @@ instance map, keeping the minimap clear.
   and custom drops can affect what you receive.
 • Drag the loot window by its title bar. It stays open while you browse
   the World map. Close the map or click the window’s X to dismiss it.
+• Ctrl-click gear to try it on. If the dressing room replaces the map,
+  the loot list keeps its page and difficulty so you can try more items.
+  Closing the dressing room closes the detached list.
 • Click the emerald arch to return. Hover to see Entrance 100yd. On floors
   without a portal, click Entrance at the top. Click a living boss to resume.
 • Violet help text explains quest summons. In Ragefire Chasm, the skull
