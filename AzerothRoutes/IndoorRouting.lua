@@ -182,7 +182,12 @@ local function join(g, fi, x, y, accept)
     end
     local offset = sqrt(score) * g.map.floors[fi].size
     if accept and offset > tolerance then return join(g, fi, x, y) end
-    return best, u, v, offset, edge, fraction
+    return best, u, v, offset, edge, fraction, accept ~= nil
+end
+
+local nearbyYards = 20
+local function close(g, fi, x, y, tx, ty)
+    return ((tx-x)^2 + (ty-y)^2) * g.map.floors[fi].size^2 <= nearbyYards^2
 end
 
 -- Only a displayed path advances the match. Hovering another boss can
@@ -190,11 +195,17 @@ end
 local function project(g, fi, x, y, track)
     if g.origin ~= fi or g.x ~= x or g.y ~= y then
         g.origin, g.x, g.y = fi, x, y
-        g.start, g.u, g.v, g.offset, g.edge, g.t = join(g, fi, x, y, reachable(g, fi, x, y))
+        g.start, g.u, g.v, g.offset, g.edge, g.t, g.linked = join(g, fi, x, y, reachable(g, fi, x, y))
     end
     if track then
+        -- Trust a detour on an overlapping ledge if we followed it in
+        -- from outside the boss's vicinity without losing the corridor.
+        local confirmed = g.linked and g.last and g.last.confirmed
+        if fi == g.target.fi and not close(g, fi, x, y, g.target.x, g.target.y) then
+            confirmed = g.target
+        end
         g.last = g.offset <= tolerance and g.start and g.start.cost < math.huge and
-            {fi = fi, x = x, y = y, node = g.start, edge = g.edge, t = g.t} or nil
+            {fi = fi, x = x, y = y, node = g.start, edge = g.edge, t = g.t, confirmed = confirmed} or nil
     end
 end
 
@@ -247,6 +258,22 @@ function routing.Distance(id, fi, x, y, targetFloor, targetIndex)
     return g.offset + partial + node.cost + last
 end
 
+-- Without altitude, a cold or lost match can put the player on another
+-- ledge right beside a boss. An amber bearing is only a display hint.
+-- Never change the graph, walking distance or match for the next step.
+local function needsBearing(g, fi, x, y, tx, ty)
+    local node = g.start
+    if not node or not node.walkable or node.cost <= 6 * nearbyYards
+       or (g.last and g.last.confirmed == g.target) or not close(g, fi, x, y, tx, ty) then
+        return false
+    end
+    while node do
+        if node.fi ~= fi then return false end
+        node = node.next
+    end
+    return AzerothRouteIndoorFloors.ClearBearing(g.id, fi, x, y, tx, ty)
+end
+
 -- Legs use floor-local coordinates. Never draw a straight line from a
 -- point on one floor to a point in a different coordinate system.
 function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail)
@@ -256,6 +283,10 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail)
         return
     end
     local start, u, v, offset = g.start, g.u, g.v, g.offset
+    if targetIndex ~= 0 and fi == targetFloor and offset <= 10 and last <= 10
+       and needsBearing(g, fi, x, y, tx, ty) then
+        return {nearby = true, {floor = fi, kind = "nearby", x, y, tx, ty}}
+    end
     local result = {}
     local leg
     local function add(floor, px, py, kind)

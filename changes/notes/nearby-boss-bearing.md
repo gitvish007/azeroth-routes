@@ -1,0 +1,1 @@
+When overlapping walkways make a nearby boss look hundreds of walking yards away, a short amber line can show the direction to the boss. Cyan dots still follow the corridor when your recent steps identify the ledge.

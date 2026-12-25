@@ -314,6 +314,7 @@ local function drawRoute(fi, x, y)
     end
     for i = used + 1, #dots do dots[i]:Hide() end
     if not guide.targetFloor then status:SetText("No required bosses left on this route.")
+    elseif path and path.nearby then status:SetText("Amber dots point toward the nearby boss.")
     elseif path and path.gap then status:SetText("Amber dots cross an unmapped gap.")
     elseif path and path.transfer then status:SetText("Take the lift between floors.")
     elseif exit then status:SetText("Continue to " .. guide.map.floors[exit].name)

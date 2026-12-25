@@ -72,6 +72,27 @@ function floors.Walkable(id, fi, west, north)
     return footprint(id, fi, west, north, 1)
 end
 
+-- Reject a short map bearing if it would cross even one empty cell.
+-- Unlike floor detection, this uses no margin around the walkable mask.
+function floors.ClearBearing(id, fi, x, y, tx, ty)
+    local rows = floors.Rows(id, fi)
+    if not rows then return false end
+    if y > ty then x, y, tx, ty = tx, ty, x, y end
+    x, y, tx, ty = x * #rows, y * #rows, tx * #rows, ty * #rows
+    local from = math.floor(x)
+    for row = math.floor(y), math.floor(ty) do
+        local to = math.floor(tx)
+        if row + 1 < ty then
+            to = math.floor(x + (tx - x) * (row + 1 - y) / (ty - y))
+        end
+        for col = math.min(from, to), math.max(from, to) do
+            if not contains(rows[row+1], col, 0) then return false end
+        end
+        from = to
+    end
+    return true
+end
+
 local function roomFloor(label)
     if label and label ~= "" then
         return rooms[label:lower():gsub("^the ", ""):gsub("%s+$", "")]

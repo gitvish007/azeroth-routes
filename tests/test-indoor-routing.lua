@@ -44,10 +44,10 @@ do
 end
 
 local maps, nodes, links, bosses, entrances = 0, 0, 0, 0, 0
-local function path(id, fi, x, y, floor, index)
+local function path(id, fi, x, y, floor, index, trail)
     local f = atlas[id].floors[floor]
     local boss = index == 0 and {'Entrance', '', unpack(f.entry)} or f.bosses[index]
-    local result = assert(route(id, fi, x, y, floor, index), boss[1])
+    local result = assert(route(id, fi, x, y, floor, index, trail), boss[1])
     local first, last = result[1], result[#result]
     assert(first.floor == fi and first[1] == x and first[2] == y, 'player origin: '..boss[1])
     assert(last.floor == floor and last[#last-1] == boss[3] and last[#last] == boss[4], boss[1])
@@ -66,7 +66,10 @@ local function path(id, fi, x, y, floor, index)
         end
     end
     local yards = AzerothRouteIndoorRouting.Distance(id, fi, x, y, floor, index)
-    if result.gap or result.transfer then
+    if result.nearby then
+        assert(fi == floor and index ~= 0 and #result == 1 and #first == 4 and first.kind == 'nearby')
+        assert(measured <= 20 and yards > 120, 'bearing must not shorten the walking graph: '..boss[1])
+    elseif result.gap or result.transfer then
         assert(not yards, 'uncertain distance: '..boss[1])
     else
         assert(yards and math.abs(yards-measured)<.1, 'wrong length including landings: '..boss[1])
@@ -237,6 +240,36 @@ checkLedge(.60828, .47163, .60869, .46989, 1)
 checkLedge(.59928, .46948, .60052, .46427, 3)
 checkLedge(.59646, .46881, .59854, .46012, 5)
 checkLedge(.70311, .50502, .70138, .50459, 1)
+
+-- At this wall 17 yards from Oggleflint the upper and lower corridors
+-- overlap on the map. The upper route really is over 400 yards long.
+do
+    local boss = rfc.bosses[1]
+    local function near(dx, dy, trail)
+        return path(389, 1, boss[3]+dx/rfc.size, boss[4]+dy/rfc.size, 1, 1, trail)
+    end
+    AzerothRouteIndoorRouting.Clear()
+    assert(near(12, 12).nearby, 'cold map open on an ambiguous ledge')
+    assert(near(11, 12).nearby and near(12, 12).nearby, 'small steps must not confirm a guess')
+    assert(not near(4, 4).nearby, 'resume the short walking path near the boss')
+    AzerothRouteIndoorRouting.Clear()
+    for _, p in ipairs({{34, 2}, {23, 1}, {18, 1}, {16, -2}, {15, 2}, {14, 4}}) do
+        assert(not near(unpack(p)).nearby)
+    end
+    assert(near(13, 8).nearby and near(12, 12).nearby, 'lost lower corridor beside the wall')
+    -- Opening the map on the upper walkway with a recent approach
+    -- should keep the actual detour, even at precisely the same XY.
+    AzerothRouteIndoorRouting.Clear()
+    local w, n = rfc.west - boss[3]*rfc.size, rfc.north - boss[4]*rfc.size
+    local upper = near(12, 12, {floor = 1, {w-12, n-29}, {w-12, n-19}})
+    assert(not upper.nearby and #upper[1] > 50)
+    assert(not near(12, 13).nearby)
+    -- The two endpoints are both on terrain but separated by a hole.
+    local temple = atlas[109].floors[1]
+    local spawn = temple.bosses[1]
+    local blocked = path(109, 1, spawn[3]+10/temple.size, spawn[4]+12/temple.size, 1, 1)
+    assert(not blocked.nearby and #blocked[1] > 4, 'keep the route around the hole at Spawn of Hakkar')
+end
 
 -- Walking backwards on a long edge must increase the remaining distance.
 local ax, ay, dx, dy = .7116, .4129, .7124-.7116, .4678-.4129

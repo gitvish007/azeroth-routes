@@ -1093,6 +1093,30 @@ do
         end
     end
     assert(player and player:IsShown() and guide:Automatic() and handlers.MINIMAP_PING)
+    -- Simulate opening the map right against the wall near Oggleflint.
+    -- The short bearing should replace every cyan dot from the old loop.
+    do
+        local position, view = AzerothRouteIndoorPosition, AzerothRouteInstanceMap
+        local get, trail = position.Get, position.Trail
+        local f, b = guide.map.floors[1], guide.boss
+        position.Get = function() return f.west-b[3]*f.size-12, f.north-b[4]*f.size-12, 1 end
+        position.Trail = function() end
+        AzerothRouteIndoorRouting.Clear()
+        view:Refresh()
+        local count, hint = 0, false
+        for _, o in ipairs(objects) do
+            if o.parent == plan and o.layer == 'ARTWORK' and o:IsShown() then
+                assert(o.tint[1] == 1 and o.tint[2] == .75)
+                count = count + 1
+            elseif o.parent == panel and o.textValue == 'Amber dots point toward the nearby boss.' then
+                hint = true
+            end
+        end
+        assert(hint and count > 0 and count <= 3 and guide:Distance(1,1) == 17)
+        position.Get, position.Trail = get, trail
+        AzerothRouteIndoorRouting.Clear()
+        view:Refresh()
+    end
     for _, o in ipairs(objects) do
         if o.parent == panel or o.parent == plan then o.level = 1 end
     end
