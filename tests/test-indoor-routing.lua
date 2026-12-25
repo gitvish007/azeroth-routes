@@ -271,6 +271,42 @@ do
     assert(not blocked.nearby and #blocked[1] > 4, 'keep the route around the hole at Spawn of Hakkar')
 end
 
+-- The west ramp doubles back over the stable on a higher walkway.
+-- From Attumen's room the shorter way out is through the Gatehouse.
+do
+    local floor = atlas[532].floors[1]
+    local function toMoroes(x, y)
+        local legs = path(532, 1, x, y, 2, 1)
+        assert(#legs == 2 and legs[1].exit == 2 and not legs.gap and not legs.transfer)
+        local line = legs[1]
+        local w = floor.west - floor.size*line[#line-1]
+        local n = floor.north - floor.size*line[#line]
+        assert(math.abs(w+1973.5) < 1 and math.abs(n+11036) < 1, 'missed the Gatehouse stairs')
+        return line, yards(532, 1, x, y, 2, 1)
+    end
+    AzerothRouteIndoorRouting.Clear()
+    local boss = floor.bosses[1]
+    path(532, 1, boss[3], boss[4], 1, 1)
+    toMoroes(boss[3], boss[4])
+    -- Reopen near the north wall and walk the entire suggested line.
+    AzerothRouteIndoorRouting.Clear()
+    local leg, remaining = toMoroes(.3225, .7912)
+    for i = 3, #leg, 2 do
+        local x, y = leg[i-2], leg[i-1]
+        local dx, dy = leg[i]-x, leg[i+1]-y
+        local steps = math.ceil(math.sqrt(dx*dx + dy*dy)*floor.size/2)
+        for j = 1, steps do
+            local _, distance = toMoroes(x+dx*j/steps, y+dy*j/steps)
+            assert(distance < remaining, 'backtracked inside the stable')
+            remaining = distance
+        end
+    end
+    -- A player already on the upper walkway should still use that exit.
+    AzerothRouteIndoorRouting.Clear()
+    local upper = path(532, 1, .2493, .8756, 2, 1)[1]
+    assert(upper.exit == 2 and math.abs(floor.west-floor.size*upper[#upper-1]+1909.6) < 1)
+end
+
 -- Follow the long Gatehouse staircase in both directions while the
 -- client still reports the floor where the player started the climb.
 do
