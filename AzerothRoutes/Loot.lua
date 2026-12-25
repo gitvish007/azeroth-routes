@@ -170,6 +170,41 @@ local function selectMode(mode)
     draw()
 end
 
+-- The screen anchor survives changing parents and resizing the list.
+local function place(x, y)
+    window:ClearAllPoints()
+    window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, -y)
+end
+
+local function clickItem(row)
+    if not row.link then return end
+    local tryOn = IsModifiedClick("DRESSUP") and IsDressableItem(row.link)
+    -- Stock 3.3.5 refuses to open side panels over a fullscreen map.
+    -- In windowed mode let Blizzard arrange the two panels itself.
+    if tryOn and WorldMapFrame:IsShown() and not UIParent:IsShown()
+        and CanOpenPanels() and not UnitIsDead("player") then
+        HideUIPanel(WorldMapFrame)
+    end
+    HandleModifiedItemClick(row.link)
+    if not tryOn or not DressUpFrame:IsShown() or WorldMapFrame:IsShown()
+        or window:GetParent() ~= WorldMapFrame or not window:IsShown() then return end
+
+    -- The dressing room replaced the map. Move the same rows and tooltip
+    -- to the visible UI so the page and selected difficulty stay intact.
+    hideItem()
+    window:SetParent(UIParent)
+    tip:SetParent(UIParent)
+    loot:Layout()
+    local scale = DressUpFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local left, right = DressUpFrame:GetLeft(), DressUpFrame:GetRight()
+    local x1, x2, top = window:GetLeft(), window:GetRight(), window:GetTop()
+    if left and right and x1 and x2 and top and x1 < right * scale and x2 > left * scale then
+        local x = right * scale + 12
+        if x + width > UIParent:GetWidth() then x = left * scale - width - 12 end
+        place(x, UIParent:GetHeight() - top)
+    end
+end
+
 local function createRow(i)
     local row = CreateFrame("Button", nil, window)
     row:SetPoint("TOPLEFT", window, "TOPLEFT", 12, -82 - (i-1)*stride)
@@ -194,19 +229,10 @@ local function createRow(i)
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
     row:SetScript("OnEnter", inspect)
     row:SetScript("OnLeave", function(self) if self == hovered then hideItem() end end)
-    row:SetScript("OnClick", function(self)
-        if self.link then HandleModifiedItemClick(self.link) end
-    end)
+    row:SetScript("OnClick", clickItem)
     row:EnableMouseWheel(true)
     row:SetScript("OnMouseWheel", wheel)
     rows[i] = row
-end
-
--- Standard dragging may reanchor to the bottom of the screen. Use a fixed
--- top-left anchor so the header stays still as the next loot list resizes.
-local function place(x, y)
-    window:ClearAllPoints()
-    window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, -y)
 end
 
 local function stopDrag()
@@ -230,6 +256,11 @@ local function build(panel, pin)
     window:EnableMouseWheel(true)
     window:SetScript("OnMouseWheel", wheel)
     window:SetScript("OnHide", function() stopDrag(); hideItem() end)
+    if DressUpFrame then
+        DressUpFrame:HookScript("OnHide", function()
+            if window:GetParent() == UIParent then loot:Close() end
+        end)
+    end
     -- Prefer space outside the windowed map. When maximized, start opposite
     -- the selected skull. Subsequent selections preserve the user's anchor.
     local screen = UIParent:GetWidth()
@@ -283,7 +314,7 @@ end
 function loot:Layout()
     if not window or not window:IsShown() then return end
     local level = (WORLDMAP_POI_FRAMELEVEL or 100) + 10
-    local scale = (UIParent:GetEffectiveScale() or 1) / (WorldMapFrame:GetEffectiveScale() or 1)
+    local scale = (UIParent:GetEffectiveScale() or 1) / (window:GetParent():GetEffectiveScale() or 1)
     window:SetScale(scale)
     tip:SetScale(scale)
     window:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -310,7 +341,7 @@ function loot:Open(panel, guide, encounter, pin)
         modes.normal:Hide()
         modes.heroic:Hide()
     end
-    selectMode(dual and guide:Difficulty() == 2 and "heroic" or "normal")
+    selectMode(dual and guide:Difficulty(boss) == 2 and "heroic" or "normal")
     window:Show()
     self:Layout()
     return true
@@ -320,5 +351,9 @@ function loot:Close()
     if not window then return end
     hideItem()
     window:Hide()
+    if window:GetParent() == UIParent then
+        window:SetParent(WorldMapFrame)
+        tip:SetParent(WorldMapFrame)
+    end
     boss, items = nil, nil
 end

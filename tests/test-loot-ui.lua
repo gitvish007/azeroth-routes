@@ -38,7 +38,15 @@ function methods:SetFrameStrata(s) self.strata = s end
 function methods:SetFrameLevel(n) self.level = n end
 function methods:GetFrameLevel() return self.level end
 function methods:GetParent() return self.parent end
+function methods:SetParent(parent) self.parent = parent end
 function methods:SetScript(event, fn) self.scripts[event] = fn end
+function methods:HookScript(event, fn)
+    local before = self.scripts[event]
+    self.scripts[event] = function(o)
+        if before then before(o) end
+        fn(o)
+    end
+end
 function methods:SetPoint(anchor, relative, _, x, y)
     self.anchor, self.relative = anchor, relative
     if relative == UIParent then self.left, self.top = x, UIParent.height + y end
@@ -51,6 +59,7 @@ function methods:LockHighlight() self.active = true end
 function methods:UnlockHighlight() self.active = false end
 function methods:Show() self.shown = true end
 function methods:IsShown() return self.shown end
+function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
 function methods:Hide()
     self.shown = false
     if self.scripts.OnHide then self.scripts.OnHide(self) end
@@ -69,6 +78,9 @@ WorldMapTooltip = object("Tip")
 WorldMapFrame = object("Frame")
 UIParent = object("UIParent")
 UIParent.width, UIParent.height = 1800, 900
+DressUpFrame = object("Frame", UIParent)
+DressUpFrame.left, DressUpFrame.width = 10, 380
+DressUpFrame:Hide()
 INVTYPE_WRIST = "Wrist"
 function GetItemInfo(id)
     reads = reads + 1
@@ -78,8 +90,25 @@ function GetItemInfo(id)
 end
 function GetItemIcon() return nil end
 function GetItemQualityColor(quality) return 1, quality*.1, .1 end
-local clicked
-function HandleModifiedItemClick(link) clicked = link end
+local clicked, modifier, equipped, panelsAllowed
+function IsModifiedClick(name) return modifier == name end
+function IsDressableItem(link) return link ~= "item:2" end
+function CanOpenPanels() return panelsAllowed end
+function UnitIsDead() return false end
+function HideUIPanel(frame)
+    assert(frame == WorldMapFrame)
+    frame:Hide()
+    UIParent:Show()
+end
+function HandleModifiedItemClick(link)
+    clicked = link
+    if not IsModifiedClick("DRESSUP") or not IsDressableItem(link) or not CanOpenPanels() then return end
+    assert(UIParent:IsShown(), "fullscreen map blocks the dressing room")
+    -- The windowed map is replaced with a new side panel on a narrow screen.
+    if WorldMapFrame:IsShown() then HideUIPanel(WorldMapFrame) end
+    DressUpFrame:Show()
+    equipped = link
+end
 local data = {bosses={
     [123]={normal={1,2,3,4,5,6,7,8},heroic={11}},
     [456]={normal={2,9},heroic={12,11}},
@@ -165,6 +194,49 @@ assert(win.level > 109 and row.level > win.level and tip.level > row.level)
 assert(win.left == 35 and win.top == 730 and tip.owner == row)
 click(normal)
 assert(normal.active and not heroic.active and not win.scripts.OnUpdate and not tip.shown and row.item == 1)
+
+-- A modified click can replace the map with the stock dressing room.
+modifier, panelsAllowed, cache[9], cache[11], cache[12] = "DRESSUP", true, true, true, true
+click(win.next)
+assert(row.item == 9)
+row.scripts.OnEnter(row)
+click(row)
+assert(equipped == "item:9" and not WorldMapFrame:IsShown() and DressUpFrame:IsVisible())
+assert(win:IsVisible() and win.parent == UIParent and tip.parent == UIParent and not tip.shown)
+assert(win.left > DressUpFrame:GetRight() and win.scale == 1 and win.top == 730)
+assert(normal.active and row.item == 9 and win.prev.enabled and not win.next.enabled)
+click(heroic)
+row.scripts.OnEnter(row)
+assert(tip:IsVisible() and tip.link == "item:11")
+click(row)
+click(find("item",12))
+assert(equipped == "item:12" and win:IsVisible() and heroic.active)
+DressUpFrame:Hide()
+assert(not win.shown and not tip.shown and win.parent == WorldMapFrame and tip.parent == WorldMapFrame)
+WorldMapFrame:Show()
+assert(not win:IsVisible())
+
+-- Fullscreen blocks opening side panels until the map is dismissed.
+UIParent:Hide()
+cache[2] = true
+loot:Open(panel, guide, encounter, {x=600})
+click(normal)
+click(find("item",2))
+assert(WorldMapFrame:IsShown() and win:IsVisible() and not DressUpFrame.shown, "undressable loot dismissed the map")
+panelsAllowed = false
+click(row)
+assert(WorldMapFrame:IsShown() and win:IsVisible() and not DressUpFrame.shown, "blocked panel dismissed the map")
+panelsAllowed, modifier = true, "CHATLINK"
+click(row)
+assert(clicked == "item:1" and WorldMapFrame:IsShown() and win.parent == WorldMapFrame)
+modifier = "DRESSUP"
+click(row)
+assert(equipped == "item:1" and DressUpFrame:IsVisible() and win:IsVisible())
+click(find("template","UIPanelCloseButton"))
+assert(not win.shown and DressUpFrame:IsVisible() and win.parent == WorldMapFrame)
+DressUpFrame:Hide()
+WorldMapFrame:Show()
+modifier, cache[2] = nil, nil
 loot:Open(panel, guide, {"Heroic boss",nil,nil,nil,{789},heroic=true}, {x=600})
 click(normal)
 assert(not row.shown and find("text","This boss appears only on Heroic."))
@@ -188,4 +260,4 @@ header.scripts.OnDragStart(header)
 click(find("template","UIPanelCloseButton"))
 assert(not win.shown and not tip.shown and not win.scripts.OnUpdate and not win.moving)
 assert(loads == 1 and #objects == allocated, "subsequent clicks recreated catalog or frames")
-print("Passed lazy loot loading, eligible bosses, shared drops, paging, map zoom, dragging and tooltips.")
+print("Passed lazy loot loading, eligible bosses, shared drops, paging, map zoom, dragging, tooltips and dressing room.")
