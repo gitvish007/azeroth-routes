@@ -45,6 +45,8 @@ print('Pointer tests passed: north/east/west and facing-relative bearings, 100-y
 -- in the tooltip. Re-entering the tracker must not accumulate old lines.
 do
     local lines, colors
+    function GameTooltip:SetOwner(widget) self.owner = widget end
+    function GameTooltip:IsOwned(widget) return self.owner == widget end
     function GameTooltip:ClearLines() lines, colors = {}, {} end
     function GameTooltip:AddLine(s, r, g, b)
         lines[#lines + 1] = s
@@ -77,11 +79,20 @@ do
     assert(mentions == 1 and tip == hover() and lines[2] == title.text)
     guide.boss = guide.map.floors[1].bosses[5]
     pointer:Instance(guide, true)
+    assert(lines[2] == guide.boss[1], 'update the boss under a stationary pointer')
     assert(title.text == 'Zelemar the Wrathful' and hover():find(guide.boss.summon, 1, true))
     assert(colors[guide.boss.summon][3] > colors[title.text][3], 'quest cue has distinct color')
     guide.boss, guide.returning = nil, true
     pointer:Instance(guide, true)
+    assert(not table.concat(lines):find('Zelemar'), 'remove the previous boss when routing to the entrance')
     assert(title.text == 'Entrance' and not hover():find('Entrance'))
+    GameTooltip:SetOwner({})
+    GameTooltip:ClearLines()
+    GameTooltip:AddLine('Another frame')
+    guide.boss, guide.returning = guide.map.floors[1].bosses[1], false
+    pointer:Instance(guide, true)
+    panel.scripts.OnLeave(panel)
+    assert(GameTooltip:IsShown() and lines[1] == 'Another frame', 'do not replace a different tooltip')
     pointer:Instance(nil, false)
 end
 

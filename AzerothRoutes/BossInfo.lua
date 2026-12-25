@@ -46,15 +46,15 @@ local function clear(tip)
     local box = portraits[tip]
     if not box or not box.inUse then return end
     box.inUse = false
-    box:Hide()
-    box:SetAlpha(1)
     box.icon:Hide()
     box.icon:SetTexture(nil)
     if box.model then
         box.model:SetScript("OnUpdate", nil)
-        box.model:Hide()
         box.model:ClearModel()
+        box.model:Hide()
     end
+    box:Hide()
+    box:SetAlpha(1)
 end
 
 local function createPortrait(tip)
@@ -76,9 +76,13 @@ local function createPortrait(tip)
     return box
 end
 
-local function portrait(tip, npc, unit)
+local function validModel(model)
+    local path = model:GetModel()
+    return type(path) == "string" and path ~= "" and not path:lower():find("questionmark", 1, true)
+end
+
+local function portrait(tip, npc, unit, variant)
     local box = portraits[tip] or createPortrait(tip)
-    clear(tip)
     box.inUse = true
     box:ClearAllPoints()
     if (tip:GetLeft() or 0) >= 46 then
@@ -100,8 +104,9 @@ local function portrait(tip, npc, unit)
         box:Show()
         return
     end
-    -- SetCreature depends on the 3.3.5a client's cache. Wait briefly for
-    -- a real model and omit the frame if the client returns a placeholder.
+    -- Both callers populate the tooltip before showing it. Let the model's
+    -- first visible frame start the request, then set its face camera on a
+    -- later frame. SetCreature can do nothing on a 3.3.5a cache miss.
     if not box.model then
         box.model = CreateFrame("PlayerModel", nil, box)
         box.model:EnableMouse(false)
@@ -112,30 +117,41 @@ local function portrait(tip, npc, unit)
     box:SetAlpha(0)
     box:Show()
     model:Show()
-    if not pcall(model.SetCreature, model, npc) then clear(tip); return end
-    local age = 0
-    model:SetScript("OnUpdate", function(self, elapsed)
-        age = age + elapsed
-        local path = self:GetModel()
-        if type(path) == "string" and path ~= "" and not path:lower():find("questionmark", 1, true) then
+    local age, attempts = 0, 0
+    local function update(self, elapsed)
+        if self:GetScript("OnUpdate") ~= update then return end
+        if attempts > 0 and validModel(self) then
             self:SetScript("OnUpdate", nil)
             if pcall(self.SetCamera, self, 0) then box:SetAlpha(1) else clear(tip) end
-        elseif age >= .5 then
-            clear(tip)
+            return
         end
-    end)
+        age = age + elapsed
+        if attempts == 0 or (attempts == 1 and age >= .35) then
+            attempts, age = attempts + 1, 0
+            -- Clear while visible too. Never accept a previous boss left
+            -- on the shared frame when the next creature is unavailable.
+            box:SetAlpha(1)
+            self:ClearModel()
+            local id = attempts == 2 and variant or npc
+            if validModel(self) or not pcall(self.SetCreature, self, id) then clear(tip); return end
+            box:SetAlpha(0)
+        elseif age >= .75 then clear(tip) end
+    end
+    model:SetScript("OnUpdate", update)
 end
 
 function info.Add(tip, guide, boss)
-    local face, liveUnit
+    clear(tip)
+    local face, liveUnit, variant
     for _, npc in ipairs(boss[5]) do
         local row = stats[npc]
         if row then
-            if guide:Difficulty() == 2 and row[3] then row = stats[row[3]] end
+            local heroic = guide:Difficulty(boss) == 2 and row[3]
+            if heroic then row = stats[heroic] end
             local unit = findUnit(guide.map, npc)
-            if not face or (unit and not liveUnit) then face, liveUnit = npc, unit end
+            if not face or (unit and not liveUnit) then face, liveUnit, variant = npc, unit, heroic end
             values(tip, row, unit)
         end
     end
-    if face then portrait(tip, face, liveUnit) end
+    if face then portrait(tip, face, liveUnit, variant) end
 end

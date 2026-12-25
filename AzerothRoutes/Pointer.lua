@@ -369,13 +369,16 @@ function pointer:Initialize(savedSettings, onClick)
         self:StartMoving()
     end)
     frame:SetScript("OnDragStop", function(self) if self.moving then savePosition() end end)
-    frame:SetScript("OnHide", function(self) if self.moving then savePosition() end end)
+    frame:SetScript("OnHide", function(self)
+        if self.moving then savePosition() end
+        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
     frame:SetScript("OnMouseDown", function(self) self.dragging = false end)
     frame:SetScript("OnClick", function(self)
         if self.dragging then return end
         if instance then instance:Open() elseif openTarget then openTarget() end
     end)
-    frame:SetScript("OnEnter", function(self)
+    function frame:ShowRouteTip()
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:ClearLines()
         if instance then
@@ -407,8 +410,11 @@ function pointer:Initialize(savedSettings, onClick)
             or "Click to open the route. Drag to move."
         GameTooltip:AddLine(hint, 0.86, 0.84, 0.76, true)
         GameTooltip:Show()
+    end
+    frame:SetScript("OnEnter", frame.ShowRouteTip)
+    frame:SetScript("OnLeave", function(self)
+        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
     end)
-    frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame:SetScript("OnUpdate", function(_, elapsed)
         elapsedSinceUpdate = elapsedSinceUpdate + elapsed
         if elapsedSinceUpdate >= 0.2 then elapsedSinceUpdate = 0; renderDirection() end
@@ -430,6 +436,8 @@ function pointer:Instance(guide, enabled)
     end
     renderDirection()
     frame:Show()
+    -- A kill can advance the route while the mouse stays on the tracker.
+    if GameTooltip:IsOwned(frame) and GameTooltip:IsShown() then frame:ShowRouteTip() end
 end
 
 function pointer:Update(key, number, newStatus, enabled, filter, manual, travel)
