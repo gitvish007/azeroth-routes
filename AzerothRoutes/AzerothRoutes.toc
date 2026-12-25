@@ -19,6 +19,7 @@ IndoorPosition.lua
 IndoorPaths.lua
 IndoorRouting.lua
 Instances.lua
+IndoorLockouts.lua
 BossStats.lua
 BossInfo.lua
 LootData.lua

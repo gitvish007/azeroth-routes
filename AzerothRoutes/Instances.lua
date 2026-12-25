@@ -60,6 +60,7 @@ function guide:PreviewFor(stop)
 end
 
 function guide:Active() return run ~= nil end
+function guide:MatchesInstance(name) return run and instanceID(name) == run.id end
 function guide:Difficulty() return run and run.difficulty end
 function guide:Automatic() return run ~= nil and position.Pilot(run.id) end
 function guide:Entrance() return self.targetIndex == 0 end
@@ -138,7 +139,7 @@ local function nextTarget(defeated)
     final = final or last
     -- The finishing kill supersedes an earlier selection. A skull chosen
     -- afterwards stays selected until killed, even through a UI reload.
-    local finishingKill = defeated and (defeated == final or not remaining)
+    local finishingKill = defeated and (defeated[final] or not remaining)
     if selected and not finishingKill then
         return selected.floor, selected.index, selected.boss
     end
@@ -169,20 +170,22 @@ function guide:Reset()
 end
 
 function guide:Location(saved, kind, stop)
-    local id, difficulty
+    local id, difficulty, capacity
     if kind and saved.internalMaps and GetInstanceInfo then
-        local name, _, level, _, _, _, _, mapID = GetInstanceInfo()
+        local name, _, level, _, size, _, _, mapID = GetInstanceInfo()
         -- A few backports supply a numeric instance ID. Stock 3.3.5a has
         -- only the name. Never infer the instance from the map being browsed.
         id = atlas[mapID] and mapID or instanceID(name)
             or instanceID(GetRealZoneText()) or instanceID(GetZoneText())
         if name and (name:find(" - ", 1, true) or name == "Upper Blackrock Spire") then stop = name end
         difficulty = level or 1
+        capacity = size
     end
     if run and run.id == id and run.difficulty == difficulty then return end
     -- A teleport can move straight between two instances without an
     -- outdoor event. Release the previous visit in either case.
     if run then
+        self:StopLockouts()
         position.Stop()
         AzerothRouteInstanceMap:Close()
         AzerothRoutePointer:Instance(nil, false)
@@ -213,6 +216,7 @@ function guide:Location(saved, kind, stop)
     end
     self.floor = run.wing
     position.Start(id, run, livePosition)
+    self:StartLockouts(kind, capacity)
     refresh(true)
     AzerothRouteInstanceMap:Enter()
 end
@@ -269,12 +273,85 @@ function guide:Checkpoint(x, y)
     refresh(false)
 end
 
+-- Some encounter names in the lockout differ from the map captions.
+-- A single member of a grouped pin is only a partial kill.
+local encounterAliases = {
+    sneed = 643, lostdwarves = 6906, ghazrilla = 7273, ramnsteinthegorger = 10439,
+    silithidroyalty = 15511, maidenofthevirtue = 16457, operaevent = 18168,
+}
+local members = {
+    jammalantheprophet = 5710, ogomthewretched = 5711,
+    dreamscythe = 5721, weaver = 5720, morphaz = 5719, hazzas = 5722,
+    scarletcommandermograine = 3976, highinquisitorwhitemane = 3977,
+    nekrumgutchewer = 7796, shadowpriestsezzziz = 7275, chiefukorzsandscalp = 7267, ruuzlu = 7797,
+    gyth = 10339, warchiefrendblackhand = 10429, warderstilgiss = 9041, verek = 9042,
+    vectus = 10432, mardukblackpool = 10433, vazrudentheherald = 17537, nazan = 17536,
+}
+local function killedMember(boss, id)
+    run.kills[id] = true
+    if not boss.any then
+        for _, npc in ipairs(boss[5]) do if not run.kills[npc] then return false end end
+    end
+    return true
+end
+
+function guide:ImportDefeats(killed)
+    if not run then return end
+    local names, changed = {}, {}
+    for _, name in ipairs(killed) do
+        local label = normalize(name)
+        local id = members[label]
+        local info = encounters[id]
+        if info and not self:Done(info.boss) and killedMember(info.boss, id) then
+            names[info.boss[5][1]] = true
+        end
+        names[encounterAliases[label] or label] = true
+    end
+    for _, floor in ipairs(self.map.floors) do
+        for _, boss in ipairs(floor.bosses) do
+            local key = boss[5][1]
+            if self:Available(boss) and not self:Done(boss) and (names[key] or names[normalize(boss[1])]) then
+                run.done[key] = true
+                changed[key] = true
+            end
+        end
+    end
+    if next(changed) then refresh(true, changed) end
+end
+
+local function recordDeath(id, info, combat)
+    local boss, fi = info.boss, info.floor
+    if not killedMember(boss, id) then return end
+    local key = boss[5][1]
+    run.done[key] = true
+    if combat and position.Encounter(fi, boss) and not guide:Automatic() then
+        run.origin = {floor = fi, index = info.index, x = boss[3], y = boss[4]}
+    end
+    refresh(true, {[key] = true})
+end
+
+local function encounterID(guid)
+    local id = runs.CreatureID(guid)
+    if not id then return end
+    -- Some realms retain Attumen's original entry after mounting.
+    -- Midnight alone never completes the encounter.
+    if run.id == 532 and id == 15550 then return 16152 end
+    return guide.map.variants[id] or id
+end
+
+function guide:CheckCorpse(unit)
+    if not run or not UnitIsDead or not UnitGUID then return end
+    local dead = UnitIsDead(unit)
+    if dead ~= true and dead ~= 1 then return end
+    local id = encounterID(UnitGUID(unit))
+    local info = encounters[id]
+    if info and not self:Done(info.boss) then recordDeath(id, info, false) end
+end
+
 function guide:CombatLog(_, event, _, _, flags, dest)
     local damage = runs.DamageEvents[event]
     if not run or (not damage and event ~= "PARTY_KILL" and event ~= "UNIT_DIED") then return end
-    local id = runs.CreatureID(dest)
-    if not id then return end
-    id = self.map.variants[id] or id
+    local id = encounterID(dest)
     local info = encounters[id]
     if not info or self:Done(info.boss) then return end
     local party = flags and flags % 8 ~= 0
@@ -284,18 +361,7 @@ function guide:CombatLog(_, event, _, _, flags, dest)
     end
     local credit = engaged[dest] or (event == "PARTY_KILL" and party)
     engaged[dest] = nil
-    if not credit then return end
-    run.kills[id] = true
-    if not info.boss.any then
-        for _, npc in ipairs(info.boss[5]) do if not run.kills[npc] then return end end
-    end
-    local boss, fi = info.boss, info.floor
-    local key = boss[5][1]
-    run.done[key] = true
-    if position.Encounter(fi, boss) and not self:Automatic() then
-        run.origin = {floor = fi, index = info.index, x = boss[3], y = boss[4]}
-    end
-    refresh(true, key)
+    if credit then recordDeath(id, info, true) end
 end
 
 -- The world axes in the client data are west and north. Only use live

@@ -1,0 +1,1 @@
+Dungeon and raid maps now mark defeated bosses when your client reports named kills for the current lockout. If a defeat is missing, target the boss’s corpse or move your cursor over it to update the map and route.

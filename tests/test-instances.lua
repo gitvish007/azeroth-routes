@@ -8,15 +8,23 @@ dofile(root..'IndoorPaths.lua')
 dofile(root..'IndoorFloors.lua')
 dofile(root..'IndoorPosition.lua')
 dofile(root..'IndoorRouting.lua')
-local noop = function() end
+local handlers = {}
 function CreateFrame()
-    return {RegisterEvent = noop, UnregisterEvent = noop, SetScript = noop}
+    return {
+        RegisterEvent = function(self, event) handlers[event] = self end,
+        UnregisterEvent = function(_, event) handlers[event] = nil end,
+        SetScript = function(self, key, fn) self[key] = fn end,
+    }
+end
+local function fire(event, ...)
+    local frame = assert(handlers[event], event)
+    frame:OnEvent(event, ...)
 end
 local atlas = AzerothRouteInteriors
 local saved = {enabled = true, internalMaps = true}
 local name, difficulty, mapID, zone, kind
 local mapFile, level, px, py, facing = '', 0, 0, 0, 0
-function GetInstanceInfo() return name, kind, difficulty, '', nil, nil, nil, mapID end
+function GetInstanceInfo() return name, kind, difficulty, '', kind == 'raid' and 10 or 5, nil, nil, mapID end
 function GetRealZoneText() return zone end
 function GetZoneText() return zone end
 function GetMapInfo() return mapFile end
@@ -36,6 +44,7 @@ function view:Close() self.open = false end
 local guide
 local function reload()
     dofile(root..'Instances.lua')
+    dofile(root..'IndoorLockouts.lua')
     guide = AzerothRouteInstances
     guide:Location(saved, kind)
 end
@@ -450,4 +459,123 @@ guide:Location(saved, kind)
 assert(not guide:Active() and not saved.instanceRun and not pointer.enabled)
 kill(644)
 assert(not guide:Origin() and not guide:Direction())
+
+-- An active lock warning can arrive before or after we enter. Counts,
+-- textures, expired offers and bosses from another map aren't kill evidence.
+name, zone, mapID = nil, nil, nil
+local seconds, previous, rows, requests = 0, false, {}, 0
+function RequestRaidInfo() requests = requests + 1 end
+function GetInstanceLockTimeRemaining() return seconds, previous, #rows, 3 end
+function GetInstanceLockTimeRemainingEncounter(i) return unpack(rows[i]) end
+enter('Karazhan', 1, nil, 'raid')
+target(16152)
+local origin, updates = guide:Origin(), view.updates
+rows = {{'Moroes', 1, false}, {'Midnight', 1, true}, {'Attumen the Huntsman', 1, 0},
+        {'The Curator', 1, false}, {'Oggleflint', 1, true}}
+seconds = 60
+fire('INSTANCE_LOCK_START')
+assert(view.updates == updates and guide:CanReset() and requests == 1)
+rows[3][3], previous = 1, true
+fire('INSTANCE_LOCK_START')
+target(16152)
+previous = false
+fire('INSTANCE_LOCK_START')
+target(15687)
+assert(not guide:CanReset() and guide:Origin() == origin and view.updates == updates+1)
+fire('INSTANCE_LOCK_START')
+kill(16152)
+assert(view.updates == updates+1 and requests == 1, 'duplicates leave progress alone')
+guide:Location(saved, nil)
+assert(not handlers.INSTANCE_LOCK_START and not handlers.PLAYER_TARGET_CHANGED and not handlers.UPDATE_INSTANCE_INFO)
+rows = {{'Opera Event', 2, true}, {'Moroes', 1, 1}, {'Maiden of the Virtue', 4, true}}
+enter('Karazhan', 1, nil, 'raid')
+target(15691)
+assert(saved.instanceRun.done[16457] and not saved.instanceRun.done[16152])
+seconds = 0
+guide:Location(saved, nil)
+
+-- Simulate a saved-instance list with optional named-encounter support.
+-- The lockout ID isn't the map ID. Read only a unique, active matching save.
+local saves, queried = {}, {}
+function GetNumSavedInstances() return #saves end
+function GetSavedInstanceInfo(i) return unpack(saves[i]) end
+function GetSavedInstanceEncounterInfo(i, j)
+    queried[i] = true
+    return unpack(rows[j])
+end
+enter('Karazhan', 1, nil, 'raid')
+target(16152)
+rows = {{'Attumen the Huntsman', 82, true}, {'Moroes', 1, false}}
+saves = {
+    {'Karazhan', 11, 10, 2, true, false, 0, true, 10, '', 2, 1},
+    {'Karazhan', 12, 10, 1, true, false, 0, false, 10, '', 2, 1},
+    {'Karazhan', 13, 10, 1, true, false, 0, true, 25, '', 2, 1},
+    {'Karazhan', 14, 0, 1, true, false, 0, true, 10, '', 2, 1},
+    {'Karazhan', 15, 10, 1, false, false, 0, true, 10, '', 2, 1},
+    {'Black Temple', 532, 10, 1, true, false, 0, true, 10, '', 2, 1},
+    {'Karazhan', 16, 10, 1, true, false, 0, true, 10, ''},
+}
+fire('UPDATE_INSTANCE_INFO')
+assert(not next(queried) and guide:CanReset())
+saves[7][11] = 2
+saves[8] = {'Karazhan', 17, 10, 1, 1, false, 0, 1, 10, '', 2, 1}
+fire('UPDATE_INSTANCE_INFO')
+assert(not next(queried) and guide:CanReset())
+saves[8] = nil
+fire('UPDATE_INSTANCE_INFO')
+assert(next(queried) == 7 and not next(queried, 7))
+target(15687)
+guide:Target(3, 1)
+rows[1][3] = false
+fire('UPDATE_INSTANCE_INFO')
+assert(saved.instanceRun.done[16152], 'an incomplete update cannot undo a defeat')
+target(16457)
+rows = {{'Prince Malchezaar', 0, true}, {'Moroes', 0, true}}
+fire('UPDATE_INSTANCE_INFO')
+assert(guide:Entrance() and saved.instanceRun.done[15687])
+guide:Target(3, 1)
+fire('UPDATE_INSTANCE_INFO')
+target(16457)
+
+rows = {{'Watchkeeper Gargolmar', 1, true}, {'Vazruden the Herald', 1, true}}
+saves = {{'Hellfire Ramparts', 8, 5000, 2, true, false, 0, false, 5, '', 2, 2}}
+enter('Hellfire Ramparts', 1)
+fire('UPDATE_INSTANCE_INFO')
+target(17306)
+enter('Hellfire Ramparts', 2)
+assert(guide:CanReset(), 'wait for the server before trusting cached kills')
+fire('UPDATE_INSTANCE_INFO')
+target(17308)
+assert(saved.instanceRun.kills[17537] and not saved.instanceRun.done[17537])
+kill(18432)
+assert(saved.instanceRun.done[17537] and guide:Entrance(), 'server and combat evidence can finish a pair')
+
+-- Late join or missed combat log. A dead creature GUID has to match the
+-- active encounter. A living unit, player, horse or stale focus cannot count.
+RequestRaidInfo = nil
+function GetSavedInstanceInfo() error('unsupported') end
+local corpse, dead = 16152, false
+function UnitIsDead(unit) return unit == 'target' and dead end
+function UnitGUID() return type(corpse) == 'number' and ('0xF130%06XABCDEF'):format(corpse) or corpse end
+enter('Karazhan', 1, nil, 'raid')
+fire('PLAYER_TARGET_CHANGED')
+dead = true
+for _, id in ipairs({'0x0000000000123456', 16151, 11520}) do
+    corpse = id
+    fire('PLAYER_TARGET_CHANGED')
+end
+target(16152)
+corpse = 16152
+fire('UNIT_HEALTH', 'raid1')
+target(16152)
+fire('UNIT_HEALTH', 'target')
+target(15687)
+assert(not guide:CanReset() and saved.instanceRun.done[16152])
+guide:Location(saved, nil)
+corpse = 15550
+enter('Karazhan', 1, nil, 'raid')
+target(15687)
+saved.internalMaps = false
+guide:Location(saved, kind)
+assert(not handlers.UPDATE_INSTANCE_INFO and not handlers.UNIT_HEALTH and not handlers.UPDATE_MOUSEOVER_UNIT)
 print(('Instance guide passed for %d instances, %d floors and %d encounters.'):format(maps, floors, encounters))
