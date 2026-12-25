@@ -168,6 +168,8 @@ local function choose(self, button)
     elseif button == "LeftButton" and not preview then
         hideTip()
         closeLoot()
+        if guide:Done(self.boss) then return end
+        manualFloor = nil
         guide:Target(guide.floor, self.index)
     end
 end
@@ -314,7 +316,8 @@ local function drawRoute(fi, x, y)
         end
     end
     for i = used + 1, #dots do dots[i]:Hide() end
-    if not guide.targetFloor then status:SetText("No required bosses left on this route.")
+    if manualFloor and fi and fi ~= guide.floor then status:SetText("Player on " .. guide:FloorLabel(fi))
+    elseif not guide.targetFloor then status:SetText("No required bosses left on this route.")
     elseif path and path.nearby then status:SetText("Amber dots point toward the nearby boss.")
     elseif path and path.gap then status:SetText("Amber dots cross an unmapped gap.")
     elseif path and path.transfer then status:SetText("Take the lift between floors.")
@@ -398,18 +401,32 @@ local function layout()
     AzerothRouteLoot:Layout()
 end
 
+-- A cropped floor can cut through a walkable landing. Keep the arrow
+-- inside the plan there, but don't pin a lost position to an edge.
+local arrowSize = 34
+local function playerPoint(fi, x, y)
+    if fi ~= guide.floor or not x or not y then return end
+    local px, py = project(x, y)
+    if px < 0 or px > width or py < 0 or py > height then
+        local f = guide.map.floors[fi]
+        if not AzerothRouteIndoorFloors.Walkable(guide.id, fi, f.west - x*f.size, f.north - y*f.size) then return end
+    end
+    local r = arrowSize / 2
+    return math.max(r, math.min(width-r, px)), math.max(r, math.min(height-r, py))
+end
+
 -- Keep the player above boss pins without intercepting clicks. The atlas is
 -- north-up even if the player's minimap rotates. The sprite sheet runs clockwise.
 local function drawPlayer(fi, x, y, facing)
-    local px, py = project(x or 0, y or 0)
-    if fi ~= guide.floor or not x or not y or not facing or px < 0 or px > width or py < 0 or py > height then
+    local px, py = playerPoint(fi, x, y)
+    if not px or not facing then
         if player then player:Hide() end
         return
     end
     if not player then
         player = CreateFrame("Frame", nil, plan)
-        player:SetWidth(34)
-        player:SetHeight(34)
+        player:SetWidth(arrowSize)
+        player:SetHeight(arrowSize)
         player:SetFrameLevel(plan:GetFrameLevel() + 3)
         player:EnableMouse(false)
         player.arrow = player:CreateTexture(nil, "OVERLAY")
@@ -440,7 +457,7 @@ local function updatePlayer(_, elapsed)
     updateHover(sinceUpdate)
     sinceUpdate = 0
     local fi, x, y, facing = guide:PlayerPosition()
-    if fi and not manualFloor and fi ~= guide.floor then view:Refresh(); return end
+    if fi and (manualFloor == fi or (not manualFloor and fi ~= guide.floor)) then view:Refresh(); return end
     drawPlayer(fi, x, y, facing)
     if fi ~= lastFloor or (fi and lastDraw >= .15 and ((x-lastX)^2 + (y-lastY)^2)*side^2 >= .45^2) then
         drawRoute(fi, x, y)
@@ -641,6 +658,9 @@ function view:Refresh()
     if not preview then
         if not guide:Active() then return end
         fi, x, y, facing = guide:PlayerPosition()
+        -- Browsing only overrides follow while looking at another
+        -- floor. Reaching or choosing the live floor ends the override.
+        if manualFloor == fi then manualFloor = nil end
         local viewed = manualFloor or fi
         if viewed and guide.map.floors[viewed] then guide.floor = viewed end
     end

@@ -1233,8 +1233,10 @@ do
         -- Skip the optional opener through the existing floor list and
         -- skull. A room change must update the open map and tracker.
         entries[2].func()
+        local follow = button('Follow player')
+        assert(not player:IsShown())
         click(pin('Moroes'))
-        click(button('Follow player'))
+        assert(player:IsShown() and not follow:IsShown() and guide.floor == 1)
         pointerIs('Moroes')
         assert(guide:CanReset() and not guide:Done(pin('Attumen the Huntsman').boss))
         local oldZone = GetMinimapZoneText
@@ -1254,13 +1256,62 @@ do
             if o.parent == panel and o.textValue == 'Take the stairs up to Banquet Hall' then hint = o end
         end
         assert(hint and hint:IsVisible())
+        -- Returning the dropdown to our own floor must not pin it in
+        -- place when we subsequently climb into the Grand Ballroom.
+        entries[1].func()
+        assert(not follow:IsShown() and player:IsShown())
         arrive(-1980.56, -10981.68, 'The Grand Ballroom')
         assert(guide.floor == 2 and menu.textValue == 'Banquet Hall' and player:IsShown())
         assert(guide:Distance(2,1) == 103 and trackerText('Banquet Hall    103yd'))
         assert(pin('Moroes'):IsVisible() and not hint.textValue:find('stairs up'))
+        click(plan, 'RightButton')
+        plan.scripts.OnUpdate(plan, .2)
+        assert(guide.floor == 1 and follow:IsShown() and not player:IsShown())
+        assert(hint.textValue == 'Player on Banquet Hall')
+        click(follow)
+        assert(guide.floor == 2 and player:IsShown() and not follow:IsShown())
+        -- Reaching a floor we were browsing also resumes following.
+        entries[1].func()
         arrive(startW, startN, 'The Gatehouse')
         GetMinimapZoneText = oldZone
-        assert(guide.floor == 1)
+        assert(guide.floor == 1 and player:IsShown() and not follow:IsShown())
+    end
+    do
+        -- A lockout update must repaint an already open map and retarget
+        -- the tracker without a click, map toggle or position correction.
+        local attumen = pin('Attumen the Huntsman')
+        click(attumen)
+        pointerIs('Attumen')
+        assert(attumen.icon.raidIcon == 8 and not button('Reset run').disabled)
+        function GetInstanceLockTimeRemaining() return 55, false, 2, 1 end
+        function GetInstanceLockTimeRemainingEncounter(i)
+            if i == 1 then return 'Moroes', 16152, false end
+            return 'Attumen the Huntsman', 0, true
+        end
+        fire('INSTANCE_LOCK_START')
+        GetInstanceLockTimeRemaining, GetInstanceLockTimeRemainingEncounter = nil, nil
+        pointerIs('Moroes')
+        assert(attumen.icon.raidIcon == 7 and not attumen.selected:IsShown() and button('Reset run').disabled)
+        local count
+        for _, o in ipairs(objects) do
+            if o.parent == panel and o:IsVisible() and o.textValue == '1 / 4 defeated' then count = true end
+        end
+        assert(count and player:IsShown() and guide.floor == 1 and focus.textValue == 'Moroes')
+    end
+    do
+        -- The top walkable row of the Repository extends beyond the
+        -- cropped plan. Keep the arrow in view only on mapped ground.
+        local f, position = guide.map.floors[6], AzerothRouteIndoorPosition
+        local get, y = position.Get, .001
+        position.Get = function() return f.west - .5*f.size, f.north - y*f.size, 6 end
+        plan.scripts.OnUpdate(plan, .2)
+        assert(guide.floor == 6 and player:IsShown() and -player.lastAnchor[5] >= player:GetHeight()/2)
+        y = -.1
+        plan.scripts.OnUpdate(plan, .2)
+        assert(not player:IsShown())
+        position.Get = get
+        plan.scripts.OnUpdate(plan, .2)
+        assert(guide.floor == 1 and player:IsShown())
     end
     entries[10].func()
     plan.scripts.OnUpdate(plan, .1)
@@ -1276,7 +1327,6 @@ do
     end
     click(pin('Prince Malchezaar'))
     pointerIs('Prince Malchezaar')
-    click(button('Follow player'))
     assert(guide.floor == 1 and player:IsShown() and guide.targetFloor == 10)
     assert(focus.textValue == 'Prince Malchezaar' and not focus.scripts.OnClick and not focus.mouse)
     entries[10].func()

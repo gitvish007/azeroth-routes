@@ -168,9 +168,9 @@ maps releases the navigation data.
   optional encounters. You can still select them yourself.
 • At Karazhan’s main entrance, the guide suggests Attumen the Huntsman,
   then Moroes. To skip Attumen, choose Banquet Hall in the dropdown and
-  left-click Moroes. Choose Follow player to see the path from your floor.
-  Attumen stays available. Follow the stair hint in the footer. The
-  Grand Ballroom is on the Banquet Hall map.
+  left-click Moroes. Attumen stays available. From the stables, follow
+  the dots back through the Gatehouse and up the main stairs. The Grand
+  Ballroom is on the Banquet Hall map.
 • Hover over a skull for distance, a portrait and maximum health and mana.
   The map and tracker show a boss or creature icon when the model is
   unavailable. Values like 1.4k mean about 1,400. When live stats are
@@ -199,16 +199,20 @@ maps releases the navigation data.
   The automatic route and four-boss count exclude this encounter.
 • Red skulls mark bosses required for the achievement. In Ragefire Chasm
   that is Taragaman the Hungerer. Some achievements require several bosses.
-• An X appears automatically when your combat log confirms a defeat. The
-  counter tracks this visit separately from permanent achievements. Marks
-  stay local. The add-on cannot import kills from before you joined.
+• An X marks a defeated boss. The counter covers the displayed floor.
+  The guide checks the combat log and any named kills available from the
+  lockout prompt or saved instance. A total alone can't identify the bosses.
+  If a kill is missing, target the boss's corpse or move your cursor over it.
+  Marks apply to this visit and leave achievement credit unchanged.
 • Cyan dots follow mapped corridors. Amber dots indicate direction when
   the path is uncertain. A short amber line near a boss can mean that
   walkways overlap. Check your elevation and watch for obstacles.
 • The top right shows Main Floor on single-floor maps. On larger maps,
-  the dropdown fits the longest floor name. Choose a floor or wing and
-  select a skull to route there. The blue heading shows your destination.
-  Choose Follow player or reopen the map to return to your floor.
+  the dropdown fits the longest floor name. While you inspect another floor,
+  the footer tells you where you are. Left-click a living boss to route
+  there and return to your arrow. Tracking also resumes when you reach
+  the displayed floor, select your floor, click Follow player or reopen
+  the map.
   For separate entrances, choose the wing you entered.
 • Right-click empty map space to step back one floor in the dropdown.
   From the first floor or Main Floor, this returns to the world map.
