@@ -19,6 +19,12 @@ The renderer shades the original 3D faces in a north-up view. It writes uncompre
 
 For a quick preview of a single floor, use `dist/render-interiors dist/mesh dist/sample 389-1`. Always use a separate output directory for a partial render because its placement file will include only the selected floors.
 
+## Checking memory use
+
+From the repository root, run `lua5.1 tools/measure-memory.lua`. To compare another build under identical simulated conditions, pass its extracted `AzerothRoutes` directory as the argument. The script loads the manifest, browses Kalimdor and Blackfathom Deeps, and repeats visits to Ragefire Chasm and Karazhan with loot open and closed.
+
+The readings show Lua memory retained after garbage collection and a count of simulated UI objects. The client also manages native frames and textures. Use in-game tests to check those costs and peak usage. Only the benchmark and tests force collection.
+
 ## Scenes and symbols
 
 The four illustrations in [atlas-scenes.png](atlas-scenes.png) are decorative backgrounds. Their edges are independent of the walkable surface. The built-in image generation tool created the original sheet. The trail and entrance portal use vector shapes defined in `pack-scenes.cjs`. To pack these assets, use Node.js with the `sharp` module available.

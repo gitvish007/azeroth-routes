@@ -11,8 +11,11 @@ end
 
 local function graph(id, track)
     if active and active.id == id then return active end
-    local map, data = AzerothRouteInteriors[id], AzerothRouteIndoorPaths[id]
-    local g = {id = id, data = data, map = map, nodes = {}, edges = {}, floors = {}}
+    local map, data = AzerothRouteInteriors[id], AzerothRouteLoadIndoorPaths(id)
+    -- Once the graph is linked it needs only the target indices. Do not
+    -- retain a second copy of the node coordinates and connection lists.
+    local g = {id = id, entries = data.entries, targets = data.targets,
+               map = map, nodes = {}, edges = {}, floors = {}}
     for i = 1, #data.nodes, 3 do
         local fi, x, y = data.nodes[i], data.nodes[i+1], data.nodes[i+2]
         local f = map.floors[fi]
@@ -194,12 +197,12 @@ local function approach(id, fi, x, y, targetFloor, targetIndex, track, trail)
     local target, tx, ty
     if targetIndex == 0 then
         if not floor.entry then return end
-        target = g.nodes[g.data.entries[targetFloor]]
+        target = g.nodes[g.entries[targetFloor]]
         tx, ty = floor.entry[1], floor.entry[2]
     else
         local boss = floor.bosses[targetIndex]
         if not boss then return end
-        target = g.nodes[g.data.targets[targetFloor][targetIndex]]
+        target = g.nodes[g.targets[targetFloor][targetIndex]]
         tx, ty = boss[3], boss[4]
     end
     if not target then return end

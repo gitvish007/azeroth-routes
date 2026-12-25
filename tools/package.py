@@ -18,7 +18,8 @@ def floor_textures(catalog):
         if instance:
             map_id = instance.group(1)
             floor = 0
-        elif re.match(r'\s*bosses\s*=\s*\{', line):
+        # Older approved snapshots store a Lua boss table per floor.
+        elif re.match(r'\s*(?:bosses\s*=\s*\{|encounters\s*=\s*\[\[)', line):
             if map_id is None:
                 raise ValueError('Interior floor is missing its instance ID')
             floor += 1

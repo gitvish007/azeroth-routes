@@ -109,20 +109,16 @@ function HandleModifiedItemClick(link)
     DressUpFrame:Show()
     equipped = link
 end
-local data = {bosses={
-    [123]={normal={1,2,3,4,5,6,7,8},heroic={11}},
-    [456]={normal={2,9},heroic={12,11}},
-    [789]={heroic={10}},
-    [999]={normal={3,4},heroic={}},
-},items={}}
-for id = 1, 12 do data.items[id] = {"Fallback "..id, 3, "Back", "Cape", 18, 12} end
-data.items[1][7] = "Timed chest"
-local loads = 0
-AzerothRouteLootAvailable = {[123]=true,[456]=true,[789]=true,[999]=true}
-function AzerothRouteLoadLootData()
-    loads = loads + 1
-    return data
+local records = {}
+for id = 1, 12 do
+    records[id] = "@"..id.."|Fallback "..id.."|3|Back|Cape|18|12|"..(id == 1 and "Timed chest" or "")
 end
+AzerothRouteLootData = {bosses={
+    [123]="1 2 3 4 5 6 7 8|11",
+    [456]="2 9|12 11",
+    [789]="|10",
+    [999]="3 4|",
+},items={[0]=table.concat(records, "\n")}}
 local panel = object("Panel")
 panel:SetFrameLevel(105)
 panel.scale, panel.left, panel.width = .75, 400, 1002
@@ -132,11 +128,23 @@ local encounter = {"Shared boss", nil, .3, .7, {123,456}}
 local before = #objects
 dofile((arg[1] or "AzerothRoutes/").."Loot.lua")
 local loot = AzerothRouteLoot
+local loads, decoded, loadList, itemInfo = 0, 0, AzerothRouteLoadLootData, loot.ItemInfo
+local live = setmetatable({}, {__mode="v"})
+function AzerothRouteLoadLootData(npcs, mode)
+    loads = loads + 1
+    local list = loadList(npcs, mode)
+    live[loads] = list
+    return list
+end
+function loot:ItemInfo(id)
+    decoded = decoded + 1
+    return itemInfo(self, id)
+end
 local noLoot = {"Oggleflint", nil, .3, .7, {11517}}
 assert(not loot:HasLoot(noLoot))
 assert(loot:HasLoot({"Shared",nil,nil,nil,{15,456}}))
 assert(not loot:Open(panel, guide, noLoot, {x=0}))
-assert(#objects == before and reads == 0 and loads == 0, "empty boss loaded the loot catalog or UI")
+assert(#objects == before and reads == 0 and loads == 0 and decoded == 0, "empty boss loaded the loot catalog or UI")
 loot:Open(panel, guide, encounter, {x=30})
 local win, row = AzerothRoutesLootWindow, find("item", 1)
 local tip = AzerothRoutesLootTooltip
@@ -147,9 +155,9 @@ assert(win.left > panel:GetRight()*panel.scale and win.left + win.width <= UIPar
 assert(win.strata == "FULLSCREEN_DIALOG" and tip.strata == "TOOLTIP" and not tip.mouse)
 assert(tip.parent == WorldMapFrame and tip.level > row.level and not tip.shown)
 assert(win.level > 109 and row.level > win.level)
-assert(reads == 8 and #queries == 0 and find("text","9 items"), "duplicate drops or eager cache requests")
+assert(reads == 8 and decoded == 8 and #queries == 0 and find("text","9 items"), "duplicate drops or eager cache requests")
 assert(not normal.shown and not heroic.shown and not win.prev.enabled and win.next.enabled)
-assert(row.title.text == "Fallback 1" and row.icon.texture == "Cape" and row.rank.text == "iLvl 18")
+assert(row.title.text == "Fallback 1" and row.icon.texture == "Interface\\Icons\\Cape" and row.rank.text == "iLvl 18")
 row.scripts.OnEnter(row)
 assert(tip.anchor == "ANCHOR_LEFT" and #queries == 1 and table.concat(tip.lines):find("Requires Level 12"))
 cache[1] = true
@@ -159,8 +167,11 @@ assert(tip.lines[1] == "Timed chest")
 assert(row.info.text:find("Wrist") and row.info.text:find("Cloth") and row.icon.texture == "Gloves")
 click(row)
 assert(clicked == "item:1")
+local second = find("item",2)
 row.scripts.OnMouseWheel(row, -1)
-assert(row.item == 9 and win.prev.enabled and not win.next.enabled and not find("text", "Fallback 2").parent.shown)
+assert(row.item == 9 and win.prev.enabled and not win.next.enabled and not second.shown)
+assert(not second.item and not second.name and not second.icon.texture and second.title.text == "")
+assert(loads == 1 and decoded == 10, "paging should decode just the next page")
 local sent = #queries
 for i = 1, 16 do win.scripts.OnUpdate(win,.25) end
 assert(not win.scripts.OnUpdate and sent == #queries and table.concat(tip.lines):find("retry"))
@@ -176,7 +187,9 @@ header.scripts.OnDragStop(header)
 assert(not win.moving and not win.userPlaced and win.left == 35 and win.top == 730)
 guide.id, guide.map.variants, guide.difficulty = 543, {[777]=123}, 2
 loot:Open(panel, guide, encounter, {x=899})
-assert(#objects == allocated and loads == 1 and heroic.shown and heroic.active)
+assert(#objects == allocated and loads == 2 and heroic.shown and heroic.active)
+collectgarbage("collect")
+assert(not live[1] and live[2], "switching difficulty retained the previous list")
 assert(win.left == 35 and win.top == 730)
 assert(row.item == 11 and find("item",12) and find("text","2 items") and not win.next.shown)
 row.scripts.OnEnter(row)
@@ -213,6 +226,8 @@ click(find("item",12))
 assert(equipped == "item:12" and win:IsVisible() and heroic.active)
 DressUpFrame:Hide()
 assert(not win.shown and not tip.shown and win.parent == WorldMapFrame and tip.parent == WorldMapFrame)
+collectgarbage("collect")
+assert(not next(live) and not row.item and not row.link and not row.icon.texture)
 WorldMapFrame:Show()
 assert(not win:IsVisible())
 
@@ -259,5 +274,19 @@ row2.scripts.OnEnter(row2)
 header.scripts.OnDragStart(header)
 click(find("template","UIPanelCloseButton"))
 assert(not win.shown and not tip.shown and not win.scripts.OnUpdate and not win.moving)
-assert(loads == 1 and #objects == allocated, "subsequent clicks recreated catalog or frames")
+collectgarbage("collect")
+assert(not next(live) and #objects == allocated, "subsequent clicks retained lists or recreated frames")
+-- Closing the world map must immediately release data. A fullscreen
+-- transition briefly hides the map and must keep the current selection.
+loot:Open(panel, guide, encounter, {x=500})
+WorldMapFrame.blockWorldMapUpdate = true
+WorldMapFrame:Hide()
+WorldMapFrame:Show()
+WorldMapFrame.blockWorldMapUpdate = nil
+assert(win:IsVisible() and row.item == 1)
+row2.scripts.OnEnter(row2)
+WorldMapFrame:Hide()
+collectgarbage("collect")
+assert(not next(live) and not win.shown and not row2.item and not win.scripts.OnUpdate)
+assert(not row2.icon.texture and not tip.shown and not tip.link and #tip.lines == 0)
 print("Passed lazy loot loading, eligible bosses, shared drops, paging, map zoom, dragging, tooltips and dressing room.")

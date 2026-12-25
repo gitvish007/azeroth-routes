@@ -29,7 +29,7 @@ local floors, points, portals, bars=0,0,0,0
 for id, map in pairs(AzerothRouteInteriors) do
     local layouts=assert(AzerothRouteFloorArt[id])
     assert(#layouts==#map.floors)
-    local nodes=AzerothRouteIndoorPaths[id].nodes
+    local nodes=AzerothRouteLoadIndoorPaths(id).nodes
     for fi, floor in ipairs(map.floors) do
         local a=layouts[fi]
         assert(a[3]>0 and scenes[a[4]],floor.name)

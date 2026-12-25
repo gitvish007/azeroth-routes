@@ -1,18 +1,47 @@
--- The availability index is cheap to check while drawing a floor. Build
--- the item catalog and the UI only on the first eligible right-click.
-local loot, data = {}
+-- The packed NPC index also tells us which pins support right-click.
+local loot, data = {}, AzerothRouteLootData
 AzerothRouteLoot = loot
 local width, pageSize, stride = 388, 8, 50
 local chrome, pager = 94, 32
 local window, title, count, message, pageText, hovered, tip, dragging
 local rows, modes, controls = {}, {}, {}
-local items, page, pages, difficulty, boss
+local items, page, pages, difficulty, npcs, heroicOnly, tryingOn
 
 function loot:HasLoot(encounter)
     for _, npc in ipairs(encounter[5]) do
-        if AzerothRouteLootAvailable[npc] then return true end
+        if data.bosses[npc] then return true end
     end
     return false
+end
+
+-- Expand just the selected difficulty. Preserve order while removing
+-- duplicate rewards on multi-NPC encounters and shared chests.
+function AzerothRouteLoadLootData(npcs, mode)
+    local list, seen = {}, {}
+    local pattern = mode == "heroic" and "|(.*)$" or "^([^|]*)"
+    for _, npc in ipairs(npcs) do
+        local packed = data.bosses[npc]
+        if packed then
+            for token in packed:match(pattern):gmatch("%d+") do
+                local id = tonumber(token)
+                if not seen[id] then list[#list+1], seen[id] = id, true end
+            end
+        end
+    end
+    return list
+end
+
+-- Decode metadata only for visible rows, with no persistent item cache.
+-- A block contains IDs in the same hundred, so this is a bounded lookup.
+function loot:ItemInfo(id)
+    local block = data.items[math.floor(id / 100)]
+    if not block then return end
+    local _, offset = block:find("@" .. id .. "|", 1, true)
+    if not offset then return end
+    local name, quality, slot, icon, level, required, chest =
+        block:match("([^|]+)|(%d+)|([^|]+)|([^|]*)|(%d+)|(%d+)|([^\n]*)", offset + 1)
+    return name, tonumber(quality), slot, icon ~= "" and ("Interface\\Icons\\" .. icon) or nil,
+        tonumber(level), tonumber(required), chest ~= "" and chest or nil
 end
 
 local function label(parent, font, x, y, w, h, align)
@@ -39,30 +68,42 @@ end
 -- quality and levels visible on a fresh install with an empty item cache.
 local function populate(row, id)
     local name, link, quality, level, required, kind, subtype, _, equip, icon = GetItemInfo(id)
-    local fallback = data.items[id] or {}
+    local fallback, rarity, category, image, ilvl, minimum, source = loot:ItemInfo(id)
     local slot = equip and _G[equip]
-    local detail = slot or fallback[3] or subtype or kind or ""
+    local detail = slot or category or subtype or kind or ""
     if slot and subtype and subtype ~= "" and subtype ~= slot and subtype ~= MISCELLANEOUS then
         detail = slot .. "  " .. subtype
     end
     row.item, row.link = id, link
-    row.name = name or fallback[1] or ("Item " .. id)
-    row.quality, row.detail = quality or fallback[2] or 1, detail
-    row.level, row.required = level or fallback[5], required or fallback[6]
-    row.source = fallback[7]
+    row.name = name or fallback or ("Item " .. id)
+    row.quality, row.detail = quality or rarity or 1, detail
+    row.level, row.required = level or ilvl, required or minimum
+    row.source = source
     row.title:SetText(row.name)
     local r, g, b = GetItemQualityColor(row.quality)
     row.title:SetTextColor(r, g, b)
     row.border:SetTexture(r, g, b, .9)
     row.info:SetText(detail)
     row.rank:SetText(row.level and row.level > 1 and ("iLvl " .. row.level) or "")
-    row.icon:SetTexture(icon or fallback[4] or GetItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    row.icon:SetTexture(icon or image or GetItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
+end
+
+local function clearRow(row)
+    if row.item then
+        row.item, row.link, row.name, row.quality, row.detail = nil, nil, nil, nil, nil
+        row.level, row.required, row.source = nil, nil, nil
+        row.title:SetText("")
+        row.info:SetText("")
+        row.rank:SetText("")
+        row.icon:SetTexture(nil)
+    end
+    row:Hide()
 end
 
 local function hideItem()
     if not hovered then return end
     window:SetScript("OnUpdate", nil)
-    if tip:IsOwned(hovered) then tip:Hide() end
+    if tip:IsOwned(hovered) then tip:Hide(); tip:ClearLines() end
     hovered = nil
 end
 
@@ -116,7 +157,7 @@ local function draw()
     pages = math.max(1, math.ceil(#items / pageSize))
     window:SetHeight(chrome + stride * math.max(1, math.min(#items, pageSize)) + (pages > 1 and pager or 0))
     count:SetText(#items .. (#items == 1 and " item" or " items"))
-    message:SetText(#items > 0 and "" or boss.heroic and difficulty == "normal"
+    message:SetText(#items > 0 and "" or heroicOnly and difficulty == "normal"
         and "This boss appears only on Heroic." or "No loot listed for this difficulty.")
     for i, row in ipairs(rows) do
         local id = items[(page - 1) * pageSize + i]
@@ -124,8 +165,7 @@ local function draw()
             populate(row, id)
             row:Show()
         else
-            row.item, row.link = nil, nil
-            row:Hide()
+            clearRow(row)
         end
     end
     if pages > 1 then
@@ -153,19 +193,9 @@ local function wheel(_, direction)
 end
 
 local function selectMode(mode)
-    difficulty, items, page = mode, {}, 1
+    difficulty, items, page = mode, AzerothRouteLoadLootData(npcs, mode), 1
     for name, b in pairs(modes) do
         if mode == name then b:LockHighlight() else b:UnlockHighlight() end
-    end
-    -- Council encounters and shared chests use one skull. Show each reward
-    -- only once even if several members of the encounter can drop it.
-    local seen = {}
-    for _, npc in ipairs(boss[5]) do
-        local entry = data.bosses[npc]
-        local list = entry and entry[mode]
-        for _, id in ipairs(list or {}) do
-            if not seen[id] then items[#items+1], seen[id] = id, true end
-        end
     end
     draw()
 end
@@ -178,16 +208,19 @@ end
 
 local function clickItem(row)
     if not row.link then return end
-    local tryOn = IsModifiedClick("DRESSUP") and IsDressableItem(row.link)
+    tryingOn = IsModifiedClick("DRESSUP") and IsDressableItem(row.link)
     -- Stock 3.3.5 refuses to open side panels over a fullscreen map.
     -- In windowed mode let Blizzard arrange the two panels itself.
-    if tryOn and WorldMapFrame:IsShown() and not UIParent:IsShown()
+    if tryingOn and WorldMapFrame:IsShown() and not UIParent:IsShown()
         and CanOpenPanels() and not UnitIsDead("player") then
         HideUIPanel(WorldMapFrame)
     end
     HandleModifiedItemClick(row.link)
-    if not tryOn or not DressUpFrame:IsShown() or WorldMapFrame:IsShown()
+    if not tryingOn then return end
+    tryingOn = nil
+    if WorldMapFrame:IsShown()
         or window:GetParent() ~= WorldMapFrame or not window:IsShown() then return end
+    if not DressUpFrame:IsShown() then loot:Close(); return end
 
     -- The dressing room replaced the map. Move the same rows and tooltip
     -- to the visible UI so the page and selected difficulty stay intact.
@@ -256,6 +289,13 @@ local function build(panel, pin)
     window:EnableMouseWheel(true)
     window:SetScript("OnMouseWheel", wheel)
     window:SetScript("OnHide", function() stopDrag(); hideItem() end)
+    -- Switching to the outdoor map keeps this frame open. Dismissing
+    -- the map entirely releases the list unless a try-on needs it.
+    WorldMapFrame:HookScript("OnHide", function()
+        if not tryingOn and not WorldMapFrame.blockWorldMapUpdate and window:GetParent() == WorldMapFrame then
+            loot:Close()
+        end
+    end)
     if DressUpFrame then
         DressUpFrame:HookScript("OnHide", function()
             if window:GetParent() == UIParent then loot:Close() end
@@ -327,10 +367,11 @@ end
 
 function loot:Open(panel, guide, encounter, pin)
     if not self:HasLoot(encounter) then return false end
-    data = data or AzerothRouteLoadLootData()
     if not window then build(panel, pin) end
-    boss = encounter
-    title:SetText(boss[1])
+    -- The loot window can outlive an instance preview. Keep only the
+    -- IDs needed by the difficulty buttons, not its encounter record.
+    npcs, heroicOnly = encounter[5], encounter.heroic
+    title:SetText(encounter[1])
     local dual = next(guide.map.variants) ~= nil
     if dual then
         modes.normal:SetText(guide.id == 249 and "10-player" or "Normal")
@@ -341,19 +382,21 @@ function loot:Open(panel, guide, encounter, pin)
         modes.normal:Hide()
         modes.heroic:Hide()
     end
-    selectMode(dual and guide:Difficulty(boss) == 2 and "heroic" or "normal")
+    selectMode(dual and guide:Difficulty(encounter) == 2 and "heroic" or "normal")
     window:Show()
     self:Layout()
     return true
 end
 
 function loot:Close()
-    if not window then return end
+    if not npcs then return end
     hideItem()
     window:Hide()
     if window:GetParent() == UIParent then
         window:SetParent(WorldMapFrame)
         tip:SetParent(WorldMapFrame)
     end
-    boss, items = nil, nil
+    for _, row in ipairs(rows) do clearRow(row) end
+    title:SetText("")
+    npcs, heroicOnly, items = nil, nil, nil
 end

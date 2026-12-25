@@ -430,11 +430,26 @@ function view:Previewing()
     return preview ~= nil
 end
 
+-- WoW keeps the buttons alive. Drop their encounter references when the
+-- preview or visit ends, including pins left over from a larger floor.
+local function releasePins()
+    targetPin = nil
+    if hovered then hideTip() end
+    for _, pin in ipairs(pins) do
+        pin:Hide()
+        pin.boss = nil
+    end
+    if preview then
+        AzerothRouteReleaseEncounters(preview.map)
+        preview = nil
+    end
+end
+
 local function endPreview()
     local redraw = preview.redraw
-    preview = nil
     switch:Hide()
     panel:Hide()
+    releasePins()
     redraw()
 end
 
@@ -663,10 +678,10 @@ end
 
 function view:Close()
     if not panel then return end
-    preview = nil
     closeLoot()
     switch:Hide()
     panel:Hide()
+    releasePins()
     plan:SetScript("OnUpdate", nil)
     if player then player:Hide() end
     scene:SetTexture(nil)

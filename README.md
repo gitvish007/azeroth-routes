@@ -12,7 +12,7 @@ For testing, open [numbered pre-releases](https://github.com/gitvish007/azeroth-
 
 Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection.
 
-**Upgrading from Snapshot 7?** Remove the old `AzerothRoutes_Loot` folder. The new build contains everything in `AzerothRoutes`. The client reads the bundled Lua script at login and builds the item tables and window on your first eligible right-click.
+**Upgrading from Snapshot 7?** Remove the old `AzerothRoutes_Loot` folder. Everything comes in `AzerothRoutes`. Right-click a boss to load its drops. The browser reads item details for the visible page and releases the list when you close it.
 
 At login and after `/reload`, a chat message shows the installed version and the settings and help commands. Type `/aroute` to open your continent map. Click the tracker or type `/aroute next` to open your next stop’s zone map. Type `/aroute help` for the full command list.
 
@@ -209,6 +209,8 @@ The routes track 960 objectives across 879 exploration stops, 58 dungeon entranc
 
 ### Interior data
 
+The add-on keeps a compact directory and packed data in the same folder. A preview reads the encounters on the floors you open. Live guidance builds walking routes and reads terrain as needed for the current visit. Leaving the instance or turning off **Internal maps** releases that navigation data. The outdoor map reuses labels, dots and connectors, so the client can keep some UI objects after you close it.
+
 `AzerothRoutes/InteriorData.lua` groups encounters by instance ID and floor. Each north-up plan in `Interiors/<id>-<floor>.tga` is a transparent 1024 × 512 relief texture drawn from [navigation polygons](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/mmaps). The [artwork build guide](tools/README.md) describes how to regenerate the maps and their placement data. The plans group nearby walkways by encounter and elevation, so stairs, overlapping rooms and some boundaries are approximate. Pins for patrols, random encounters and summons mark a representative location or trigger.
 
 Encounter IDs, entrance locations and boss positions use [AzerothCore world data](https://github.com/azerothcore/azerothcore-wotlk/tree/master/data/sql/base/db_world) and [encounter scripts](https://github.com/azerothcore/azerothcore-wotlk/tree/master/src/server/scripts). Optional coordinate transforms use [WDM map bounds](https://github.com/Trimitor/WDM-patch). The snapshot needs no client patch or external add-on.
@@ -217,4 +219,4 @@ Encounter IDs, entrance locations and boss positions use [AzerothCore world data
 
 [`tools/build-boss-stats.py`](tools/build-boss-stats.py) generates `BossStats.lua` from [AzerothCore creature templates and level data](https://github.com/azerothcore/azerothcore-wotlk/tree/7c830e60a03ba65eb13b4cf6542f3de476f7d049/data/sql/base/db_world). The estimates use each creature’s highest spawn level and a 1× health multiplier. Encounter scripts and server settings can change these values.
 
-`IndoorPaths.lua` links walkable corridors to boss positions and floor transitions. `IndoorFloors.lua` and `IndoorTerrain.lua` store compact walkable-area masks. Karazhan room labels come from [WMOAreaTable](https://github.com/Elwynsiaa/data/blob/cefe45546e001f7745022479912dd140861a3647/dbc/WMOAreaTable.dbc). The minimap displacement approach was inspired by [Zugbonk’s Advanced Maps](https://www.curseforge.com/wow/addons/frosty-zugbonk-advanced-maps).
+`IndoorPaths.lua` links walkable corridors to boss positions and floor transitions. `IndoorFloors.lua` reads walkable areas from `IndoorTerrain.lua`. Karazhan room labels come from [WMOAreaTable](https://github.com/Elwynsiaa/data/blob/cefe45546e001f7745022479912dd140861a3647/dbc/WMOAreaTable.dbc). The minimap displacement approach was inspired by [Zugbonk’s Advanced Maps](https://www.curseforge.com/wow/addons/frosty-zugbonk-advanced-maps).

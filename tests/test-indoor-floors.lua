@@ -2,6 +2,7 @@
 -- the player's chosen boss or a manually inspected floor.
 local root = arg[1] or 'AzerothRoutes/'
 dofile(root .. 'InteriorData.lua')
+dofile(root .. 'IndoorTerrain.lua')
 dofile(root .. 'IndoorFloors.lua')
 dofile(root .. 'IndoorPaths.lua')
 local floors = AzerothRouteIndoorFloors
@@ -50,6 +51,6 @@ assert(floors.Walkable(532, 1, -1996.85, -11040.1), 'service entrance')
 assert(floors.Resolve(532, 0, 0, 9) == 9, 'keep the last floor in an unmapped gap')
 -- Karazhan has a direct connection from floor 3 to the Menagerie.
 assert(floors.Resolve(532, -1908.56, -11169.09, 3) == 5)
-assert(not floors.Resolve(189, west, north, 1))
-assert(not floors.Walkable(189, 1, west, north))
+assert(not floors.Resolve(9999, west, north, 1))
+assert(not floors.Walkable(9999, 1, west, north))
 print('Passed pilot terrain, bridge transitions and overlapping Karazhan floors.')

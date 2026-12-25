@@ -5,8 +5,31 @@ dofile(root..'IndoorPaths.lua')
 dofile(root..'IndoorTerrain.lua')
 dofile(root..'IndoorFloors.lua')
 dofile(root..'IndoorRouting.lua')
-local atlas, graphs = AzerothRouteInteriors, AzerothRouteIndoorPaths
+local atlas = AzerothRouteInteriors
 local route, walkable = AzerothRouteIndoorRouting.Path, AzerothRouteIndoorFloors.Walkable
+
+-- Changing the target should reuse the graph. Its temporary coordinate
+-- and link arrays must be collectable without first leaving the dungeon.
+do
+    local loadPaths, reads = AzerothRouteLoadIndoorPaths, 0
+    local scratch = setmetatable({}, {__mode = 'v'})
+    function AzerothRouteLoadIndoorPaths(id)
+        assert(id == 389)
+        local data = loadPaths(id)
+        reads = reads + 1
+        scratch[1], scratch[2] = data.nodes, data.links
+        return data
+    end
+    local x, y = unpack(atlas[389].floors[1].entry)
+    assert(route(389, 1, x, y, 1, 1))
+    collectgarbage('collect')
+    assert(not next(scratch))
+    assert(route(389, 1, x, y, 1, 2) and reads == 1)
+    AzerothRouteIndoorRouting.Clear()
+    assert(route(389, 1, x, y, 1, 1) and reads == 2)
+    AzerothRouteIndoorRouting.Clear()
+    AzerothRouteLoadIndoorPaths = loadPaths
+end
 
 local maps, nodes, links, bosses, entrances = 0, 0, 0, 0, 0
 local function path(id, fi, x, y, floor, index)
@@ -40,7 +63,7 @@ local function path(id, fi, x, y, floor, index)
 end
 
 for id, map in pairs(atlas) do
-    local graph = assert(graphs[id], map.name)
+    local graph = assert(AzerothRouteLoadIndoorPaths(id), map.name)
     assert(#graph.nodes % 3 == 0 and #graph.targets == #map.floors, map.name)
     maps = maps + 1
     local points = {}
@@ -217,7 +240,7 @@ assert(math.abs(walk(10) - start + 5) < .01 and math.abs(walk(4) - start - 1) < 
 -- Two ends of a Slave Pens gap lie only 2.5 yards apart. The previous
 -- side cannot override a landing even when it is inside the tolerance.
 local function slavePens(k)
-    local nodes = graphs[547].nodes
+    local nodes = AzerothRouteLoadIndoorPaths(547).nodes
     return path(547, 1, nodes[3*k-1], nodes[3*k], 1, 3)
 end
 assert(not slavePens(32).gap and slavePens(31).gap and not slavePens(32).gap)

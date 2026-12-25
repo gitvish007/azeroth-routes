@@ -142,18 +142,21 @@ function guide:Location(saved, kind, stop)
         if name and (name:find(" - ", 1, true) or name == "Upper Blackrock Spire") then stop = name end
         difficulty = level or 1
     end
+    if run and run.id == id and run.difficulty == difficulty then return end
+    -- A teleport can move straight between two instances without an
+    -- outdoor event. Release the previous visit in either case.
+    if run then
+        position.Stop()
+        AzerothRouteInstanceMap:Close()
+        AzerothRoutePointer:Instance(nil, false)
+        AzerothRouteReleaseEncounters(self.map)
+        self.id, self.map, self.boss, self.floor, self.targetFloor, self.targetIndex = nil, nil, nil, nil, nil, nil
+        run, encounters, engaged, settings = nil, nil, nil, nil
+    end
     if not id then
-        if run then
-            position.Stop()
-            AzerothRouteInstanceMap:Close()
-            AzerothRoutePointer:Instance(nil, false)
-            self.id, self.map, self.boss, self.floor, self.targetFloor, self.targetIndex = nil, nil, nil, nil, nil, nil
-            run, encounters, engaged, settings = nil, nil, nil, nil
-        end
         if not kind or saved.internalMaps then saved.instanceRun = nil end
         return
     end
-    if run and run.id == id and run.difficulty == difficulty then return end
     settings, self.id, self.map = saved, id, atlas[id]
     run = saved.instanceRun
     if type(run) ~= "table" or run.id ~= id or run.difficulty ~= difficulty

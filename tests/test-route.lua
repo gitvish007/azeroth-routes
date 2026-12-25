@@ -694,9 +694,9 @@ do
     function GetItemIcon() end
     function GetItemQualityColor() return 1, 1, 1 end
     local loads, loadData = 0, assert(AzerothRouteLoadLootData)
-    function AzerothRouteLoadLootData()
+    function AzerothRouteLoadLootData(...)
         loads = loads + 1
-        return loadData()
+        return loadData(...)
     end
     function LoadAddOn() error("Loot is bundled with AzerothRoutes") end
     function methods:AddLine(s,r,g,b)
@@ -737,6 +737,10 @@ do
     -- Opening it from outside must not start a visit or move the tracker.
     do
         local view = AzerothRouteInstanceMap
+        local floors = AzerothRouteInteriors[48].floors
+        assert(not rawget(floors[1], 'bosses') and not rawget(floors[2], 'bosses'))
+        local original = AzerothRouteLoadIndoorPaths
+        function AzerothRouteLoadIndoorPaths() error('preview must not build a walking graph') end
         local p = outdoorPin('Kalimdor',93)
         assert(p.clicks[3] == 'MiddleButtonUp')
         GameTooltip:ClearLines()
@@ -747,6 +751,8 @@ do
         assert(view:Previewing() and menu.parent:IsVisible() and menu.textValue == 'The pools')
         assert(not guide:Active() and not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.MINIMAP_PING)
         local first = pin('Ghamoo-ra')
+        local weak = setmetatable({first.boss}, {__mode = 'v'})
+        assert(rawget(floors[1], 'bosses') and not rawget(floors[2], 'bosses'))
         assert(not first.parent.scripts.OnUpdate)
         first.scripts.OnEnter(first)
         local tip = table.concat(GameTooltip.lines)
@@ -758,10 +764,13 @@ do
         assert(#entries == 2)
         entries[2].func()
         assert(not menu.textValue:find('pools') and pin('Lorgus Jett'):IsVisible())
+        weak[2] = pin('Lorgus Jett').boss
         fire('WORLD_MAP_UPDATE')
         assert(not p:IsVisible() and view:Previewing() and menu.parent:IsVisible())
         click(button('World map'))
         assert(not view:Previewing() and p:IsVisible() and mapFile == 'Ashenvale')
+        collectgarbage('collect')
+        assert(not next(weak), 'preview pins must release encounters on return to the world map')
         assert(not controls.getInternalMaps() and not AzerothRoutesSettings.instanceRun and loads == 0)
         assert(AzerothRoutesSettings.currentObjective == before)
         waypointIs('Kalimdor',93)
@@ -771,6 +780,8 @@ do
         WorldMapFrame:Hide()
         WorldMapFrame.scripts.OnHide(WorldMapFrame)
         assert(not view:Previewing())
+        assert(not rawget(floors[1], 'bosses') and not rawget(floors[2], 'bosses'))
+        AzerothRouteLoadIndoorPaths = original
         ShowUIPanel(WorldMapFrame)
         assert(not menu.parent:IsShown() and outdoorPin('Kalimdor',93))
     end
@@ -918,8 +929,9 @@ do
     click(switch)
     assert(loot:IsVisible() and panel:IsShown())
     WorldMapFrame:Hide()
+    WorldMapFrame.scripts.OnHide(WorldMapFrame)
     UIParent:Show()
-    assert(not loot:IsVisible(), 'closing the whole map should dismiss loot')
+    assert(not loot:IsShown(), 'closing the whole map should dismiss loot')
     ShowUIPanel(WorldMapFrame)
     assert(not loot:IsShown(), 'a new map session must not reopen old loot')
     checkRagefire(0)
@@ -935,7 +947,7 @@ do
         'a kill must refresh the hovered boss without moving the cursor')
     assert(not table.concat(GameTooltip.lines):find('Defeated') and not table.concat(GameTooltip.lines):find('reopen'))
     click(tara, 'RightButton')
-    assert(loads == 1 and loot:IsShown(), 'defeated bosses retain loot')
+    assert(loads == 2 and loot:IsShown(), 'reopening loot after closing the map loads the selected boss again')
     click(tara)
     assert(not loot:IsShown())
     assert(tara.icon.raidIcon == 7 and guide:Done(tara.boss))
@@ -1038,15 +1050,23 @@ do
     assert(guide:Origin().index == 0 and player.lastAnchor[4] == beforeX)
     command('hide'); assert(not tracker:IsShown())
     command('show'); assert(tracker:IsShown())
+    local previousVisit = setmetatable({guide.boss, guide.map.floors[1].bosses,
+        AzerothRouteIndoorFloors.Rows(389, 1)}, {__mode = 'v'})
     controls.setInternalMaps(false)
     assert(not switch:IsShown() and not panel:IsShown() and not tracker:IsShown())
     assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.MINIMAP_PING and not sampler.scripts.OnUpdate)
+    collectgarbage('collect')
+    assert(not next(previousVisit), 'disabling maps kept the active encounter or terrain in memory')
     controls.setInternalMaps(true)
     assert(panel:IsShown() and tracker:IsShown() and handlers.MINIMAP_PING)
+    previousVisit[1] = guide.boss
+    previousVisit[2] = AzerothRouteIndoorFloors.Rows(389, 1)
     -- Non-pilot maps retain the existing scaled checkpoint click.
     setLocation('ShadowfangKeep', 'Shadowfang Keep', 'party', 'Shadowfang Keep')
     fire('PLAYER_ENTERING_WORLD')
     assert(not guide:Automatic() and player:IsShown() and handlers.MINIMAP_PING)
+    collectgarbage('collect')
+    assert(not next(previousVisit), 'a direct instance change must release the old visit')
     function GetCursorPosition()
         local art = AzerothRouteFloorArt[33][1]
         return 2 * (40 + art[1] + art[3]*.25), 2 * (650 - art[2] - art[3]*.5)
@@ -1203,8 +1223,9 @@ do
     entries = {}
     buildMenu()
     entries[10].func()
+    local beforeLoot = loads
     click(pin('Prince Malchezaar'),'RightButton')
-    assert(loot:IsVisible() and loads == 1 and not guide:Active())
+    assert(loot:IsVisible() and loads == beforeLoot + 1 and not guide:Active())
     WorldMapFrame.blockWorldMapUpdate = true
     WorldMapFrame:Hide()
     WorldMapFrame.scripts.OnHide(WorldMapFrame)

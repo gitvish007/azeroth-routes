@@ -3,8 +3,8 @@ Azeroth Routes 3.16.0-dev — World of Warcraft 3.3.5a (build 12340)
 Install
 Exit WoW. Extract the AzerothRoutes folder into Interface/AddOns/.
 Upgrading from Snapshot 7? Remove the old AzerothRoutes_Loot folder.
-Enable Azeroth Routes at character selection. The loot browser and item
-tables initialize on the first eligible right-click. Login and /reload
+Enable Azeroth Routes at character selection. Right-click a boss to load
+its loot list. Closing the loot window releases the list. Login and /reload
 print the installed version and the settings and help commands in chat.
 
 In game, type /aroute to open your continent map. Click the tracker or type
@@ -151,6 +151,10 @@ Open /aroute options and check Internal maps on any tab. This optional
 feature covers Classic and Burning Crusade dungeons and raids as they
 appear in WoW 3.3.5a, including Onyxia's Lair. Boss pins appear on the
 instance map, keeping the minimap clear.
+
+Previews read encounters as you open each floor. Live navigation loads
+paths and terrain as needed. Leaving the instance or turning off Internal
+maps releases the navigation data.
 
 • Enable Internal maps before entering the portal. Press M inside to see
   the floor plan. World map and Instance map switch views.

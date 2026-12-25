@@ -36,7 +36,7 @@ def atlas(lua):
                 if f.entry then print(id, fi, f.entry[1], f.entry[2]) end
                 for _, b in ipairs(f.bosses) do print(id, fi, b[3], b[4]) end
             end
-            local nodes = AzerothRouteIndoorPaths[id].nodes
+            local nodes = AzerothRouteLoadIndoorPaths(id).nodes
             for i = 1, #nodes, 3 do print(id, nodes[i], nodes[i+1], nodes[i+2]) end
         end
     """

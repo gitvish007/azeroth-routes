@@ -257,6 +257,7 @@ end
 function position.Stop()
     if not active then return end
     active = nil
+    floors.Clear()
     restore(guard)
     driver:SetScript("OnUpdate", nil)
     for _, event in ipairs(events) do driver:UnregisterEvent(event) end

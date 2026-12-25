@@ -1,16 +1,22 @@
 -- No client item cache or AtlasLoot installation is required to inspect the catalog.
 local root = arg[1] or 'AzerothRoutes/'
 dofile(root..'InteriorData.lua')
-assert(not AzerothRouteLootData and not AzerothRouteLootAvailable)
+assert(not AzerothRouteLootData)
 dofile(root..'LootData.lua')
-local available = assert(AzerothRouteLootAvailable)
-assert(not AzerothRouteLootData and not available[11517] and available[17830])
--- The catalog upvalue is still empty before the first request.
-local name, value = debug.getupvalue(AzerothRouteLoadLootData, 1)
-assert(name == 'catalog' and value == nil)
-local catalog = AzerothRouteLoadLootData()
-assert(AzerothRouteLoadLootData() == catalog)
-local bosses, items = catalog.bosses, catalog.items
+dofile(root..'Loot.lua')
+local loot, packed = AzerothRouteLoot, AzerothRouteLootData
+-- Only this test expands every record. The UI reads a single mode and
+-- decodes item fields only for the rows that fit on its current page.
+local bosses, items = {}, {}
+for block, records in pairs(packed.items) do
+    assert(type(records) == 'string')
+    for token in records:gmatch('@(%d+)|') do
+        local id = tonumber(token)
+        assert(math.floor(id/100) == block and not items[id])
+        items[id] = {loot:ItemInfo(id)}
+    end
+end
+assert(not loot:ItemInfo(1) and not loot:ItemInfo(14140))
 local seen, used, count, pins, modes, inventory = {}, {}, 0, 0, 0, 0
 local active, tokens, quests = 0, 0, 0
 local function checkTable(list)
@@ -31,24 +37,27 @@ for _, map in pairs(AzerothRouteInteriors) do
             pins = pins + 1
             local hasLoot = false
             for _, npc in ipairs(boss[5]) do
-                local row = assert(bosses[npc], boss[1])
+                local row = {normal=AzerothRouteLoadLootData({npc}, 'normal'),
+                             heroic=AzerothRouteLoadLootData({npc}, 'heroic')}
+                bosses[npc] = row
                 if boss.heroic then
-                    assert(not row.normal and row.heroic, boss[1])
+                    assert(#row.normal == 0 and #row.heroic > 0, boss[1])
                 else
                     checkTable(row.normal)
                 end
-                if row.heroic then checkTable(row.heroic); modes = modes + 1 end
-                local nonempty = (row.normal and #row.normal > 0) or (row.heroic and #row.heroic > 0)
-                assert(available[npc] == (nonempty or nil), npc)
+                if #row.heroic > 0 then checkTable(row.heroic); modes = modes + 1 end
+                local nonempty = #row.normal > 0 or #row.heroic > 0
+                assert((packed.bosses[npc] ~= nil) == nonempty, npc)
                 if nonempty then hasLoot = true end
                 seen[npc] = true
             end
+            assert(loot:HasLoot(boss) == hasLoot, boss[1])
             if hasLoot then active = active + 1 end
         end
     end
 end
 for npc in pairs(bosses) do assert(seen[npc], npc); count = count + 1 end
-for npc in pairs(available) do assert(seen[npc], npc) end
+for npc, encoded in pairs(packed.bosses) do assert(seen[npc] and type(encoded) == 'string', npc) end
 for id, row in pairs(items) do
     assert(used[id], id)
     inventory = inventory + 1
@@ -56,6 +65,7 @@ for id, row in pairs(items) do
     if row[3] == 'Quest Item' then quests = quests + 1 end
 end
 assert(pins == 364 and active == 361 and count == 395 and modes == 61)
+assert(inventory == 3170 and tokens == 88 and quests == 233)
 local function has(npc, mode, item)
     for _, id in ipairs(bosses[npc][mode]) do if id == item then return true end end
     return false
@@ -69,7 +79,7 @@ assert(has(17830,'normal',24225) and items[24225][1]=='Blood of the Wrathful')
 assert(items[24225][3]=='Quest Item' and #bosses[17830].normal == 1)
 -- No miscellaneous drops for Oggleflint, Bazzalan or Hamhock.
 for _, npc in ipairs({11517,11519,1717}) do
-    assert(not available[npc] and #bosses[npc].normal == 0)
+    assert(not packed.bosses[npc] and #bosses[npc].normal == 0)
 end
 -- Grouped, nested reference, chest, raid-size and Heroic-only rewards.
 assert(has(17308,'normal',24069) and not has(17308,'heroic',24069))
@@ -77,7 +87,7 @@ assert(has(17308,'heroic',27462) and not has(17308,'normal',27462))
 assert(has(17537,'normal',24044) and not has(17537,'heroic',24044))
 assert(has(17537,'heroic',29346) and items[24044][7]=='Reinforced Fel Iron Chest')
 assert(has(19218,'normal',28249) and has(19710,'heroic',28249))
-assert(has(23035,'heroic',32768) and not bosses[23035].normal)
+assert(has(23035,'heroic',32768) and #bosses[23035].normal == 0)
 assert(has(22520,'normal',28747) and items[28747][7]=='Dust Covered Chest')
 assert(has(9039,'normal',11922) and has(12018,'normal',18646))
 assert(has(10184,'normal',49308) and not has(10184,'heroic',49308))
