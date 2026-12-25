@@ -493,7 +493,7 @@ AzerothRouteInteriors = {
          -- Zelemar's Blood Filled Orb 182024 is at -370.133, 162.519 on the lower path.
          encounters = [[
             Oggleflint|0.5802|0.4758|11517||Look in the side cave by Maur Grimtotem's body.
-            Taragaman the Hungerer|0.3812|0.6495|11520||Cross the lava bridges to the central platform. This kill gives dungeon credit.
+            Taragaman the Hungerer|0.3812|0.6495|11520|final|Cross the lava bridges to the central platform. This kill gives dungeon credit.
             Jergosh the Invoker|0.2754|0.8856|11518||Follow the lower path into the cultists' camp.
             Bazzalan|0.3884|0.9000|11519||Follow the ramp up from the camp to the ledge above it.
             Zelemar the Wrathful|0.3589|0.8737|17830|optional,questOnly|The Path of the Adept|Paladin quest summon  •  The Path of the Adept

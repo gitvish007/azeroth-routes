@@ -8,6 +8,7 @@ local guide, routing = AzerothRouteInstances, AzerothRouteIndoorRouting
 local preview
 local panel, switch, plan, terrain, title, menu, heading, objective, status
 local mainFloor, player, followButton, manualFloor, reset
+local floorMeasure, sizedMap, returnX
 local pins, dots = {}, {}
 local width, height = 990, 580
 local left, top, side, scene
@@ -324,6 +325,22 @@ local function drawRoute(fi, x, y)
     else status:SetText("Left-click to route. Right-click for loot.") end
 end
 
+-- Measure once per instance with an unconstrained copy of the menu font.
+-- The stock dropdown reserves 25 pixels for the arrow and 50 outside
+-- the middle section. Switching floors should never move the dropdown.
+local function sizeMenu(context)
+    if sizedMap == context.id then return end
+    sizedMap = context.id
+    local menuWidth = 116
+    for _, floor in ipairs(context.map.floors) do
+        floorMeasure:SetText(floor.name)
+        menuWidth = math.max(menuWidth, math.ceil(floorMeasure:GetStringWidth() or 0) + 32)
+    end
+    UIDropDownMenu_SetWidth(menu, menuWidth)
+    returnX = panel:GetWidth() + 5 - (menuWidth + 50) - 8 - returnButton:GetWidth()
+    returnButton:SetPoint("TOPLEFT", panel, "TOPLEFT", returnX, -10)
+end
+
 local function floorMenu()
     if not preview and not guide:Active() then return end
     local context = preview or guide
@@ -522,14 +539,19 @@ local function build()
     menu = CreateFrame("Frame", "AzerothRoutesFloorMenu", panel, "UIDropDownMenuTemplate")
     -- The stock template adds padding on either side of its visible border.
     menu:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 5, -6)
-    UIDropDownMenu_SetWidth(menu, 116)
+    floorMeasure = menu:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local font = AzerothRoutesFloorMenuText and AzerothRoutesFloorMenuText:GetFontObject()
+    if font then floorMeasure:SetFontObject(font) end
+    floorMeasure:Hide()
     mainFloor = text(panel, 842, 4, 145, 34, "GameFontNormal", gold, "CENTER")
     mainFloor:SetText("Main Floor")
     UIDropDownMenu_Initialize(menu, floorMenu)
-    followButton = box(panel, 109, 23, 709, 10, "Button", "UIPanelButtonTemplate")
+    followButton = box(panel, 109, 23, 244, 10, "Button", "UIPanelButtonTemplate")
     followButton:SetText("Follow player")
     followButton:SetScript("OnClick", function() view:Open() end)
     objective = text(panel, 312, 2, 378, 38, "GameFontNormalLarge", {.38, .94, 1}, "CENTER")
+    objective:ClearAllPoints()
+    objective:SetPoint("CENTER", panel, "TOP", 0, -21)
 
     heading = text(panel, 146, 625, 112, 38, "GameFontHighlightSmall", ivory)
     symbol(icon(panel, "OVERLAY", 266, 644, 21), false, true)
@@ -546,7 +568,7 @@ local function build()
     reset = box(panel, 112, 24, 870, 632, "Button", "UIPanelButtonTemplate")
     reset:SetText("Reset run")
     reset:SetScript("OnClick", function()
-        if preview then return end
+        if preview or not guide:CanReset() then return end
         closeLoot()
         manualFloor = nil
         guide:Reset()
@@ -629,13 +651,14 @@ function view:Refresh()
     if #context.map.floors > 1 then
         mainFloor:Hide()
         menu:Show()
-        -- Keep the full floor names in the list, even for long wing names.
+        sizeMenu(context)
         UIDropDownMenu_SetText(menu, context:FloorLabel(context.floor))
     else
         menu:Hide()
         mainFloor:Show()
     end
     if not preview and manualFloor then followButton:Show() else followButton:Hide() end
+    title:SetWidth(followButton:IsShown() and 218 or 286)
     local n, total, done = 0, 0, 0
     targetPin = nil
     for i, encounter in ipairs(floor.bosses) do
@@ -668,9 +691,12 @@ function view:Refresh()
         return
     end
     reset:Show()
+    if guide:CanReset() then reset:Enable() else reset:Disable() end
     heading:SetText(("%d / %d defeated"):format(done, total))
     local target = guide:Entrance() and "Entrance" or (boss and boss[1])
-    objective:SetWidth(returnButton:IsShown() and 302 or 378)
+    local halfWidth = followButton:IsShown() and 140 or 189
+    if returnButton:IsShown() then halfWidth = math.min(halfWidth, returnX - panel:GetWidth()/2 - 8) end
+    objective:SetWidth(2 * math.max(80, halfWidth))
     objective:SetText(target or "")
     drawPlayer(fi, x, y, facing)
     drawRoute(fi, x, y)

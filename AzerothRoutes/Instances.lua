@@ -65,12 +65,12 @@ function guide:Automatic() return run ~= nil and position.Pilot(run.id) end
 function guide:Entrance() return self.targetIndex == 0 end
 
 -- The tracker labels its destination even while the player previews
--- another floor. Use the same compact name as the map's dropdown.
+-- another floor. Use the same full name as the map's dropdown.
 function guide:FloorLabel(fi)
     local floor = self.map and self.map.floors[fi]
     if not floor then return end
     if #self.map.floors == 1 then return "Main Floor" end
-    return #floor.name <= 14 and floor.name or "Floor " .. fi
+    return floor.name
 end
 
 -- The entrance used to start this visit survives checkpoint and kill
@@ -90,6 +90,7 @@ function guide:PlayerPosition()
 end
 function guide:Available(boss) return not boss.heroic or run.difficulty == 2 end
 function guide:Done(boss) return run.done[boss[5][1]] == true end
+function guide:CanReset() return run ~= nil and next(run.done) == nil end
 
 local function setEntry(wing)
     run.wing = wing
@@ -99,32 +100,53 @@ local function setEntry(wing)
     run.origin = point and {floor = floor, index = 0, x = point[1], y = point[2]}
 end
 
-local function nextTarget()
+local function nextTarget(defeated)
     if run.entrance then return run.entrance, 0 end
-    local selected
+    local first, selected, final, last, remaining
     for fi, floor in ipairs(guide.map.floors) do
         local wing = wingFor(run.id, fi)
         if wing == run.wing or wing == 0 then
-            for bi, boss in ipairs(floor.bosses) do
-                if guide:Available(boss) and not guide:Done(boss) then
-                    if run.selected == boss[5][1] then return fi, bi, boss end
-                    if not selected and not boss.optional then selected = {fi, bi, boss} end
+            for _, boss in ipairs(floor.bosses) do
+                if guide:Available(boss) then
+                    local key = boss[5][1]
+                    local required = not boss.optional and not boss.questOnly
+                    if required then last = key end
+                    if boss.final then final = key end
+                    if not guide:Done(boss) then
+                        if not boss.questOnly then remaining = true end
+                        if required and not first then first = encounters[key] end
+                        if run.selected == key then selected = encounters[key] end
+                    end
                 end
             end
         end
     end
+    -- The last required encounter normally ends a wing. A route can
+    -- continue past its designated finale, e.g. Taragaman in Ragefire.
+    final = final or last
+    -- The finishing kill supersedes an earlier selection. A skull chosen
+    -- afterwards stays selected until killed, even through a UI reload.
+    local finishingKill = defeated and (defeated == final or not remaining)
+    if selected and not finishingKill then
+        return selected.floor, selected.index, selected.boss
+    end
     run.selected = nil
-    if selected then return unpack(selected) end
+    if not remaining or run.done[final] then
+        run.entrance = guide:ExitFloor()
+        return run.entrance, 0
+    end
+    if first then return first.floor, first.index, first.boss end
 end
 
-local function refresh(focus)
-    guide.targetFloor, guide.targetIndex, guide.boss = nextTarget()
+local function refresh(focus, defeated)
+    guide.targetFloor, guide.targetIndex, guide.boss = nextTarget(defeated)
     if focus and guide.targetFloor then guide.floor = guide.targetFloor end
     AzerothRoutePointer:Instance(guide, settings.enabled)
     AzerothRouteInstanceMap:Refresh()
 end
 
 function guide:Reset()
+    if not self:CanReset() then return end
     run.done, run.kills, run.selected, run.entrance, engaged = {}, {}, nil, nil, {}
     setEntry(run.wing)
     self.floor = run.wing
@@ -255,11 +277,10 @@ function guide:CombatLog(_, event, _, _, flags, dest)
     local boss, fi = info.boss, info.floor
     local key = boss[5][1]
     run.done[key] = true
-    if run.selected == key then run.selected = nil end
     if position.Encounter(fi, boss) and not self:Automatic() then
         run.origin = {floor = fi, index = info.index, x = boss[3], y = boss[4]}
     end
-    refresh(true)
+    refresh(true, key)
 end
 
 -- The world axes in the client data are west and north. Only use live

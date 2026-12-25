@@ -57,7 +57,7 @@ local function inside(x, y)
     assert(x >= 0 and x <= 1 and y >= 0 and y <= 1, 'position outside floor')
 end
 reload()
-assert(not guide:Active())
+assert(not guide:Active() and not guide:CanReset())
 
 -- Each instance must resolve by its stock name without a numeric ID. Verify
 -- every image, position, NPC and variant in the shipped atlas.
@@ -92,6 +92,20 @@ for id, map in pairs(atlas) do
     for variant, npc in pairs(map.variants) do
         assert(npcs[npc] and not npcs[variant], 'unknown or duplicate variant '..variant)
     end
+    -- Completing the automatic sequence should always produce a valid
+    -- return portal, without needing any optional summons or rare spawns.
+    assert(guide:CanReset())
+    while guide.boss do
+        local nextBoss = guide.boss
+        assert(not nextBoss.optional and not nextBoss.questOnly and not guide:Done(nextBoss))
+        for _, npc in ipairs(nextBoss[5]) do kill(npc) end
+        assert(guide:Done(nextBoss) and not guide:CanReset(), nextBoss[1])
+        if guide:Entrance() then
+            assert(AzerothRouteDungeonRuns.IsCreditBoss(id, nextBoss), nextBoss[1])
+        end
+    end
+    assert(guide:Entrance() and guide.targetFloor == 1 and guide:ExitFloor() == 1, map.name)
+    guide:Location(saved, nil)
 end
 assert(maps == 50 and floors == 113 and encounters == 364, 'incomplete catalog')
 
@@ -127,7 +141,19 @@ for count, guid in ipairs({'0xF130002D0000BE42', '0xF130002CFF00BE6E',
         if guide:Done(boss) then done = done + 1 end
     end
     assert(done == count, 'Ragefire run should retain '..count..' kills')
-    if count < 3 then target(11517) end
+    assert(guide:Entrance() and not guide:CanReset(), 'return after Taragaman, regardless of kill order')
+    guide:Reset()
+    assert(guide:Done(ragefire.bosses[2]) and guide:Entrance(), 'a reset cannot erase confirmed defeats')
+    if count == 1 then
+        guide:Target(1, 4)
+        reload()
+        target(11519)
+    elseif count == 3 then
+        -- The final non-quest kill should return us to the entrance
+        -- even when tracking the optional quest summon at the time.
+        guide:Target(1, 5)
+        target(17830)
+    end
 end
 assert(not guide.boss and not guide:Direction(), 'required Ragefire bosses defeated')
 assert(not guide:Done(ragefire.bosses[5]) and ragefire.bosses[5].optional)
@@ -146,6 +172,42 @@ guide:Location(saved, nil)
 assert(not guide:Entrance() and not guide:ExitFloor() and not guide:Distance(1, 0))
 enter('Ragefire Chasm')
 target(11517)
+assert(guide:CanReset())
+kill(17830)
+assert(not guide:CanReset() and not guide:Entrance(), 'a quest kill locks reset but does not finish a run')
+target(11517)
+
+-- Backfill the return destination for a visit saved by an older build.
+saved.instanceRun.done[11520] = true
+reload()
+assert(guide:Entrance() and not guide:CanReset())
+
+-- The final kill can be the first one observed after joining a party.
+-- Connected wings share the original portal. Separate wings use their own.
+for _, case in ipairs({
+    {'Blackrock Spire', 'Lower Blackrock Spire', 9568, 1},
+    {'Blackrock Spire', 'Upper Blackrock Spire', 10363, 1},
+    {'Maraudon', 'Maraudon Purple', 12201, 2},
+    {'Stratholme', 'Stratholme Service', 10440, 2},
+    {'Scarlet Monastery', 'Scarlet Monastery Library', 6487, 2},
+    {'Dire Maul', 'Dire Maul West', 11486, 3},
+    {'Dire Maul', 'Dire Maul North', 11501, 5},
+}) do
+    guide:Location(saved, nil)
+    enter(case[1], 1, case[2])
+    kill(case[3])
+    assert(guide:Entrance() and guide.targetFloor == case[4] and not guide:CanReset(), case[2])
+end
+enter('Scholomance')
+kill(10508)
+assert(not guide:Entrance(), 'Ras is required for credit but does not end this route')
+kill(1853)
+assert(guide:Entrance())
+enter('Dire Maul', 1, 'Dire Maul West')
+kill(11496)
+assert(not guide:Entrance(), 'the prince follows Immol\'thar in the west wing')
+kill(11486)
+assert(guide:Entrance() and guide.targetFloor == 3)
 
 -- An ordinary floor preview leaves navigation alone. Switching wings changes
 -- the route, and even optional encounters can be selected explicitly.
@@ -156,8 +218,8 @@ guide:TargetEntrance(2)
 assert(not guide:Entrance() and not guide:Distance(2, 0), 'no portal on floor two')
 guide:Browse(2)
 assert(guide.floor == 2 and guide.targetFloor == 1)
-assert(guide:FloorLabel(2) == 'Ramparts' and guide:FloorLabel(1) == 'Floor 1')
-assert(detail():match('^Floor 1    %d+yd$'), 'long target floor name uses the dropdown fallback')
+assert(guide:FloorLabel(2) == 'Ramparts' and guide:FloorLabel(1) == 'Prison and courtyard')
+assert(detail():match('^Prison and courtyard    %d+yd$'), 'tracker uses the full floor name')
 guide:Open()
 assert(view.open and guide.floor == 1)
 kill(3914)
@@ -170,7 +232,7 @@ guide:Checkpoint(springvale[3], springvale[4])
 guide:TargetEntrance()
 local back = guide:Distance(guide:ExitFloor(), 0)
 assert(guide:Entrance() and guide:PlayerPosition() == 2 and guide.targetFloor == 1)
-assert(back == 536 and detail() == 'Floor 1    '..back..'yd', 'return distance uses measured landings')
+assert(back == 536 and detail() == 'Prison and courtyard    '..back..'yd', 'return distance uses measured landings')
 enter('Stratholme')
 local fi, x, y = guide:PlayerPosition()
 guide:TargetEntrance(2)
@@ -200,12 +262,14 @@ target(3976)
 reload()
 target(3976)
 kill(3976)
-assert(guide:Done(atlas[189].floors[4].bosses[2]) and not guide.boss, 'both kills across reload')
+assert(guide:Done(atlas[189].floors[4].bosses[2]) and guide:Entrance(), 'both kills across reload')
 kill(3976)
 assert(guide:Done(atlas[189].floors[4].bosses[2]) and not guide.boss, 'duplicate kill keeps the encounter closed')
 guide:Reset()
-assert(guide.floor == 4 and guide:Origin().index == 0 and not next(saved.instanceRun.kills))
+assert(guide.targetFloor == 4 and saved.instanceRun.kills[3976] and not guide:CanReset())
 guide:Browse(2)
+assert(guide:Entrance() and guide.targetFloor == 4)
+guide:Target(2, 1)
 target(3974)
 
 -- Group-tagged damage followed by death advances a boss once. An unrelated
@@ -239,7 +303,7 @@ target(17537)
 kill(18434)
 target(17537)
 kill(18432)
-assert(not guide.boss and not guide:Direction())
+assert(guide:Entrance() and guide.targetFloor == 1 and not guide.boss)
 
 enter('Sethekk Halls')
 local anzu = guide.map.floors[2].bosses[1]

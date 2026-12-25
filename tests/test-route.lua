@@ -689,6 +689,9 @@ do
     function methods:SetOwner(owner) self.owner = owner end
     function methods:IsOwned(owner) return self.owner == owner end
     function methods:EnableMouse(value) self.mouse = value end
+    function methods:Disable() self.disabled = true end
+    function methods:Enable() self.disabled = false end
+    function methods:GetStringWidth() return #(self.textValue or '') * 6.25 end
     function methods:GetParent() return self.parent end
     function GetItemInfo() end
     function GetItemIcon() end
@@ -833,6 +836,7 @@ do
         local before = AzerothRoutesSettings.currentObjective
         click(p,'MiddleButton')
         assert(view:Previewing() and menu.parent:IsVisible() and menu.textValue == 'The pools')
+        assert(menu.lastAnchor[1] == 'TOPRIGHT' and menu.menuWidth == 116)
         assert(not guide:Active() and not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.MINIMAP_PING)
         local first = pin('Ghamoo-ra')
         local weak = setmetatable({first.boss}, {__mode = 'v'})
@@ -899,7 +903,6 @@ do
     end
     assert(single and single.kind == 'Font' and single:IsShown())
     assert(single.lastAnchor[4] >= 840 and single.lastAnchor[5] >= -10)
-    assert(menu.lastAnchor[1] == 'TOPRIGHT' and menu.menuWidth <= 125)
     local switch = button('World map')
     local plan = pin('Oggleflint').parent
     assert(plan.clicks[1] == 'LeftButtonUp' and plan.clicks[2] == 'RightButtonUp')
@@ -935,7 +938,7 @@ do
                     art = o.allPoints == plan and o.layer == 'ARTWORK'
                 elseif o.textureFile == [[Interface\AddOns\AzerothRoutes\SceneEmber]] then
                     backdrop = o
-                elseif o.kind == 'Font' and o.lastAnchor and o.lastAnchor[4] == 312 then
+                elseif o.kind == 'Font' and o.lastAnchor and o.lastAnchor[1] == 'CENTER' and o.lastAnchor[3] == 'TOP' then
                     objective = o.textValue == (guide:Entrance() and 'Entrance' or guide.boss and guide.boss[1] or '')
                 elseif o.boss then
                     rowCount = rowCount + 1
@@ -951,8 +954,18 @@ do
         assert(plan.width == 990 and plan.height == 580)
         assert(objective, 'the center label must show the current name only')
         assert(art and counter and rowCount == 0 and pinCount == 5 and button('Reset run'))
-        if done < 4 then assert(dotCount > 0, 'no route for '..guide.boss[1]) end
-        if done == 4 then assert(dotCount == 0 and objective) end
+        assert(button('Reset run').disabled == (done > 0))
+        if guide.boss then assert(dotCount > 0, 'no route for '..guide.boss[1])
+        else assert(guide:Entrance() and trackerText('Entrance')) end
+    end
+    local function newRagefireVisit()
+        setLocation('Ogrimmar', 'Orgrimmar')
+        fire('PLAYER_ENTERING_WORLD')
+        assert(not guide:Active() and not AzerothRoutesSettings.instanceRun)
+        setLocation('Ragefire', 'Ragefire Chasm', 'party', 'Ragefire Chasm')
+        fire('PLAYER_ENTERING_WORLD')
+        checkRagefire(0)
+        pointerIs('Oggleflint')
     end
     checkRagefire(0)
     local portal, focus, legend, gate
@@ -969,6 +982,8 @@ do
     assert(#GameTooltip.lines == 1 and GameTooltip.lines[1] == 'Entrance 0yd')
     click(portal)
     assert(guide:Entrance() and trackerText("Entrance") and portal.selected:IsShown() and focus.textValue == "Entrance")
+    click(button('Reset run'))
+    pointerIs('Oggleflint')
     local summon = pin('Zelemar the Wrathful')
     assert(summon.quest and summon.quest:IsShown() and summon.quest.textValue == '!')
     summon.scripts.OnEnter(summon)
@@ -1036,24 +1051,30 @@ do
     assert(table.concat(GameTooltip.lines):find('Left%-click to route'))
     kill(11520)
     checkRagefire(1)
-    pointerIs('Oggleflint')
+    pointerIs('Entrance')
+    assert(portal.selected:IsShown() and focus.textValue == 'Entrance')
     assert(guide:Origin().index == 0 and tara.icon.raidIcon == 7 and tara.icon.width >= 36)
     assert(GameTooltip:IsOwned(tara) and GameTooltip:IsShown() and not table.concat(GameTooltip.lines):find('Left%-click to route'),
         'a kill must refresh the hovered boss without moving the cursor')
     assert(not table.concat(GameTooltip.lines):find('Defeated') and not table.concat(GameTooltip.lines):find('reopen'))
     click(tara, 'RightButton')
     assert(loads == 2 and loot:IsShown(), 'reopening loot after closing the map loads the selected boss again')
+    click(button('Reset run'))
+    assert(guide:Entrance() and loot:IsShown(), 'disabled reset must leave the destination and loot alone')
     click(tara)
     assert(not loot:IsShown())
     assert(tara.icon.raidIcon == 7 and guide:Done(tara.boss))
     checkRagefire(1)
+    pointerIs('Entrance')
+    click(oggle)
     pointerIs('Oggleflint')
     kill(11517)
     checkRagefire(2)
-    pointerIs('Jergosh')
+    pointerIs('Entrance')
     assert(guide:Origin().index == 0 and oggle.icon.raidIcon == 7)
     click(button('Reset run'))
-    checkRagefire(0)
+    checkRagefire(2)
+    newRagefireVisit()
     click(switch)
     assert(not panel:IsShown() and WorldMapFrame:IsShown() and switch.textValue == 'Instance map')
     click(switch)
@@ -1083,7 +1104,8 @@ do
     kill(11518)
     assert(guide:Done(b.boss))
     pointerIs('Oggleflint')
-    click(button('Reset run'))
+    checkRagefire(1)
+    newRagefireVisit()
     assert(plan == b.parent)
     local player
     for _, o in ipairs(objects) do
@@ -1145,14 +1167,15 @@ do
     assert(player.lastAnchor[4] > priorX and tracker:IsShown(), 'passive movement drives the map arrow')
     click(plan)
     assert(guide:Origin().index == 0 and not trackerText('Floor 1  •  From checkpoint'))
-    local beforeX = player.lastAnchor[4]
     kill(guide.boss[5][1])
     pointerIs('Taragaman')
     checkRagefire(1)
-    for count = 2, 4 do
-        kill(guide.boss[5][1])
-        checkRagefire(count)
+    -- Finish the four non-quest bosses with no click on the portal.
+    for index, id in ipairs({11518, 11519, 11520}) do
+        kill(id)
+        checkRagefire(index + 1)
     end
+    assert(guide:Entrance() and focus.textValue == 'Entrance' and portal.selected:IsShown())
     click(switch)
     panel.scripts.OnHide(panel)
     assert(terrain.textureFile == nil and backdrop.textureFile == nil)
@@ -1162,12 +1185,11 @@ do
     panel.scripts.OnHide(panel)
     ShowUIPanel(WorldMapFrame)
     checkRagefire(4)
-    click(portal)
     assert(guide:Entrance() and trackerText("Entrance"), 'return after clearing')
     click(button('Reset run'))
-    checkRagefire(0)
-    pointerIs('Oggleflint')
-    assert(guide:Origin().index == 0 and player.lastAnchor[4] == beforeX)
+    checkRagefire(4)
+    newRagefireVisit()
+    assert(guide:Origin().index == 0)
     command('hide'); assert(not tracker:IsShown())
     command('show'); assert(tracker:IsShown())
     local previousVisit = setmetatable({guide.boss, guide.map.floors[1].bosses,
@@ -1197,10 +1219,12 @@ do
     click(plan)
     assert(math.abs(guide:Origin().x-.25)<.001 and math.abs(guide:Origin().y-.5)<.001)
     local _, label = guide:Direction()
-    assert(label:match('^Floor 1    %d+yd$') and trackerText(label))
+    assert(label:match('^Prison and courtyard    %d+yd$') and trackerText(label))
     setLocation('Karazhan', 'Karazhan', 'raid', 'Karazhan')
     fire('PLAYER_ENTERING_WORLD')
     assert(menu:IsShown() and not single:IsShown())
+    assert(menu.textValue == "Stables and Servants' Quarters" and menu.menuWidth > 200)
+    local karaWidth = menu.menuWidth
     entries = {}
     buildMenu()
     assert(#entries == 10 and entries[10].text:find('Netherspace'))
@@ -1210,7 +1234,7 @@ do
     click(button('Entrance'))
     assert(guide:Entrance() and guide.floor == 1 and portal.selected:IsShown())
     entries[10].func()
-    assert(menu.textValue == guide.map.floors[10].name)
+    assert(menu.textValue == guide.map.floors[10].name and menu.menuWidth == karaWidth)
     for _, o in ipairs(objects) do
         if o.parent == plan and o.boss and o:IsShown() then
             assert(o.boss == guide.map.floors[10].bosses[o.index], 'skull leaked from a different floor')
@@ -1248,7 +1272,17 @@ do
             guide:Browse(fi)
             assert(menu:IsShown() == (#map.floors > 1) and single:IsShown() == (#map.floors == 1))
             if menu:IsShown() then
-                assert(menu.textValue == guide:FloorLabel(fi))
+                assert(menu.textValue == floor.name and menu.textValue == guide:FloorLabel(fi))
+                local longest = 0
+                for _, f in ipairs(map.floors) do longest = math.max(longest, #f.name * 6.25) end
+                assert(menu.menuWidth - 25 >= longest, map.name)
+                if not floor.entry then
+                    local back = button('Entrance')
+                    local edge = back.lastAnchor[4]
+                    assert(edge + back:GetWidth() <= panel:GetWidth() + 5 - menu.menuWidth - 50, map.name)
+                    assert(edge >= (panel:GetWidth() + focus:GetWidth()) / 2 + 6, map.name)
+                end
+                if id == 43 and fi == 2 then assert(menu.textValue == "Serpent's Overlook") end
                 entries = {}
                 buildMenu()
                 assert(#entries == #map.floors and entries[fi].checked and entries[fi].text == floor.name)
@@ -1327,7 +1361,14 @@ do
         click(switch)
         command('kalimdor')
         click(outdoorPin('Kalimdor',200),'MiddleButton')
-        assert(menu.textValue == 'Floor 3', 'Dire Maul West starts on the third floor')
+        assert(menu.textValue == 'West • capital gardens', 'Dire Maul West starts on the third floor')
+        click(switch)
+        click(outdoorPin('Kalimdor',18),'MiddleButton')
+        entries = {}
+        buildMenu()
+        local width = menu.menuWidth
+        entries[2].func()
+        assert(menu.textValue == "Serpent's Overlook" and width == menu.menuWidth and width > 116)
         click(switch)
         command('northrend')
         local landmark = outdoorPin('Northrend',131)

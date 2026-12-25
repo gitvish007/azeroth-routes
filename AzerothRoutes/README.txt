@@ -77,7 +77,8 @@ Click the tracker or type /aroute next to open the target’s zone map. The gold
 map number identifies the current target. Hover a number for its status,
 coordinates and travel notes. Zone and continent maps show unfinished stops,
 including queued repeats, with their original numbers. An alternate entrance
-marked + appears while its dungeon is pending.
+marked + appears while its dungeon is pending. On zone maps, numbers move
+clear of the controls and other labels. Dots stay at the actual locations.
 
 Move or recover the navigation window
 The tracker starts locked. Clear Lock position in settings or type
@@ -182,8 +183,11 @@ maps releases the navigation data.
 • Ctrl-click gear to try it on. If the dressing room replaces the map,
   the loot list keeps its page and difficulty so you can try more items.
   Closing the dressing room closes the detached list.
-• Click the emerald arch to return. Hover to see Entrance 100yd. On floors
-  without a portal, click Entrance at the top. Click a living boss to resume.
+• The guide routes you to the entrance after you defeat the final boss
+  of your route or clear all non-quest bosses. In Ragefire Chasm, killing
+  Taragaman starts the return. Click a living boss to continue the run.
+  To leave early, click the emerald arch or use Entrance at the top on
+  floors without a portal. Hover over the arch to see Entrance 100yd.
 • Violet help text explains quest summons. In Ragefire Chasm, the skull
   with a gold ! near Jergosh marks the Blood Filled Orb for the
   Paladin quest The Path of the Adept. Zelemar is an optional summon.
@@ -193,19 +197,20 @@ maps releases the navigation data.
 • An X appears automatically when your combat log confirms a defeat. The
   counter tracks this visit separately from permanent achievements. Marks
   stay local. The add-on cannot import kills from before you joined.
-• Cyan dots follow mapped corridors. Amber dots indicate direction across
-  an uncertain connection. Watch for locked doors and obstacles. The
-  tracker arrow points toward the boss.
+• Cyan dots follow mapped corridors. Amber dots indicate direction when
+  the path is uncertain. A short amber line near a boss can mean that
+  walkways overlap. Check your elevation and watch for obstacles.
 • The top right shows Main Floor on single-floor maps. On larger maps,
-  use the dropdown there to choose a floor or wing. Select a skull to
-  route to that boss. The blue heading only shows your destination.
+  the dropdown fits the longest floor name. Choose a floor or wing and
+  select a skull to route there. The blue heading shows your destination.
   Choose Follow player or reopen the map to return to your floor.
   For separate entrances, choose the wing you entered.
 • Right-click empty map space to step back one floor in the dropdown.
   From the first floor or Main Floor, this returns to the world map.
   Your route and boss progress stay the same.
-• Reset run clears this visit's boss marks. Leaving the instance clears
-  them too. Using /reload inside the same instance preserves them.
+• Reset run restarts guidance until you defeat your first boss. It then
+  stays disabled for this visit. Using /reload preserves your boss marks.
+  Leaving the instance clears them.
 
 Movement and positioning
 • Main Floor    100yd shows the floor and approximate range. In larger
