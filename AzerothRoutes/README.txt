@@ -170,7 +170,8 @@ maps releases the navigation data.
   then Moroes. To skip Attumen, choose Banquet Hall in the dropdown and
   left-click Moroes. Attumen stays available. From the stables, follow
   the dots back through the Gatehouse and up the main stairs. The Grand
-  Ballroom is on the Banquet Hall map.
+  Ballroom is on the Banquet Hall map. Keep climbing when the floor
+  changes. The arrow guides you to the landing first.
 • Hover over a skull for distance, a portrait and maximum health and mana.
   The map and tracker show a boss or creature icon when the model is
   unavailable. Values like 1.4k mean about 1,400. When live stats are
@@ -203,7 +204,12 @@ maps releases the navigation data.
   The guide checks the combat log and any named kills available from the
   lockout prompt or saved instance. A total alone can't identify the bosses.
   If a kill is missing, target the boss's corpse or move your cursor over it.
-  Marks apply to this visit and leave achievement credit unchanged.
+  If the body is gone, left-click the next boss to keep going. Choosing a
+  boss leaves kill and achievement credit unchanged.
+• When the server confirms the same active raid or dungeon save, the guide
+  restores this character's confirmed kills and any living boss you selected.
+  Normal and Heroic runs and different raid sizes stay separate. Without a
+  server save, progress lasts for the visit.
 • Cyan dots follow mapped corridors. Amber dots indicate direction when
   the path is uncertain. A short amber line near a boss can mean that
   walkways overlap. Check your elevation and watch for obstacles.
@@ -217,9 +223,8 @@ maps releases the navigation data.
 • Right-click empty map space to step back one floor in the dropdown.
   From the first floor or Main Floor, this returns to the world map.
   Your route and boss progress stay the same.
-• Reset run restarts guidance until you defeat your first boss. It then
-  stays disabled for this visit. Using /reload preserves your boss marks.
-  Leaving the instance clears them.
+• Reset run restarts guidance until the first confirmed or restored boss
+  defeat. Using /reload preserves your boss marks.
 
 Movement and positioning
 • Main Floor    100yd shows the floor and approximate range. In larger

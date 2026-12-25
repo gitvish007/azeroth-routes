@@ -388,7 +388,9 @@ function pointer:Initialize(savedSettings, onClick)
                 if instance.boss.summon then GameTooltip:AddLine(instance.boss.summon, .88, .65, 1, true) end
                 AzerothRouteBossInfo.Add(GameTooltip, instance, instance.boss)
                 if instance:Automatic() then
-                    GameTooltip:AddLine("The arrow points toward the boss.", 1, 0.87, 0.58, true)
+                    local hint = instance.id == 532 and "On the Gatehouse stairs, follow the arrow to the landing."
+                        or "The arrow points toward the boss."
+                    GameTooltip:AddLine(hint, 1, 0.87, 0.58, true)
                 else
                     GameTooltip:AddLine("Click empty terrain on the map to correct your position.", 1, 0.87, 0.58, true)
                 end

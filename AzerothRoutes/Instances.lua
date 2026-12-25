@@ -5,7 +5,7 @@ AzerothRouteInstances = guide
 local atlas, runs = AzerothRouteInteriors, AzerothRouteDungeonRuns
 local position = AzerothRouteIndoorPosition
 local livePosition
-local settings, run, encounters, engaged
+local settings, run, encounters, engaged, lockout
 local names = {
     stockades = 34, stormwindstockade = 34, stormwindstockades = 34,
     sunkentemple = 109, lowerblackrockspire = 229, upperblackrockspire = 229,
@@ -154,11 +154,52 @@ local function nextTarget(defeated)
     if first then return first.floor, first.index, first.boss end
 end
 
+-- Copy only confirmed encounters and the chosen skull. No coordinates,
+-- incomplete fights, automatic targets or entrance routes survive an exit.
+local function rememberProgress()
+    if not lockout then return end
+    for key in pairs(run.done) do lockout.done[key] = true end
+    lockout.selected = run.selected
+end
+
 local function refresh(focus, defeated)
     guide.targetFloor, guide.targetIndex, guide.boss = nextTarget(defeated)
     if focus and guide.targetFloor then guide.floor = guide.targetFloor end
+    rememberProgress()
     AzerothRoutePointer:Instance(guide, settings.enabled)
     AzerothRouteInstanceMap:Refresh()
+end
+
+-- The saved-instance list contains a stable identity even on clients
+-- that only provide individual names during the initial lock warning.
+function guide:BindLockout(key, reset)
+    if not key then lockout = nil; return end
+    local now = time()
+    local cache = settings.instanceLockouts
+    local record = cache[key]
+    local changed = false
+    if run.lockID and (run.lockID ~= key or run.lockExpires <= now) then
+        -- A relog or a reset can replace the save without an outdoor event.
+        run.done, run.kills, run.selected, run.entrance, engaged = {}, {}, nil, nil, {}
+        changed = true
+    end
+    run.lockID, run.lockExpires = key, now + reset
+    if not record or record.expires <= now then
+        record = {done = {}}
+        cache[key] = record
+    end
+    record.expires = run.lockExpires
+    if lockout == record then return end
+    lockout = record
+    for npc, dead in pairs(record.done) do
+        if dead == true and encounters[npc] and not run.done[npc] then
+            run.done[npc], changed = true, true
+        end
+    end
+    if not run.selected and not run.entrance and encounters[record.selected] and not run.done[record.selected] then
+        run.selected, changed = record.selected, true
+    end
+    if changed then refresh(true) else rememberProgress() end
 end
 
 function guide:Reset()
@@ -191,15 +232,24 @@ function guide:Location(saved, kind, stop)
         AzerothRoutePointer:Instance(nil, false)
         AzerothRouteReleaseEncounters(self.map)
         self.id, self.map, self.boss, self.floor, self.targetFloor, self.targetIndex = nil, nil, nil, nil, nil, nil
-        run, encounters, engaged, settings = nil, nil, nil, nil
+        run, encounters, engaged, settings, lockout = nil, nil, nil, nil, nil
     end
     if not id then
         if not kind or saved.internalMaps then saved.instanceRun = nil end
         return
     end
     settings, self.id, self.map = saved, id, atlas[id]
+    if type(saved.instanceLockouts) ~= "table" then saved.instanceLockouts = {} end
+    local now = time and time() or 0
+    for key, record in pairs(saved.instanceLockouts) do
+        if type(record) ~= "table" or type(record.done) ~= "table"
+           or type(record.expires) ~= "number" or record.expires <= now then
+            saved.instanceLockouts[key] = nil
+        end
+    end
     run = saved.instanceRun
     if type(run) ~= "table" or run.id ~= id or run.difficulty ~= difficulty
+       or (run.lockID and (type(run.lockExpires) ~= "number" or run.lockExpires <= now))
        or not self.map.floors[run.wing] or type(run.done) ~= "table" or type(run.kills) ~= "table" then
         run = {id = id, difficulty = difficulty, done = {}, kills = {}}
         saved.instanceRun = run
@@ -328,6 +378,8 @@ local function recordDeath(id, info, combat)
         run.origin = {floor = fi, index = info.index, x = boss[3], y = boss[4]}
     end
     refresh(true, {[key] = true})
+    -- The first kill often creates a save that did not exist on entry.
+    if not lockout then guide:RequestLockout() end
 end
 
 local function encounterID(guid)
@@ -401,13 +453,19 @@ local function measure(targetFloor, index)
     local east = west - (floor.west - floor.size * x)
     local south = north - (floor.north - floor.size * y)
     local distance = math.sqrt(east * east + south * south)
+    local routing = AzerothRouteIndoorRouting
+    local stairs = routing.AtGatehouse(run.id, fi, west, north)
     local yards = distance
-    if fi ~= targetFloor then
-        -- Stacked floors can share coordinates. Use only a mapped path
-        -- between them, never the straight-line bearing's horizontal range.
+    if fi ~= targetFloor or stairs then
+        -- Room labels can change halfway up the Gatehouse stairs. Keep
+        -- guiding along the stair until we actually reach the landing.
         local here = guide.map.floors[fi]
-        yards = AzerothRouteIndoorRouting.Distance(run.id, fi,
-            (here.west - west) / here.size, (here.north - north) / here.size, targetFloor, index)
+        local tracking = stairs and targetFloor == guide.targetFloor and index == guide.targetIndex
+        local remaining, landing = routing.Distance(run.id, fi,
+            (here.west - west) / here.size, (here.north - north) / here.size, targetFloor, index,
+            tracking and position.Trail() or nil)
+        if fi ~= targetFloor or landing then yards = remaining end
+        if landing then east, south = 0, landing == 2 and -1 or 1 end
     end
     return yards and math.floor(yards + .5), east, south, distance
 end

@@ -56,6 +56,18 @@ for id, map in pairs(AzerothRouteInteriors) do
             end
             points=points+1
         end
+        if id==532 and fi==2 then
+            -- The Grand Ballroom label can appear halfway up the stairs.
+            -- The landing and both flights must be drawn on this plan.
+            for _,west in ipairs({-1980,-1975,-1968}) do
+                for _,north in ipairs({-11030,-11022,-11001,-10982}) do
+                    local u=a[1]+(floor.west-west)*a[3]/floor.size
+                    local v=a[2]+(floor.north-north)*a[3]/floor.size
+                    assert(alpha(math.floor(u*1024/990),math.floor(v*512/580))>150,
+                           "missing Gatehouse stair on the Banquet Hall plan")
+                end
+            end
+        end
         for i=1,#nodes,3 do if nodes[i]==fi then check(nodes[i+1],nodes[i+2],true) end end
         for _,boss in ipairs(floor.bosses) do check(boss[3],boss[4]) end
         if floor.entry then
@@ -73,5 +85,5 @@ for id, map in pairs(AzerothRouteInteriors) do
     end
 end
 for _,n in pairs(scenes) do assert(n>0) end
-assert(floors==113 and points==13786 and portals==59 and bars==107)
+assert(floors==113 and points==13792 and portals==59 and bars==107)
 print(("Checked %d floor projections, %d points, %d entrance portals and %d scale bars."):format(floors,points,portals,bars))

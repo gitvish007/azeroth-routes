@@ -550,6 +550,117 @@ assert(saved.instanceRun.kills[17537] and not saved.instanceRun.done[17537])
 kill(18432)
 assert(saved.instanceRun.done[17537] and guide:Entrance(), 'server and combat evidence can finish a pair')
 
+-- Stock 3.3.5a supplies ten save fields, without any boss API. Start
+-- unbound. The first kill creates the ID, sometimes after a delay.
+do
+    guide:Location(saved, nil)
+    GetSavedInstanceEncounterInfo = nil
+    local now = 100000
+    function time() return now end
+    local raid = {'Karazhan', 472, 3600, 1, true, false, 3000000000, true, 10, '10 Player'}
+    local heroic = {'Hellfire Ramparts', 472, 1800, 2, true, false, 0, false, 5, 'Heroic'}
+    saves = {}
+    enter('Karazhan', 1, nil, 'raid')
+    fire('UPDATE_INSTANCE_INFO')
+    local before = requests
+    kill(16152)
+    assert(requests == before + 1 and not next(saved.instanceLockouts))
+    fire('UPDATE_INSTANCE_INFO')
+    INSTANCE_SAVED = 'You are now saved to this instance.'
+    fire('CHAT_MSG_SYSTEM', '1/4 bosses defeated')
+    assert(requests == before + 1)
+    fire('CHAT_MSG_SYSTEM', INSTANCE_SAVED)
+    assert(requests == before + 2)
+    fire('RAID_INSTANCE_WELCOME', 'Black Temple')
+    assert(requests == before + 2)
+    fire('RAID_INSTANCE_WELCOME', 'Karazhan')
+    assert(requests == before + 3)
+    saves = {raid}
+    fire('UPDATE_INSTANCE_INFO')
+    guide:Location(saved, nil)
+    assert(not saved.instanceRun and next(saved.instanceLockouts))
+
+    -- Re-enter after another visit and a relog, with no corpse, lock
+    -- warning or detailed server list. Keep the two activities separate.
+    saves = {heroic, raid}
+    enter('Hellfire Ramparts', 2)
+    fire('UPDATE_INSTANCE_INFO')
+    kill(18436)
+    guide:Location(saved, nil)
+    kind = nil
+    reload()
+    enter('Karazhan', 1, nil, 'raid')
+    target(16152)
+    local start = guide:Origin()
+    fire('UPDATE_INSTANCE_INFO')
+    target(15687)
+    assert(guide:Origin() == start and saved.instanceRun.done[16152] and not guide:CanReset())
+    assert(not next(saved.instanceRun.kills), 'no partial fight or checkpoint imported')
+    enter('Hellfire Ramparts', 1)
+    fire('UPDATE_INSTANCE_INFO')
+    target(17306)
+    enter('Hellfire Ramparts', 2)
+    fire('UPDATE_INSTANCE_INFO')
+    target(17308)
+    assert(not saved.instanceRun.done[16152])
+    kill(18433)
+    guide:Location(saved, nil)
+    enter('Hellfire Ramparts', 2)
+    fire('UPDATE_INSTANCE_INFO')
+    target(17537)
+
+    -- A change in either GUID half must start clean, even on a reload.
+    enter('Karazhan', 1, nil, 'raid')
+    raid[7] = raid[7] + 1
+    fire('UPDATE_INSTANCE_INFO')
+    target(16152)
+    assert(guide:CanReset())
+    guide:Target(2, 1)
+    guide:Location(saved, nil)
+    enter('Karazhan', 1, nil, 'raid')
+    fire('UPDATE_INSTANCE_INFO')
+    target(15687)
+    assert(guide:CanReset() and not next(saved.instanceRun.done), 'a remembered choice is not a kill')
+    kill(15687)
+    target(18168)
+    raid[2] = raid[2] + 1
+    reload()
+    fire('UPDATE_INSTANCE_INFO')
+    target(16152)
+    assert(guide:CanReset())
+    kill(16152)
+    guide:Location(saved, nil)
+    now = now + 3601
+    enter('Karazhan', 1, nil, 'raid')
+    assert(not next(saved.instanceLockouts), 'expired saves should be pruned')
+    fire('UPDATE_INSTANCE_INFO')
+    target(16152)
+    guide:Location(saved, nil)
+
+    -- A pending invitation is not a bound save. It can supply names
+    -- for the visit. Persist them only after the server confirms the ID.
+    rows, seconds = {{'Attumen the Huntsman', 0, true}}, 60
+    enter('Karazhan', 1, nil, 'raid')
+    fire('UPDATE_INSTANCE_INFO')
+    target(15687)
+    local savedBefore = requests
+    seconds = 0
+    fire('INSTANCE_LOCK_STOP')
+    assert(requests == savedBefore + 1)
+    raid[2] = raid[2] + 1
+    fire('UPDATE_INSTANCE_INFO')
+    guide:Location(saved, nil)
+    enter('Karazhan', 1, nil, 'raid')
+    fire('UPDATE_INSTANCE_INFO')
+    target(15687)
+    guide:Location(saved, nil)
+    saves = {}
+    enter('Karazhan', 1, nil, 'raid')
+    fire('UPDATE_INSTANCE_INFO')
+    target(16152)
+    guide:Location(saved, nil)
+end
+
 -- Late join or missed combat log. A dead creature GUID has to match the
 -- active encounter. A living unit, player, horse or stale focus cannot count.
 RequestRaidInfo = nil

@@ -281,7 +281,11 @@ do
         local line = legs[1]
         local w = floor.west - floor.size*line[#line-1]
         local n = floor.north - floor.size*line[#line]
-        assert(math.abs(w+1973.5) < 1 and math.abs(n+11036) < 1, 'missed the Gatehouse stairs')
+        if legs.stairs then
+            assert(legs.stairs == 2 and math.abs(w+1968.3) < 1 and math.abs(n+10984) < 1)
+        else
+            assert(math.abs(w+1973.5) < 1 and math.abs(n+11036) < 1, 'missed the Gatehouse stairs')
+        end
         return line, yards(532, 1, x, y, 2, 1)
     end
     AzerothRouteIndoorRouting.Clear()
@@ -316,22 +320,60 @@ do
         local f, previous = plans[fi]
         for i = 0, 12 do
             local fraction = (fi == 1 and i or 12-i) / 12
-            local w, n = -1973.5 + 14*fraction, -11036 + 45.8*fraction
+            local w, n = -1973.5 + 5.2*fraction, -11036 + 52*fraction
             local x, y = (f.west-w)/f.size, (f.north-n)/f.size
             local legs = path(532, fi, x, y, target, index)
             assert(legs[1].exit == target and not legs.gap and not legs.transfer)
             local remaining = assert(yards(532, fi, x, y, target, index))
             if previous then
-                assert(math.abs(previous - remaining - 4) < .2, 'stair progress must shorten the route')
+                assert(math.abs(previous - remaining - 4.35) < .2, 'stair progress must shorten the route')
                 local leg = legs[1]
-                assert(math.abs(leg[#leg-1]-x)*f.size < 1 and math.abs(leg[#leg]-y)*f.size < 1,
-                       'route doubled back toward the previous landing')
+                local endN = f.north - leg[#leg]*f.size
+                assert(math.abs(endN - (fi == 1 and -10984 or -11036)) < 1,
+                       'route should show the way to the far landing')
             end
             previous = remaining
         end
     end
     stairs(1, 2, 1)
     stairs(2, 1, 0)
+    -- Replay the straight climb through the pillars. The room name can
+    -- change during either flight. Keep following the crossing even if
+    -- the floor changes before arrival, or the player turns back.
+    for _, west in ipairs({-1980, -1975, -1965}) do
+        AzerothRouteIndoorRouting.Clear()
+        local function traverse(north, fi, target)
+            local f = plans[fi]
+            local x, y = (f.west-west)/f.size, (f.north-north)/f.size
+            local legs = path(532, fi, x, y, target, target-1)
+            local distance, stairsTo = yards(532, fi, x, y, target, target-1)
+            assert(legs.stairs == target and stairsTo == target and distance < 200)
+            local firstN = f.north - legs[1][4]*f.size
+            assert(target == 2 and firstN > north or target == 1 and firstN < north)
+            return distance
+        end
+        local previous
+        for n = -11034, -10988, 2 do
+            local d = traverse(n, n < -11002 and 1 or 2, 2)
+            assert(not previous or d < previous)
+            previous = d
+        end
+        for _, target in ipairs({2, 1}) do
+            AzerothRouteIndoorRouting.Clear()
+            for n = -10988, -11034, -2 do traverse(n, n > -11010 and 2 or 1, target) end
+        end
+    end
+    -- A closed map can supply the active tracker with the same short
+    -- movement history. A hover range never changes the crossing.
+    AzerothRouteIndoorRouting.Clear()
+    local trail = {floor=1, {-1980,-11037}, {-1980,-11034}, {-1980,-11030}, {-1980,-11026}}
+    for n = -11026, -10988, 2 do
+        local f = plans[1]
+        local x, y = (f.west+1980)/f.size, (f.north-n)/f.size
+        local d, to = yards(532, 1, x, y, 2, 1, trail)
+        assert(to == 2 and d < 180)
+        yards(532, 1, x, y, 1, 0)
+    end
     -- A single position underneath the stairs is insufficient evidence.
     AzerothRouteIndoorRouting.Clear()
     local floor = plans[1]

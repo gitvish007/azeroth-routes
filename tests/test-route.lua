@@ -1250,7 +1250,7 @@ do
             tracker.scripts.OnUpdate(tracker, .3)
         end
         arrive(-1977.01, -11081.17, 'The Gatehouse')
-        assert(guide.floor == 1 and math.abs(guide:Distance(2,1) - 226) <= 1)
+        assert(guide.floor == 1 and math.abs(guide:Distance(2,1) - 230) <= 1)
         local hint
         for _, o in ipairs(objects) do
             if o.parent == panel and o.textValue == 'Take the stairs up to Banquet Hall' then hint = o end
@@ -1260,6 +1260,20 @@ do
         -- place when we subsequently climb into the Grand Ballroom.
         entries[1].func()
         assert(not follow:IsShown() and player:IsShown())
+        -- Replay the straight climb in the walkthrough. At the pillars
+        -- the client says only "Karazhan", then reports Grand Ballroom
+        -- while the player is still ascending. The arrow should guide
+        -- north through both flights instead of pointing through a wall.
+        local previous
+        arrive(-1980, -11036, 'Karazhan')
+        for north = -11034, -10988, 2 do
+            arrive(-1980, north, north < -11002 and 'Karazhan' or 'The Grand Ballroom')
+            local remaining = guide:Distance(2, 1)
+            assert(remaining and remaining < 200 and (not previous or remaining <= previous), north)
+            assert(guide:Direction() == 0 and player:IsShown() and not follow:IsShown(), north)
+            assert(hint.textValue == 'Climb the stairs to the Grand Ballroom', north)
+            previous = remaining
+        end
         arrive(-1980.56, -10981.68, 'The Grand Ballroom')
         assert(guide.floor == 2 and menu.textValue == 'Banquet Hall' and player:IsShown())
         assert(guide:Distance(2,1) == 103 and trackerText('Banquet Hall    103yd'))
@@ -1270,6 +1284,16 @@ do
         assert(hint.textValue == 'Player on Banquet Hall')
         click(follow)
         assert(guide.floor == 2 and player:IsShown() and not follow:IsShown())
+        -- Descend with the entrance selected. The floor change must
+        -- preserve a southbound arrow and the Gatehouse instruction.
+        guide:TargetEntrance()
+        for north = -10988, -11034, -2 do
+            arrive(-1980, north, north > -11008 and 'The Grand Ballroom' or 'Karazhan')
+            assert(player:IsShown() and guide:Direction() == 8, north)
+            assert(hint.textValue == 'Go down the stairs to the Gatehouse', north)
+        end
+        guide:Target(2, 1)
+        arrive(-1980.56, -10981.68, 'The Grand Ballroom')
         -- Reaching a floor we were browsing also resumes following.
         entries[1].func()
         arrive(startW, startN, 'The Gatehouse')

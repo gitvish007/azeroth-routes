@@ -1,9 +1,10 @@
--- Evidence for the current visit only. Never accept a lockout, advance an
--- achievement or move the player to the location of a reported kill.
+-- Never accept a lockout, advance an achievement or move the player to
+-- the location of a reported kill. Only the server can identify a save.
 local guide = AzerothRouteInstances
 local frame, kind, capacity
 local events = {
-    "INSTANCE_LOCK_START", "UPDATE_INSTANCE_INFO", "PLAYER_TARGET_CHANGED",
+    "INSTANCE_LOCK_START", "INSTANCE_LOCK_STOP", "RAID_INSTANCE_WELCOME", "UPDATE_INSTANCE_INFO", "CHAT_MSG_SYSTEM",
+    "PLAYER_TARGET_CHANGED",
     "PLAYER_FOCUS_CHANGED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_REGEN_ENABLED", "UNIT_FLAGS", "UNIT_HEALTH",
 }
 
@@ -26,34 +27,43 @@ end
 -- Build 12340 can list individual encounters in an active lock warning.
 -- An expired instance offered for extension isn't a confirmed current run.
 local function pendingLock()
-    if not GetInstanceLockTimeRemaining or not GetInstanceLockTimeRemainingEncounter then return end
+    if not GetInstanceLockTimeRemaining then return end
     local ok, seconds, previous, count = pcall(GetInstanceLockTimeRemaining)
     if ok and type(seconds) == "number" and seconds > 0 then
-        if not yes(previous) then readEncounters(count, GetInstanceLockTimeRemainingEncounter) end
+        guide:BindLockout(nil)
+        if not yes(previous) and GetInstanceLockTimeRemainingEncounter then
+            readEncounters(count, GetInstanceLockTimeRemainingEncounter)
+        end
         return true
     end
 end
 
--- Only some clients backport named encounters on saved instances. The
--- second return is a lockout ID, not a map ID. Never infer order from a
--- count, or choose between two possible saves for the same difficulty.
+-- The ordinary 3.3.5 list identifies a save using the low and high halves
+-- of its GUID. Keep them separate to avoid losing digits in a Lua double.
+-- Only some clients also return names and individual encounter status.
 local function savedLock()
-    if not GetSavedInstanceEncounterInfo or not GetNumSavedInstances or not GetSavedInstanceInfo then return end
+    if not GetNumSavedInstances or not GetSavedInstanceInfo then return end
     local ok, total = pcall(GetNumSavedInstances)
     if not ok or type(total) ~= "number" or total > 256 then return end
-    local index, count
+    local index, count, key, remaining
     for i = 1, total do
-        local success, name, _, reset, difficulty, locked, _, _, raid, size, _, bosses =
+        local success, name, low, reset, difficulty, locked, extended, high, raid, size, _, bosses =
             pcall(GetSavedInstanceInfo, i)
-        if success and type(name) == "string" and guide:MatchesInstance(name)
-           and difficulty == guide:Difficulty() and yes(locked) and type(reset) == "number" and reset > 0
+        if not success then return end
+        if type(name) == "string" and guide:MatchesInstance(name)
+           and difficulty == guide:Difficulty() and (yes(locked) or yes(extended))
+           and type(reset) == "number" and reset > 0
            and (kind == "raid" and yes(raid) or kind == "party" and (raid == false or raid == 0))
            and (not capacity or not size or capacity == size) then
-            if index then return end
-            index, count = i, bosses
+            if index then guide:BindLockout(nil); return end
+            index, count, remaining = i, bosses, reset
+            if time and type(low) == "number" and low > 0 and type(high) == "number" then
+                key = table.concat({guide.id, kind, difficulty, size or capacity or 0, high, low}, ":")
+            end
         end
     end
-    if index then readEncounters(count, GetSavedInstanceEncounterInfo, index) end
+    guide:BindLockout(key, remaining)
+    if index and GetSavedInstanceEncounterInfo then readEncounters(count, GetSavedInstanceEncounterInfo, index) end
 end
 
 local function checkUnits()
@@ -62,8 +72,17 @@ local function checkUnits()
     guide:CheckCorpse("mouseover")
 end
 
+function guide:RequestLockout()
+    -- Wait for UPDATE_INSTANCE_INFO. Cached rows may predate a reset.
+    local requested = RequestRaidInfo and pcall(RequestRaidInfo)
+    if not pendingLock() and not requested then savedLock() end
+end
+
 local function onEvent(_, event, unit)
     if event == "INSTANCE_LOCK_START" then pendingLock()
+    elseif event == "INSTANCE_LOCK_STOP" or (event == "RAID_INSTANCE_WELCOME" and guide:MatchesInstance(unit))
+       or (event == "CHAT_MSG_SYSTEM" and INSTANCE_SAVED and unit == INSTANCE_SAVED) then
+        guide:RequestLockout()
     elseif event == "UPDATE_INSTANCE_INFO" then
         if not pendingLock() then savedLock() end
     elseif event == "PLAYER_TARGET_CHANGED" then guide:CheckCorpse("target")
@@ -80,10 +99,7 @@ function guide:StartLockouts(instanceType, size)
         frame:SetScript("OnEvent", onEvent)
     end
     for _, event in ipairs(events) do frame:RegisterEvent(event) end
-    -- RequestRaidInfo is asynchronous. An old cached save can still be
-    -- visible until UPDATE_INSTANCE_INFO and defeats are never rolled back.
-    local requested = RequestRaidInfo and pcall(RequestRaidInfo)
-    if not pendingLock() and not requested then savedLock() end
+    self:RequestLockout()
     checkUnits()
 end
 

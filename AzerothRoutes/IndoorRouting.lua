@@ -17,9 +17,9 @@ end
 local function graph(id, track)
     if active and active.id == id then return active end
     local map, data = AzerothRouteInteriors[id], AzerothRouteLoadIndoorPaths(id)
-    -- Once the graph is linked it needs only the target indices. Do not
+    -- Once the graph is linked it needs only target and stair indices. Do not
     -- retain a second copy of the node coordinates and connection lists.
-    local g = {id = id, entries = data.entries, targets = data.targets,
+    local g = {id = id, entries = data.entries, targets = data.targets, stairLanes = data.stairs,
                map = map, nodes = {}, edges = {}, floors = {}}
     for i = 1, #data.nodes, 3 do
         local fi, x, y = data.nodes[i], data.nodes[i+1], data.nodes[i+2]
@@ -217,12 +217,57 @@ local function close(g, fi, x, y, tx, ty)
     return ((tx-x)^2 + (ty-y)^2) * g.map.floors[fi].size^2 <= nearbyYards^2
 end
 
--- Only a displayed path advances the match. Hovering another boss can
--- rebuild the cost tree but cannot change the player's corridor.
+function routing.AtGatehouse(id, fi, west, north)
+    return id == 532 and (fi == 1 or fi == 2) and west >= -1987 and west <= -1956
+        and north >= -11036.1 and north <= -10984
+end
+
+-- The wide Gatehouse staircase overlaps the servants' corridor below.
+-- Acquire it at either landing, then keep the crossing through a room
+-- change. A lone position halfway along the overlap is ambiguous.
+local function gatehouse(g, fi, x, y)
+    local f = g.map.floors[fi]
+    local w, n = f.west-x*f.size, f.north-y*f.size
+    if not routing.AtGatehouse(g.id, fi, w, n) then return end
+    local last = g.last
+    local continued
+    if last and last.stairs then
+        local lastW, lastN = world(g.map, last)
+        continued = (w-lastW)^2 + (n-lastN)^2 <= 15^2
+    end
+    if not continued and not (fi == 1 and n <= -11030 or fi == 2 and n >= -10994) then return end
+    local score, landing
+    for i = 1, #g.stairLanes, 2 do
+        local a, b = g.nodes[g.stairLanes[i]], g.nodes[g.stairLanes[i+1]]
+        local aw, an = world(g.map, a)
+        local bw, bn = world(g.map, b)
+        local t = max(0, math.min(1, (n-an)/(bn-an)))
+        local d = math.abs(w-(aw+t*(bw-aw)))
+        local dest = a.cost > b.cost and b or a
+        -- The arches are seven yards apart. Keep the same arch when
+        -- two lanes converge instead of swapping halfway up the stairs.
+        if continued and last.node == dest then d = d - 7 end
+        if not score or d < score then score, landing = d, dest end
+    end
+    local lw, ln = world(g.map, landing)
+    if (landing.fi == 2 and n > ln + .05) or (landing.fi == 1 and n < ln - .05) then return end
+    -- Draw only toward the far landing, in the scale of the displayed plan.
+    -- The remaining climb is walking distance, not an unmapped join.
+    g.start, g.u, g.v = landing, (f.west-lw)/f.size, (f.north-ln)/f.size
+    g.offset, g.edge, g.t, g.linked = 0, nil, nil, continued
+    g.stairDistance = sqrt((lw-w)^2 + (ln-n)^2)
+    return true
+end
+
+-- Only a displayed path or the active tracker advances the match.
+-- Hovering another boss cannot change the player's corridor.
 local function project(g, fi, x, y, track)
     if g.origin ~= fi or g.x ~= x or g.y ~= y then
         g.origin, g.x, g.y = fi, x, y
-        g.start, g.u, g.v, g.offset, g.edge, g.t, g.linked = join(g, fi, x, y, reachable(g, fi, x, y))
+        g.stairDistance = nil
+        if not (g.stairLanes and fi <= 2 and gatehouse(g, fi, x, y)) then
+            g.start, g.u, g.v, g.offset, g.edge, g.t, g.linked = join(g, fi, x, y, reachable(g, fi, x, y))
+        end
     end
     if track then
         -- Trust a detour on an overlapping ledge if we followed it in
@@ -233,6 +278,7 @@ local function project(g, fi, x, y, track)
         end
         g.last = g.offset <= tolerance and g.start and g.start.cost < math.huge and
             {fi = fi, x = x, y = y, node = g.start, edge = g.edge, t = g.t, confirmed = confirmed} or nil
+        if g.last and g.stairDistance then g.last.stairs = true end
     end
 end
 
@@ -277,12 +323,12 @@ end
 -- The graph's costs are horizontal yards, including between landings.
 -- A gap has an artificial pathfinding penalty, and lift travel is unknown.
 -- Reject both before displaying a distance. No need to allocate route legs.
-function routing.Distance(id, fi, x, y, targetFloor, targetIndex)
-    local g, last = approach(id, fi, x, y, targetFloor, targetIndex)
+function routing.Distance(id, fi, x, y, targetFloor, targetIndex, trail)
+    local g, last = approach(id, fi, x, y, targetFloor, targetIndex, trail ~= nil, trail)
     if not g or not g.start or not g.start.walkable or g.offset > 10 or last > 10 then return end
     local node = g.start
     local partial = g.edge and (node == g.edge.a and g.t or 1-g.t) * g.edge.cost or 0
-    return g.offset + partial + node.cost + last
+    return g.offset + (g.stairDistance or partial) + node.cost + last, g.stairDistance and node.fi
 end
 
 -- Without altitude, a cold or lost match can put the player on another
@@ -314,7 +360,7 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail)
        and needsBearing(g, fi, x, y, tx, ty) then
         return {nearby = true, {floor = fi, kind = "nearby", x, y, tx, ty}}
     end
-    local result = {}
+    local result = {stairs = g.stairDistance and start.fi}
     local leg
     local function add(floor, px, py, kind)
         if not leg or leg.floor ~= floor or leg.kind ~= kind then

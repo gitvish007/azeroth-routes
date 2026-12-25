@@ -1,0 +1,1 @@
+Return to the same saved raid or dungeon to resume guidance with your confirmed kills and chosen boss, even after the bodies disappear. Each character, difficulty and raid size keeps separate progress until the lockout resets.

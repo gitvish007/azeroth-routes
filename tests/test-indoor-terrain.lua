@@ -60,7 +60,7 @@ for id, map in pairs(atlas) do
         floors = floors + 1
     end
 end
-assert(maps == 50 and floors == 113 and bosses == 364 and entries == 59 and points == 13363)
+assert(maps == 50 and floors == 113 and bosses == 364 and entries == 59 and points == 13369)
 -- Consecutive Scarlet Monastery wings have separate portals.
 local armory = atlas[189].floors[3]
 local w = armory.west - armory.size*armory.entry[1]
