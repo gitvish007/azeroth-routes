@@ -4,6 +4,18 @@ AzerothRouteBossInfo = info
 local stats = AzerothRouteBossStats
 local units = {"target", "focus", "mouseover", "boss1", "boss2", "boss3", "boss4"}
 
+-- Read only the hovered encounter. The tooltip never retains a row.
+function info.Lookup(npc)
+    local block = stats[math.floor(npc / 1000)]
+    if not block then return end
+    local _, start = block:find("@" .. npc .. "|", 1, true)
+    if not start then return end
+    local hp, mp, heroic, name, mesh, icon =
+        block:match("(%d+)|(%d+)|(%d*)|([^|]*)|([^|]*)|([^\n]*)", start + 1)
+    return {tonumber(hp), tonumber(mp), tonumber(heroic), name ~= "" and name or nil,
+            mesh = mesh ~= "" and mesh or nil, icon = icon ~= "" and icon or nil}
+end
+
 local function findUnit(map, npc)
     if not UnitGUID then return end
     for _, unit in ipairs(units) do
@@ -39,22 +51,25 @@ local function values(tip, row, unit)
     tip:AddLine(line, 1, 1, 1, true)
 end
 
--- A child of the tooltip follows the cursor and never catches map clicks.
--- Recycle one frame per tooltip and release its model when the tip changes.
+-- Each tooltip gets one reusable, mouse-transparent portrait. Keep a
+-- separate layer over the model while the client loads the creature.
 local portraits = {}
+local function stopModel(box)
+    box.request = nil
+    box:SetScript("OnUpdate", nil)
+    if box.model then
+        box.model:ClearModel()
+        box.model:Hide()
+    end
+end
+
 local function clear(tip)
     local box = portraits[tip]
     if not box or not box.inUse then return end
     box.inUse = false
-    box.icon:Hide()
+    stopModel(box)
     box.icon:SetTexture(nil)
-    if box.model then
-        box.model:SetScript("OnUpdate", nil)
-        box.model:ClearModel()
-        box.model:Hide()
-    end
     box:Hide()
-    box:SetAlpha(1)
 end
 
 local function createPortrait(tip)
@@ -68,20 +83,56 @@ local function createPortrait(tip)
         insets = {left = 2, right = 2, top = 2, bottom = 2}})
     box:SetBackdropColor(.06, .05, .04, .96)
     box:SetBackdropBorderColor(.9, .72, .4, 1)
-    box.icon = box:CreateTexture(nil, "ARTWORK")
-    box.icon:SetPoint("TOPLEFT", box, "TOPLEFT", 3, -3)
-    box.icon:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -3, 3)
+    box.cover = CreateFrame("Frame", nil, box)
+    box.cover:EnableMouse(false)
+    box.cover:SetPoint("TOPLEFT", box, "TOPLEFT", 3, -3)
+    box.cover:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -3, 3)
+    box.icon = box.cover:CreateTexture(nil, "ARTWORK")
+    box.icon:SetAllPoints()
     tip:HookScript("OnHide", clear)
     tip:HookScript("OnTooltipCleared", clear)
     return box
 end
 
-local function validModel(model)
-    local path = model:GetModel()
-    return type(path) == "string" and path ~= "" and not path:lower():find("questionmark", 1, true)
+local function requestModel(box, npc, variant, mesh)
+    if not box.model then
+        box.model = CreateFrame("PlayerModel", nil, box)
+        box.model:EnableMouse(false)
+        box.model:SetAllPoints(box.cover)
+        box.cover:SetFrameLevel(box.model:GetFrameLevel() + 1)
+    end
+    -- The tooltip can still be hidden during AddLine. Let the first
+    -- visible frame request the creature, with both layers at full alpha.
+    local model, age, attempts = box.model, 0, 0
+    model:Show()
+    local function update(self, elapsed)
+        if self.request ~= update then return end
+        if attempts > 0 then
+            -- ClearModel can leave a previous path behind. Only uncover
+            -- a matching mesh, on a later frame after the camera is ready.
+            local path = model:GetModel()
+            if type(path) == "string" and path:lower():match("([^\\/]+)%.%w+$") == mesh then
+                if pcall(model.SetCamera, model, 0) then
+                    self.request = nil
+                    self:SetScript("OnUpdate", nil)
+                    self.cover:Hide()
+                else stopModel(self) end
+                return
+            end
+        end
+        age = age + elapsed
+        if attempts == 0 or (attempts == 1 and age >= .35) then
+            attempts, age = attempts + 1, 0
+            model:ClearModel()
+            local id = attempts == 2 and variant or npc
+            if not pcall(model.SetCreature, model, id) then stopModel(self) end
+        elseif age >= .75 then stopModel(self) end
+    end
+    box.request = update
+    box:SetScript("OnUpdate", update)
 end
 
-local function portrait(tip, npc, unit, variant)
+local function portrait(tip, npc, unit, variant, row)
     local box = portraits[tip] or createPortrait(tip)
     box.inUse = true
     box:ClearAllPoints()
@@ -90,68 +141,34 @@ local function portrait(tip, npc, unit, variant)
     else
         box:SetPoint("TOPLEFT", tip, "TOPRIGHT", 2, 0)
     end
+    box:Show()
+    box.cover:Show()
     if unit and SetPortraitTexture then
         SetPortraitTexture(box.icon, unit)
-        box.icon:Show()
-        box:Show()
         return
     end
-    -- Jergosh uses a custom-skinned Orc character model. SetCreature can
-    -- return a valid mesh with completely white skin for this display.
-    if npc == 11518 then
+    -- Jergosh's custom Orc mesh can render with completely white skin.
+    if row.icon == "Jergosh" then
         box.icon:SetTexture("Interface\\AddOns\\AzerothRoutes\\Jergosh")
-        box.icon:Show()
-        box:Show()
         return
     end
-    -- Both callers populate the tooltip before showing it. Let the model's
-    -- first visible frame start the request, then set its face camera on a
-    -- later frame. SetCreature can do nothing on a 3.3.5a cache miss.
-    if not box.model then
-        box.model = CreateFrame("PlayerModel", nil, box)
-        box.model:EnableMouse(false)
-        box.model:SetPoint("TOPLEFT", box, "TOPLEFT", 3, -3)
-        box.model:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -3, 3)
-    end
-    local model = box.model
-    box:SetAlpha(0)
-    box:Show()
-    model:Show()
-    local age, attempts = 0, 0
-    local function update(self, elapsed)
-        if self:GetScript("OnUpdate") ~= update then return end
-        if attempts > 0 and validModel(self) then
-            self:SetScript("OnUpdate", nil)
-            if pcall(self.SetCamera, self, 0) then box:SetAlpha(1) else clear(tip) end
-            return
-        end
-        age = age + elapsed
-        if attempts == 0 or (attempts == 1 and age >= .35) then
-            attempts, age = attempts + 1, 0
-            -- Clear while visible too. Never accept a previous boss left
-            -- on the shared frame when the next creature is unavailable.
-            box:SetAlpha(1)
-            self:ClearModel()
-            local id = attempts == 2 and variant or npc
-            if validModel(self) or not pcall(self.SetCreature, self, id) then clear(tip); return end
-            box:SetAlpha(0)
-        elseif age >= .75 then clear(tip) end
-    end
-    model:SetScript("OnUpdate", update)
+    box.icon:SetTexture("Interface\\Icons\\" .. row.icon)
+    requestModel(box, npc, variant, row.mesh)
 end
 
 function info.Add(tip, guide, boss)
     clear(tip)
-    local face, liveUnit, variant
+    local face, liveUnit, variant, reference
     for _, npc in ipairs(boss[5]) do
-        local row = stats[npc]
+        local row = info.Lookup(npc)
         if row then
             local heroic = guide:Difficulty(boss) == 2 and row[3]
-            if heroic then row = stats[heroic] end
             local unit = findUnit(guide.map, npc)
-            if not face or (unit and not liveUnit) then face, liveUnit, variant = npc, unit, heroic end
-            values(tip, row, unit)
+            if not face or (unit and not liveUnit) then
+                face, liveUnit, variant, reference = npc, unit, heroic, row
+            end
+            values(tip, heroic and info.Lookup(heroic) or row, unit)
         end
     end
-    if face then portrait(tip, face, liveUnit, variant) end
+    if face then portrait(tip, face, liveUnit, variant, reference) end
 end

@@ -1,7 +1,16 @@
 local root = arg[1] or 'AzerothRoutes/'
 dofile(root..'InteriorData.lua')
 dofile(root..'BossStats.lua')
-local stats = AzerothRouteBossStats
+dofile(root..'BossInfo.lua')
+local stats = {}
+for block, data in pairs(AzerothRouteBossStats) do
+    for id in data:gmatch('@(%d+)|') do
+        local npc = tonumber(id)
+        assert(math.floor(npc/1000) == block and not stats[npc])
+        stats[npc] = assert(AzerothRouteBossInfo.Lookup(npc))
+    end
+end
+assert(not AzerothRouteBossInfo.Lookup(22520) and not AzerothRouteBossInfo.Lookup(999999))
 local seen, pins, variants, names = {}, 0, 0, 0
 for _, map in pairs(AzerothRouteInteriors) do
     for _, floor in ipairs(map.floors) do
@@ -11,6 +20,7 @@ for _, map in pairs(AzerothRouteInteriors) do
                     assert(not stats[npc] and boss[1] == 'Chess Event', 'event status bar is not an opponent')
                 else
                     local row = assert(stats[npc], boss[1])
+                    assert(row.mesh and row.mesh == row.mesh:lower() and row.icon, boss[1])
                     seen[npc] = true
                     if row[3] then assert(map.variants[row[3]] == npc, boss[1]) end
                     if #boss[5] > 1 then assert(row[4] and row[4] ~= '', boss[1]) end

@@ -45,6 +45,12 @@ BOTTOM LEFT: jade and moss green flooded grotto, ancient carved ruins and tangle
 BOTTOM RIGHT: enchanted purple astral citadel. Exquisitely engraved tall elven stone pillars and small luminous violet crystals anchored on the left and right ledges, starry motes in a dark indigo void in the center. Preserve the 2x2 layout with no margins and equal panels.
 ```
 
+### Boss tooltip portraits
+
+Run `python3 tools/build-boss-stats.py /path/to/data/sql/base/db_world --lua lua5.1` with the pinned SQL dumps listed in the script. It combines combat stats and [portrait references](boss-portraits.txt) into blocks that the addon reads on hover.
+
+Each reference row lists the lowercase model filename without its extension, the fallback icon name and one or more base NPC IDs. Difficulty variants share the base portrait. To check a model, follow the NPC’s first [creature_template_model](https://github.com/azerothcore/azerothcore-wotlk/blob/7c830e60a03ba65eb13b4cf6542f3de476f7d049/data/sql/base/db_world/creature_template_model.sql) display ID through `CreatureDisplayInfo` to `CreatureModelData`. The client [DBC files](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/dbc) include `SpellIcon` for checking icon names. Prefer a matching boss achievement icon where available. Other entries use a representative creature or ability icon. The addon references these by name and loads the art from the client.
+
 ### Jergosh tooltip portrait
 
 The built-in image generation tool created [jergosh.png](jergosh.png), an illustration for clients that render the Orc mesh without skin textures. The live portrait takes priority. Run `node tools/pack-scenes.cjs` without arguments to rebuild just the portal and the fallback portrait. The addon ships a 128 × 128 TGA.
