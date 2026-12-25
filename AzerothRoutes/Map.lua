@@ -15,7 +15,11 @@ local fileRoute, zoneRoute = {}, {}
 local playerRoute, lastKnownRoute, viewedRoute, settings
 local currentKey, currentNumber
 local canvas, toolbar, visibility, previous, upcoming, overview, title, routeTexture
-local drawn = {}
+local controls
+local drawn = { used = 0, shown = 0 }
+local dots = { used = 0, shown = 0, layer = "ARTWORK" }
+local stems = { used = 0, shown = 0, layer = "BACKGROUND" }
+local layout = {}
 local events = CreateFrame("Frame")
 local suspended, combatListening, repeatListening, textureKey, updateInterior, entrance
 
@@ -443,12 +447,6 @@ local function followNext(key, zoom)
     updatePointer()
 end
 
-local function texture(parent, layer, color, alpha)
-    local t = parent:CreateTexture(nil, layer)
-    t:SetTexture(color[1], color[2], color[3], alpha or 1)
-    return t
-end
-
 local function showTip(self)
     local p = self.point
     local tip = WorldMapTooltip or GameTooltip
@@ -494,46 +492,55 @@ local function hideTip()
     (WorldMapTooltip or GameTooltip):Hide()
 end
 
+local function clickPin(self, mouseButton)
+    local p = self.point
+    if not p then return end
+    if mouseButton == "MiddleButton" then
+        if self.previewID then
+            hideTip()
+            instanceMap:Preview(self.previewID, self.previewFloor, render)
+        elseif self.nativeMap then
+            hideTip()
+            openNativeMap(self)
+        end
+        return
+    end
+    local number = p.parent or p[1]
+    if self.continent then
+        selectStop(self.routeKey, p, true)
+    elseif mouseButton == "RightButton" then
+        changeOverride(self.routeKey, number, IsShiftKeyDown() and 'auto' or 'done')
+    elseif self.routeKey ~= currentKey or number ~= currentNumber then
+        setCurrent(self.routeKey, number)
+    end
+    hideTip()
+end
+
 local function createPin()
     local b = CreateFrame("Button", nil, canvas)
     b:SetHeight(13)
-    b.back = texture(b, "BACKGROUND", {0.08, 0.09, 0.09}, 0.84)
+    b.back = b:CreateTexture(nil, "BACKGROUND")
+    b.back:SetTexture(0.08, 0.09, 0.09, 0.84)
     b.back:SetAllPoints(b)
     b.text = b:CreateFontString(nil, "OVERLAY")
     b.text:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     b.text:SetPoint("CENTER", b)
-    b.dot = texture(canvas, "ARTWORK", {1, 1, 1})
-    b.stemH = texture(canvas, "BACKGROUND", {1, 1, 1})
-    b.stemV = texture(canvas, "BACKGROUND", {1, 1, 1})
     b:SetScript("OnEnter", showTip)
     b:SetScript("OnLeave", hideTip)
-    b:SetScript("OnClick", function(self, mouseButton)
-        local p = self.point
-        if not p then return end
-        if mouseButton == "MiddleButton" then
-            if self.previewID then
-                hideTip()
-                instanceMap:Preview(self.previewID, self.previewFloor, render)
-            elseif self.nativeMap then
-                hideTip()
-                openNativeMap(self)
-            end
-            return
-        end
-        local number = p.parent or p[1]
-        if self.continent then
-            selectStop(self.routeKey, p, true)
-        elseif mouseButton == "RightButton" then
-            changeOverride(self.routeKey, number, IsShiftKeyDown() and 'auto' or 'done')
-        elseif self.routeKey ~= currentKey or number ~= currentNumber then
-            setCurrent(self.routeKey, number)
-        end
-        hideTip()
-    end)
+    b:SetScript("OnClick", clickPin)
     return b
 end
 
-local function bar(object, x, y, w, h, color, alpha)
+-- The client retains created regions. Share dots and connector segments
+-- across the whole map so a centered label needs only its button and text.
+local function bar(pool, x, y, w, h, color, alpha)
+    pool.used = pool.used + 1
+    local object = pool[pool.used]
+    if not object then
+        object = canvas:CreateTexture(nil, pool.layer)
+        object:SetTexture(1, 1, 1, 1)
+        pool[pool.used] = object
+    end
     object:ClearAllPoints()
     object:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, -y)
     object:SetWidth(math.max(1, w))
@@ -542,21 +549,29 @@ local function bar(object, x, y, w, h, color, alpha)
     object:Show()
 end
 
-local function hidePin(pin)
-    pin:Hide()
-    pin.dot:Hide()
-    pin.stemH:Hide()
-    pin.stemV:Hide()
+local function trim(pool)
+    for i = pool.used + 1, pool.shown do pool[i]:Hide() end
+    pool.shown, pool.used = pool.used, 0
 end
 
-local function showPin(position, p, key, continent, width, height)
-    local pin = drawn[position]
-    if not pin then pin = createPin(); drawn[position] = pin end
+local function finishPins()
+    trim(drawn)
+    trim(dots)
+    trim(stems)
+end
+
+local function showPin(p, key, continent, width, height)
+    drawn.used = drawn.used + 1
+    local pin = drawn[drawn.used]
+    if not pin then pin = createPin(); drawn[drawn.used] = pin end
     if pin.point ~= p then
         pin.previewID, pin.previewFloor = instances:PreviewFor(p)
-        pin.nativeMap = SetMapByID and (p[4] == "portal" or p[4] == "raid") and nativeMaps[p[3]]
+        pin.nativeMap = SetMapByID and (p[4] == "portal" or p[4] == "raid") and nativeMaps[p[3]] or nil
         if pin.previewID or pin.nativeMap then pin:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
         else pin:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+        local text = p[1] > 0 and tostring(p[1]) or "+"
+        pin:SetWidth(5 + #text * 6.7)
+        pin.text:SetText(text)
     end
     pin.point, pin.continent, pin.routeKey = p, continent, key
     local active = p[1] == settings.indices[key]
@@ -565,23 +580,29 @@ local function showPin(position, p, key, continent, width, height)
     local a, b = continent and 7 or 5, continent and 9 or 11
     local x, y = p[a] * width / 100, p[a+1] * height / 100
     local labelX, labelY = p[b] * width / 100, p[b+1] * height / 100
-    local text = p[1] > 0 and tostring(p[1]) or "+"
     pin:ClearAllPoints()
     pin:SetPoint("CENTER",canvas,"TOPLEFT",labelX,-labelY)
-    pin:SetWidth(5 + #text * 6.7)
-    pin:SetFrameLevel(canvas:GetFrameLevel() + (active and 3 or 2))
-    pin.text:SetText(text)
+    pin:SetFrameLevel(layout.level + (active and 3 or 2))
     pin.text:SetTextColor(color[1],color[2],color[3])
     if active or target then pin.back:SetVertexColor(1,0.77,0.42,1)
     else pin.back:SetVertexColor(1,1,1,0.88) end
-    -- Exact points remain anchored to the map. Only their number labels move to make room.
-    bar(pin.dot, x-2,y-2,4,4,color,1)
-    if math.abs(x-labelX)+math.abs(y-labelY)>4 then
-        local alpha = active and 0.88 or 0.48
-        bar(pin.stemH, math.min(x,labelX),y,math.abs(x-labelX),1,color,alpha)
-        bar(pin.stemV, labelX,math.min(y,labelY),1,math.abs(y-labelY),color,alpha)
-    else pin.stemH:Hide(); pin.stemV:Hide() end
     pin:Show()
+    -- Retain the exact map point anywhere it extends beyond the label,
+    -- and always draw the selected or targeted point for emphasis.
+    local dx, dy = math.abs(x-labelX), math.abs(y-labelY)
+    local halfWidth, halfHeight = pin:GetWidth()/2, pin:GetHeight()/2
+    if not active and not target and dx+2 <= halfWidth and dy+2 <= halfHeight then return end
+    bar(dots, x-2,y-2,4,4,color,1)
+    if dx+dy>4 then
+        local alpha = active and 0.88 or 0.48
+        -- Omit segments entirely covered by the 4x4 dot or the label.
+        if dx>2 and (dx>halfWidth or dy+1>halfHeight) then
+            bar(stems, math.min(x,labelX),y,dx,1,color,alpha)
+        end
+        if dy>halfHeight then
+            bar(stems, labelX,math.min(y,labelY),1,dy,color,alpha)
+        end
+    end
 end
 
 render = function()
@@ -604,7 +625,6 @@ render = function()
     viewedRoute = key
     toolbar:Show()
     visibility:SetText(settings.enabled and "Hide route" or "Show route")
-    local controls = {previous, upcoming, overview, nextButton, title}
     if not settings.enabled then
         canvas:Hide()
         for _, control in ipairs(controls) do control:Hide() end
@@ -630,7 +650,8 @@ render = function()
     nextButton:SetText(currentKey and 'Current stop' or 'Next unfinished')
     if done == total then
         canvas:Hide()
-        for _, pin in ipairs(drawn) do hidePin(pin) end
+        finishPins()
+        layout.count = nil
         previous:Hide()
         upcoming:Hide()
         overview:Hide()
@@ -654,15 +675,23 @@ render = function()
     overview:SetText(continent and "Zoom to stop" or "Continent")
     local width, height = canvas:GetWidth(), canvas:GetHeight()
     if width <= 0 or height <= 0 then return end
-    local used = 0
     local floor = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel()
+    local level = canvas:GetFrameLevel()
+    -- WORLD_MAP_UPDATE can repeat with identical geometry. syncProgress
+    -- replaces the count table whenever progress, filters or manual pins
+    -- change, even if the numeric totals happen to stay the same.
+    if layout.count == count and layout.file == file and layout.floor == floor
+        and layout.width == width and layout.height == height and layout.level == level
+        and layout.index == index and layout.target == target then return end
+    layout.count, layout.file, layout.floor = count, file, floor
+    layout.width, layout.height, layout.level = width, height, level
+    layout.index, layout.target = index, target
     for _, point in ipairs(route.stops) do
         if (continent or (point[2] == file and (not point.floor or point.floor == floor))) and pendingStop(key, point) then
-            used = used + 1
-            showPin(used, point, key, continent, width, height)
+            showPin(point, key, continent, width, height)
         end
     end
-    for i = used + 1, #drawn do hidePin(drawn[i]) end
+    finishPins()
 end
 
 local function button(text, width, offset, callback)
@@ -754,6 +783,7 @@ local function createNavigation()
     title:SetPoint("LEFT", nextButton, "RIGHT", 5, 0)
     title:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
     title:SetTextColor(1, 0.88, 0.61)
+    controls = {previous, upcoming, overview, nextButton, title}
     initializePointer()
     WorldMapFrame:HookScript("OnShow", render)
     WorldMapButton:HookScript("OnSizeChanged", render)
@@ -872,10 +902,9 @@ local function suspendNavigation()
         canvas:Hide()
         toolbar:Hide()
         routeTexture:SetTexture(nil)
-        for _, pin in ipairs(drawn) do
-            hidePin(pin)
-            pin.point, pin.routeKey = nil, nil
-        end
+        finishPins()
+        layout.count = nil
+        for _, pin in ipairs(drawn) do pin.point, pin.routeKey = nil, nil end
     end
 end
 

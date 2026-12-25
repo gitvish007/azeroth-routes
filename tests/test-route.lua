@@ -211,8 +211,55 @@ fire('PLAYER_ENTERING_WORLD')
 assert(handlers.WORLD_MAP_UPDATE and not handlers.COMBAT_LOG_EVENT_UNFILTERED)
 assert(AzerothRoutesSettings.pointerPosition[2] == -0.3, 'preserve saved tracker position')
 assert(AzerothRouteProgress.Override('Kalimdor', 2) == 'done', 'preserve the v3.1 dungeon override')
+-- Outland has many centered labels. Reserve connector textures only for
+-- the offset labels, then recycle them as we switch between maps.
+do
+    local baseline = #objects
+    command('outland')
+    local allocated, buttons, dots = #objects, 0, 0
+    local stop = AzerothRouteData.Expansion01.stops[4]
+    local label, exact, handler
+    for i = baseline+1, allocated do
+        local o = objects[i]
+        if o.point then
+            buttons = buttons + 1
+            handler = handler or o.scripts.OnClick
+            assert(o:IsVisible() and o.scripts.OnClick == handler)
+            if o.point == stop then label = o end
+        elseif o.kind == 'Texture' and o.layer == 'ARTWORK' then
+            dots = dots + 1
+            if o.lastAnchor[4] == stop[7]*1002/100-2 and o.lastAnchor[5] == 2-stop[8]*668/100 then exact = o end
+        end
+    end
+    assert(buttons == #AzerothRouteData.Expansion01.stops and dots < buttons)
+    assert(allocated - baseline < buttons * 4, 'unnecessary hidden marker textures')
+    assert(exact and exact:IsVisible() and label.text.textValue == '4' and label.lastAnchor[4] == stop[9]*1002/100)
+    local anchor = label.lastAnchor
+    fire('WORLD_MAP_UPDATE')
+    assert(label.lastAnchor == anchor, 'repeated map event moved an unchanged label')
+    label.parent:SetWidth(900)
+    fire('WORLD_MAP_UPDATE')
+    assert(label.lastAnchor[4] == stop[9]*900/100, 'resize did not update label position')
+    label.parent:SetWidth(1002)
+    for i=1,3 do command('outland 1'); command('outland') end
+    assert(#objects == allocated and label.lastAnchor[4] == anchor[4], 'reopening a map grew the pin pool')
+end
 waypointIs('Kalimdor', 3);command('');assert(mapFile=='Kalimdor');assert(AzerothRoutesSettings.indices.Kalimdor==3)
 clickPointer();assert(mapFile=='Durotar')
+do
+    local canvas, dots = nil, 0
+    for _, o in ipairs(objects) do
+        if o.point and o:IsVisible() then canvas = o.parent; break end
+    end
+    assert(canvas)
+    for _, o in ipairs(objects) do
+        if o.parent == canvas and o.kind == 'Texture' and o:IsVisible() then
+            assert(o.layer == 'ARTWORK', 'continent connector leaked onto centered zone labels')
+            dots = dots + 1
+        end
+    end
+    assert(dots == 1, 'only the current target dot should be visible in Durotar')
+end
 criterionDone[AzerothRouteCredit.Kalimdor[3][2]]=true
 local pre=scans;for i=1,60 do fire('CRITERIA_UPDATE') end; tick(.15);assert(scans==pre);tick(.15)
 waypointIs('Kalimdor', 4);assert(AzerothRoutesSettings.indices.Kalimdor==4)
