@@ -29,6 +29,11 @@ local function checkTable(list)
     local unique, previous = {}, 0
     for _, item in ipairs(list) do
         assert(not unique[item], 'duplicate item '..item)
+        local rate = assert(list.rates[item], 'missing drop rate for '..item)
+        local percent = assert(rate:match('^(.-)%%[cvq]*$'), rate)
+        local lo, hi = percent:match('^([%d.]+)–([%d.]+)$')
+        lo, hi = tonumber(lo or percent:match('^<?([%d.]+)$')), tonumber(hi)
+        assert(lo and lo > 0 and lo <= 100 and (not hi or (lo < hi and hi <= 100)), rate)
         local row = assert(items[item], item)
         assert(row[1] ~= '' and row[2] >= 0 and row[2] <= 7 and row[3] ~= '')
         assert((row[2] >= 3 and row[2] <= 5) or row[3] == 'Token' or row[3] == 'Quest Item', item)
@@ -90,6 +95,15 @@ for id, row in pairs(items) do
 end
 assert(pins == 364 and active == 361 and count == 395 and modes == 61)
 assert(inventory == 3174 and tokens == 88 and quests == 233 and legendary == 6)
+-- A single item's odds are scoped to a boss and difficulty. Repeated
+-- equipment rolls, a conditional chest and quest loot carry distinct odds.
+assert(bosses[16152].normal.rates[30480] == '1%')
+assert(bosses[16152].normal.rates[28453] == '16.67%')
+assert(bosses[11502].normal.rates[17204] == '3%')
+assert(bosses[11502].normal.rates[19017] == '100%q')
+assert(bosses[11501].normal.rates[18532] == '7.5–30.47%cv')
+assert(bosses[17537].heroic.rates[27452] == '60%c')
+assert(bosses[10184].normal.rates[49636] == '1%' and bosses[10184].heroic.rates[49636] == '2%')
 local function has(npc, mode, item)
     for _, id in ipairs(bosses[npc][mode]) do if id == item then return true end end
     return false

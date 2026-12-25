@@ -45,6 +45,14 @@ BOTTOM LEFT: jade and moss green flooded grotto, ancient carved ruins and tangle
 BOTTOM RIGHT: enchanted purple astral citadel. Exquisitely engraved tall elven stone pillars and small luminous violet crystals anchored on the left and right ledges, starry motes in a dark indigo void in the center. Preserve the 2x2 layout with no margins and equal panels.
 ```
 
+### Loot catalog and drop rates
+
+Run `python3 tools/build-loot.py /path/to/inputs --lua lua5.1` with the seven SQL dumps and three DBC files listed in `DIGESTS` in one directory. The generator checks the pinned input hashes and writes `AzerothRoutes/LootData.lua`. Every packed item ID has a matching percentage at the same position in the boss or group’s difficulty list. The add-on reads only the selected list.
+
+The estimate is the chance of at least one copy from an eligible source at default server rates. The generator applies [AzerothCore loot groups and references](https://www.azerothcore.org/wiki/loot_template) before filtering the visible catalog. It models [duplicate limits](https://github.com/azerothcore/azerothcore-wotlk/blob/7c830e60a03ba65eb13b4cf6542f3de476f7d049/src/server/game/Loot/LootMgr.cpp#L67-L103) on repeat draws. For example, two distinct gear drops from twelve equally likely pieces give each piece a 16.67% chance. Stack size only changes quantity.
+
+Suffix `c` indicates a chest, `v` indicates an encounter variant, special condition or individual source in a shared encounter, and `q` means the loot row requires quest eligibility. Ranges show the lowest and highest chances among eligible sources or loot modes. The generator accounts for guards spared in [Dire Maul](https://github.com/azerothcore/azerothcore-wotlk/blob/7c830e60a03ba65eb13b4cf6542f3de476f7d049/src/server/scripts/Kalimdor/DireMaul/instance_dire_maul.cpp) and the [Shattered Halls rescue timer](https://github.com/azerothcore/azerothcore-wotlk/blob/7c830e60a03ba65eb13b4cf6542f3de476f7d049/src/server/scripts/Outland/HellfireCitadel/ShatteredHalls/instance_shattered_halls.cpp). These values exclude the chance of spawning a variant, unlocking a chest or winning a group roll. Realm settings, scripts and eligibility rules can change actual drops.
+
 ### Boss tooltip portraits
 
 Run `python3 tools/build-boss-stats.py /path/to/data/sql/base/db_world --lua lua5.1` with the pinned SQL dumps listed in the script. It combines combat stats and [portrait references](boss-portraits.txt) into blocks that the addon reads on hover.

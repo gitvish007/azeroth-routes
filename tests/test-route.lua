@@ -891,7 +891,7 @@ do
     local outdoor = widgetHeading()
     setLocation('Ragefire', 'Ragefire Chasm', 'party', 'Ragefire Chasm')
     fire('PLAYER_ENTERING_WORLD')
-    pointerIs('Oggleflint')
+    pointerIs('Taragaman')
     assert(tracker:IsShown() and arrow:IsShown() and handlers.COMBAT_LOG_EVENT_UNFILTERED)
     assert(not handlers.WORLD_MAP_UPDATE and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
     ShowUIPanel(WorldMapFrame)
@@ -965,13 +965,13 @@ do
         setLocation('Ragefire', 'Ragefire Chasm', 'party', 'Ragefire Chasm')
         fire('PLAYER_ENTERING_WORLD')
         checkRagefire(0)
-        pointerIs('Oggleflint')
+        pointerIs('Taragaman')
     end
     checkRagefire(0)
     local portal, focus, legend, gate
     for _, obj in ipairs(objects) do
         if obj.parent == plan and obj.kind == 'Button' and obj.index == 0 then portal = obj end
-        if obj.parent == panel and obj.textValue == 'Oggleflint' then focus = obj end
+        if obj.parent == panel and obj.textValue == 'Taragaman the Hungerer' then focus = obj end
         if obj.parent == panel and obj.textValue == 'Entrance' and obj.kind == 'Font' then legend = obj end
         if obj.parent == panel and obj.textureFile == [[Interface\AddOns\AzerothRoutes\Entrance]] then gate = obj end
     end
@@ -983,7 +983,7 @@ do
     click(portal)
     assert(guide:Entrance() and trackerText("Entrance") and portal.selected:IsShown() and focus.textValue == "Entrance")
     click(button('Reset run'))
-    pointerIs('Oggleflint')
+    pointerIs('Taragaman')
     local summon = pin('Zelemar the Wrathful')
     assert(summon.quest and summon.quest:IsShown() and summon.quest.textValue == '!')
     summon.scripts.OnEnter(summon)
@@ -1005,6 +1005,7 @@ do
     assert(lines:find('Right%-click') and #tara.clicks == 2 and tara.clicks[2] == 'RightButtonUp')
     assert(loads == 0 and AzerothRouteLoot, 'a hover must use the availability index alone')
     oggle.scripts.OnEnter(oggle)
+    assert(table.concat(GameTooltip.lines):find('Optional'))
     local disabled = GameTooltip.lines[#GameTooltip.lines]
     local color = GameTooltip.colors[disabled]
     assert(disabled:find('Right%-click disabled') and color[1] == 1 and color[2] < .5)
@@ -1103,7 +1104,7 @@ do
     tracker.scripts.OnLeave(tracker)
     kill(11518)
     assert(guide:Done(b.boss))
-    pointerIs('Oggleflint')
+    pointerIs('Taragaman')
     checkRagefire(1)
     newRagefireVisit()
     assert(plan == b.parent)
@@ -1118,6 +1119,7 @@ do
     -- Simulate opening the map right against the wall near Oggleflint.
     -- The short bearing should replace every cyan dot from the old loop.
     do
+        click(pin('Oggleflint'))
         local position, view = AzerothRouteIndoorPosition, AzerothRouteInstanceMap
         local get, trail = position.Get, position.Trail
         local f, b = guide.map.floors[1], guide.boss
@@ -1224,14 +1226,24 @@ do
     fire('PLAYER_ENTERING_WORLD')
     assert(menu:IsShown() and not single:IsShown())
     assert(menu.textValue == "Stables and Servants' Quarters" and menu.menuWidth >= 250)
-    pointerIs('Attumen')
+    pointerIs('Moroes')
     local karaWidth = menu.menuWidth
     entries = {}
     buildMenu()
     assert(#entries == 10 and entries[10].text:find('Netherspace'))
     do
-        -- Skip the optional opener through the existing floor list and
-        -- skull. A room change must update the open map and tracker.
+        -- An optional detour can be selected or left via the existing
+        -- skulls. A room change must update the open map and tracker.
+        for _, name in ipairs({'Attumen the Huntsman', 'Hyakiss the Lurker', 'Shadikith the Glider', 'Rokad the Ravager'}) do
+            local p = pin(name)
+            p.scripts.OnEnter(p)
+            local tip = table.concat(GameTooltip.lines)
+            assert(tip:find('Optional') and tip:find('raid progression'), name)
+            assert((tip:find('three beasts') ~= nil) == (p.boss.alternatives ~= nil))
+            p.scripts.OnLeave(p)
+        end
+        click(pin('Attumen the Huntsman'))
+        pointerIs('Attumen')
         entries[2].func()
         local follow = button('Follow player')
         assert(not player:IsShown())
@@ -1318,9 +1330,22 @@ do
         assert(attumen.icon.raidIcon == 7 and not attumen.selected:IsShown() and button('Reset run').disabled)
         local count
         for _, o in ipairs(objects) do
-            if o.parent == panel and o:IsVisible() and o.textValue == '1 / 4 defeated' then count = true end
+            if o.parent == panel and o:IsVisible() and o.textValue == '1 / 2 defeated' then count = true end
         end
         assert(count and player:IsShown() and guide.floor == 1 and focus.textValue == 'Moroes')
+        -- Reproduce the screenshot with Hyakiss selected and Rokad dead.
+        click(pin('Hyakiss the Lurker'))
+        pointerIs('Hyakiss')
+        kill(16181)
+        pointerIs('Moroes')
+        assert(pin('Rokad the Ravager').icon.raidIcon == 7)
+        assert(not pcall(pin, 'Hyakiss the Lurker') and not pcall(pin, 'Shadikith the Glider'))
+        assert(pin('Attumen the Huntsman').icon.raidIcon == 7)
+        count = false
+        for _, o in ipairs(objects) do
+            if o.parent == panel and o:IsVisible() and o.textValue == '2 / 2 defeated' then count = true end
+        end
+        assert(count and player:IsShown())
     end
     do
         -- The top walkable row of the Repository extends beyond the

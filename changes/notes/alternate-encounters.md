@@ -1,0 +1,1 @@
+Karazhan’s Servants’ Quarters count as one animal encounter. Defeating Hyakiss, Shadikith or Rokad hides the other two for that run. Shared event markers in Karazhan, Blackrock Depths and Zul’Gurub also recognize individual encounter names reported by the server.

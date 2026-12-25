@@ -130,6 +130,137 @@ def expand(entries, references):
             yield from expand(references[ref], references)
 
 
+def rolls(entries, mode):
+    """Keep all competitors, including common items hidden in the UI."""
+    groups = defaultdict(list)
+    for row in entries:
+        if int(row[5]) & mode:
+            group_id = int(row[6])
+            if group_id:
+                groups[group_id].append(row)
+            else:
+                yield [row]
+    for key in sorted(groups):
+        yield groups[key]
+
+
+def weights(pool, taken, items):
+    """AzerothCore LootGroup::Roll at default rates, with duplicate caps."""
+    explicit, equal = [], []
+    had_equal = False
+    for row in pool:
+        item, ref, chance = int(row[1]), int(row[2]), float(row[3]) / 100
+        had_equal |= chance == 0
+        if not ref and taken.count(item) >= (1 if int(items[item][12]) else 3):
+            continue
+        if chance:
+            explicit.append((row, chance))
+        else:
+            equal.append(row)
+    total = sum(p for _, p in explicit)
+    # If the last equal-weight candidate hit its cap, the remaining
+    # explicit entries share its probability in proportion to their weight.
+    if had_equal and not equal and total:
+        return [(row, p / total) for row, p in explicit]
+    left = 1.0
+    result = []
+    for row, chance in explicit:
+        result.append((row, min(left, chance)))
+        left = max(0, left - chance)
+    return result + [(row, left / len(equal)) for row in equal]
+
+
+def repeated_rates(draws, items):
+    """Probability of seeing each item at least once in overlapping groups."""
+    first = draws[0]
+    if (all(pool == first for pool in draws)
+            and all(float(r[3]) == 0 and int(items[int(r[1])][12]) for r in first)):
+        # Uniform gear samples without replacement, e.g. Onyxia's 5 of 34.
+        return {int(r[1]): min(len(draws) / len(first), 1) for r in first}
+    # For mixed groups a previous win changes the odds on the next draw.
+    # Combine paths to the same multiset of wins, including empty rolls.
+    states = {(): 1.0}
+    for pool in draws:
+        following = defaultdict(float)
+        for taken, mass in states.items():
+            left = 1.0
+            for row, chance in weights(pool, taken, items):
+                won = tuple(sorted((*taken, int(row[1]))))
+                following[won] += mass * chance
+                left -= chance
+            if left > 0:
+                following[taken] += mass * left
+        states = following
+    rates = defaultdict(float)
+    for taken, mass in states.items():
+        for item in set(taken):
+            rates[item] += mass
+    return rates
+
+
+def drop_rates(entries, references, items, mode=1, repeats=1):
+    """Per eligible boss or chest. A reference rolls once before MaxCount draws."""
+    rates = defaultdict(float)
+    grouped = []
+
+    def combine(chances):
+        for item, p in chances.items():
+            rates[item] += (1 - rates[item]) * p
+
+    def collect(table):
+        for pool in rolls(table, mode):
+            row = pool[0]
+            ref = int(row[2])
+            # Inline guaranteed rolls so shared groups also respect duplicate
+            # limits across different references (Ragnaros, Ramparts chest).
+            if len(pool) == 1 and ref and float(row[3]) == 100:
+                if ref < 1000000 and ref not in AMBIENT:
+                    for _ in range(int(row[8])):
+                        collect(references[ref])
+            elif int(row[6]) and not any(int(r[2]) for r in pool):
+                grouped.append(pool)
+            else:
+                # Alternatives within one roll are mutually exclusive.
+                choices = defaultdict(float)
+                for r, chance in weights(pool, (), items):
+                    ref = int(r[2])
+                    if not ref:
+                        choices[int(r[1])] += chance
+                    elif ref < 1000000 and ref not in AMBIENT:
+                        child = drop_rates(references[ref], references, items, mode, int(r[8]))
+                        for item, p in child.items():
+                            choices[item] += chance * p
+                combine(choices)
+
+    for _ in range(repeats):
+        collect(entries)
+    # Duplicate caps are local to a GroupId and item ID. Keep unrelated
+    # pools independent to bound the number of possible outcomes.
+    while grouped:
+        draws = [grouped.pop(0)]
+        group_id = draws[0][0][6]
+        ids = {r[1] for r in draws[0]}
+        for pool in grouped[:]:
+            if pool[0][6] == group_id and any(r[1] in ids for r in pool):
+                grouped.remove(pool)
+                draws.append(pool)
+                ids.update(r[1] for r in pool)
+        combine(repeated_rates(draws, items))
+    return rates
+
+
+def rate_token(values, flags):
+    def percent(p):
+        if p < .0001:
+            return '<0.01'
+        return f'{100 * p:.2f}'.rstrip('0').rstrip('.')
+
+    if not values or min(values) <= 0 or max(values) > 1.000001:
+        raise ValueError(f'Invalid drop probabilities {values}')
+    low, high = percent(min(values)), percent(max(values))
+    return (low if low == high else f'{low}–{high}') + '%' + flags
+
+
 def dbc(folder, name):
     data = verified(folder, name)
     count, cols, stride, _ = struct.unpack_from('<4I', data, 4)
@@ -208,8 +339,15 @@ def main():
     textures = icons(folder)
     tokens = token_ids(folder, items)
     direct, from_chest, used, drops = set(), {}, {}, {}
+    rates = defaultdict(list)
+    flags = defaultdict(set)
 
-    def rewards(table):
+    def rewards(npc, mode, table, chest_id=None):
+        # Dire Maul enables another bit per guard spared. The Shattered
+        # Halls executioner's quest drop requires the special loot mode.
+        masks = (1, 3, 7, 15, 31, 63) if chest_id == 179564 else (1, 3) if npc == 17301 else (1,)
+        chances = [drop_rates(table, references, items, mask) for mask in masks]
+        seen = set()
         for drop in expand(table, references):
             item = int(drop[1])
             row = items[item]
@@ -223,6 +361,17 @@ def main():
                 used.setdefault(item, label(row))
             else:
                 continue
+            key = (npc, mode, item)
+            if int(drop[4]):
+                flags[key].add('q')
+            if chest_id:
+                flags[key].add('c')
+            if item in seen:
+                continue
+            seen.add(item)
+            if len(masks) > 1 and len({p.get(item) for p in chances}) > 1:
+                flags[key].add('v')
+            rates[key].extend(p[item] for p in chances if p.get(item))
             yield item
 
     npc_modes = {npc: heroic for npcs, heroic in pins.items() for npc in npcs}
@@ -237,7 +386,7 @@ def main():
         by_mode = {}
         for mode, entry, index in modes:
             table = creature[templates[entry][1]]
-            ids = set(rewards(table))
+            ids = set(rewards(npc, mode, table))
             direct.update(ids)
             if containers:
                 obj = containers[index]
@@ -248,7 +397,7 @@ def main():
                     source = 'Timed rescue chest'
                 elif obj in (184465, 184849):
                     source = 'Cache of the Legion (both keys)'
-                for item in rewards(chest[loot_id]):
+                for item in rewards(npc, mode, chest[loot_id], obj):
                     from_chest[item] = source
                     ids.add(item)
             by_mode[mode] = ids
@@ -257,11 +406,27 @@ def main():
 
     # Sort after quest and token labels are final. Pre-merge shared pins
     # so later members' tokens precede the first member's equipment.
-    def pack(npcs):
+    packed_rates = []
+
+    def pack(npcs, key):
+        def token(item, mode):
+            # Boss alternatives and multi-NPC encounters can share items.
+            # Report odds per eligible source, never assume all variants spawn.
+            keys = [(npc, mode, item) for npc in npcs if item in drops.get(npc, {}).get(mode, ())]
+            marks = set().union(*(flags[k] for k in keys))
+            if len(npcs) > 1 and 'c' not in marks:
+                marks.add('v')
+            return rate_token([p for k in keys for p in rates[k]], ''.join(f for f in 'cvq' if f in marks))
+
         def ordered(mode):
             ids = {item for npc in npcs for item in drops.get(npc, {}).get(mode, ())}
-            return ' '.join(map(str, sorted(ids, key=lambda i: sort_key(items[i], used[i]))))
-        return ordered('normal') + '|' + ordered('heroic')
+            ordered_ids = sorted(ids, key=lambda i: sort_key(items[i], used[i]))
+            return ' '.join(map(str, ordered_ids)), ' '.join(token(i, mode) for i in ordered_ids)
+
+        normal, first = ordered('normal')
+        heroic, second = ordered('heroic')
+        packed_rates.append(f'    [{key}] = "{first}|{second}",')
+        return f'    [{key}] = "{normal}|{heroic}",'
 
     # Store each item's metadata once. Blocks keep the number of resident
     # strings low and bound each lookup to at most 100 records.
@@ -280,12 +445,14 @@ def main():
         'AzerothRouteLootData = {',
         '  bosses = {',
     ]
-    output.extend(f'    [{npc}] = "{pack((npc,))}",' for npc in drops)
+    output.extend(pack((npc,), npc) for npc in drops)
     output.extend(['  },', '  groups = {'])
     for npcs in sorted(pins):
         if len(npcs) > 1:
             key = ' '.join(map(str, npcs))
-            output.append(f'    ["{key}"] = "{pack(npcs)}",')
+            output.append(pack(npcs, f'"{key}"'))
+    output.extend(['  },', '  -- One estimate per sorted item. c = chest, v = variant/source, q = quest.',
+                   '  rates = {', *packed_rates])
     output.extend(['  },', '  -- @ID|name|quality|slot/type|icon|item level|minimum level|chest',
                    '  items = {'])
     for block, lines in blocks.items():

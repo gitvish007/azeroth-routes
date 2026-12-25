@@ -17,14 +17,18 @@ end
 -- Shared encounters are already merged and sorted in the generator.
 -- Expand just the selected difficulty without consulting the item cache.
 function AzerothRouteLoadLootData(npcs, mode)
-    local list = {}
-    local packed
-    if #npcs > 1 then packed = data.groups[table.concat(npcs, " ")]
-    else packed = data.bosses[npcs[1]] end
+    local list = {rates = {}}
+    local key = #npcs > 1 and table.concat(npcs, " ") or npcs[1]
+    local packed = (#npcs > 1 and data.groups or data.bosses)[key]
     if not packed then return list end
     local pattern = mode == "heroic" and "|(.*)$" or "^([^|]*)"
+    -- The generator sorts rates alongside item IDs for each loot source.
+    -- The same item may have different odds on another boss or difficulty.
+    local rates = data.rates[key]:match(pattern):gmatch("%S+")
     for token in packed:match(pattern):gmatch("%d+") do
-        list[#list+1] = tonumber(token)
+        local id = tonumber(token)
+        list[#list+1] = id
+        list.rates[id] = rates()
     end
     return list
 end
@@ -105,6 +109,17 @@ local function hideItem()
     hovered = nil
 end
 
+local function showRate(token)
+    local chance, flags = token:match("^(.-)([cvq]*)$")
+    tip:AddLine("Estimated drop rate  " .. chance, .45, .91, 1)
+    if flags:find("c") then
+        tip:AddLine("Per eligible chest", .8, .86, .92)
+    elseif flags:find("v") then
+        tip:AddLine("Per eligible loot source", .8, .86, .92)
+    end
+    if flags:find("q") then tip:AddLine("Requires quest eligibility.", .8, .86, .92) end
+end
+
 local function itemTip(row, retry)
     local anchor = window:GetCenter() < UIParent:GetWidth()/2 and "ANCHOR_RIGHT" or "ANCHOR_LEFT"
     tip:SetOwner(row, anchor)
@@ -126,6 +141,7 @@ local function itemTip(row, retry)
         tip:AddLine(retry and "Hover again to retry." or "Loading item details...", .7, .8, .9)
     end
     if row.source then tip:AddLine(row.source, 1, .68, .28, true) end
+    showRate(items.rates[row.item])
     tip:Show()
 end
 

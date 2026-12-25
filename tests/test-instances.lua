@@ -107,9 +107,7 @@ for id, map in pairs(atlas) do
     while guide.boss do
         local nextBoss = guide.boss
         assert(not nextBoss.questOnly and not guide:Done(nextBoss))
-        if nextBoss.optional then
-            assert(nextBoss.opener and id == 532 and nextBoss[5][1] == 16152 and guide:CanReset())
-        end
+        assert(not nextBoss.optional, 'automatic detour to '..nextBoss[1])
         for _, npc in ipairs(nextBoss[5]) do kill(npc) end
         assert(guide:Done(nextBoss) and not guide:CanReset(), nextBoss[1])
         if guide:Entrance() then
@@ -121,22 +119,21 @@ for id, map in pairs(atlas) do
 end
 assert(maps == 50 and floors == 113 and encounters == 364, 'incomplete catalog')
 
--- Karazhan suggests Attumen at the front gate. Neither Midnight nor
--- skipping the suggestion awards a defeat or locks the reset button.
+-- A fresh raid starts with Moroes. Attumen is still selectable, including
+-- after a reload, and Midnight alone cannot finish the encounter.
 enter('Karazhan', 1, nil, 'raid')
+target(15687)
+guide:Target(1, 1)
 target(16152)
-assert(guide.boss.optional and guide.boss.opener and guide.targetFloor == 1)
+assert(guide.boss.optional and guide.targetFloor == 1)
 kill(16151)
 target(16152)
-assert(guide:CanReset())
-guide:Target(2, 1)
-target(15687)
 assert(guide:CanReset() and not next(saved.instanceRun.kills))
 reload()
-target(15687)
+target(16152)
 assert(not guide:Done(atlas[532].floors[1].bosses[1]))
 guide:Reset()
-target(16152)
+target(15687)
 kill(16152)
 target(15687)
 assert(not guide:CanReset())
@@ -163,7 +160,41 @@ kill(15687)
 target(18168)
 guide:Location(saved, nil)
 
--- The service door and a late arrival upstairs both bypass the suggestion.
+-- The cellar has three possible locations for one encounter. A different
+-- confirmed winner cancels a stale selection without awarding extra kills.
+for winner = 2, 4 do
+    enter('Karazhan', 1, nil, 'raid')
+    local beasts = guide.map.floors[1].bosses
+    local other = winner == 2 and 3 or 2
+    guide:Target(1, other)
+    target(beasts[other][5][1])
+    if winner == 3 then guide:ImportDefeats({beasts[winner][1]})
+    else kill(beasts[winner][5][1]) end
+    target(15687)
+    assert(not saved.instanceRun.selected)
+    reload()
+    for i = 2, 4 do
+        assert(guide:Done(beasts[i]) == (i == winner))
+        assert(guide:Available(beasts[i]) == (i == winner))
+    end
+    guide:Target(1, other)
+    target(15687)
+    kill(beasts[other][5][1])
+    assert(not guide:Done(beasts[other]) and not guide:Done(beasts[1]))
+    guide:Location(saved, nil)
+end
+for _, case in ipairs({
+    {'Blackrock Depths', 'Ok\'thor the Breaker', 9027},
+    {"Zul'Gurub", "Hazza'rah", 15082},
+    {'Karazhan', 'The Big Bad Wolf', 18168},
+}) do
+    enter(case[1])
+    guide:ImportDefeats({case[2]})
+    assert(saved.instanceRun.done[case[3]], case[2])
+    guide:Location(saved, nil)
+end
+
+-- The service door and a late arrival upstairs also start with Moroes.
 function GetSubZoneText() return 'The Broken Stair' end
 enter('Karazhan')
 target(15687)
@@ -185,6 +216,9 @@ end
 -- counts each distinct boss. A solo kill and its duplicate death event must
 -- advance the count once, even if we skip the first boss and reload.
 enter('Ragefire Chasm')
+target(11520)
+guide:Target(1, 1)
+target(11517)
 local ragefire = guide.map.floors[1]
 local function expectedYards(f, x, y, boss)
     return math.floor(math.sqrt((x-boss[3])^2 + (y-boss[4])^2) * f.size + .5)
@@ -243,11 +277,11 @@ assert(guide:Entrance() and guide:Done(ragefire.bosses[5]), 'return persists acr
 guide:Location(saved, nil)
 assert(not guide:Entrance() and not guide:ExitFloor() and not guide:Distance(1, 0))
 enter('Ragefire Chasm')
-target(11517)
+target(11520)
 assert(guide:CanReset())
 kill(17830)
 assert(not guide:CanReset() and not guide:Entrance(), 'a quest kill locks reset but does not finish a run')
-target(11517)
+target(11520)
 
 -- Backfill the return destination for a visit saved by an older build.
 saved.instanceRun.done[11520] = true
@@ -295,6 +329,8 @@ assert(detail():match('^Prison and courtyard    %d+yd$'), 'tracker uses the full
 guide:Open()
 assert(view.open and guide.floor == 1)
 kill(3914)
+target(4274)
+guide:Target(1, 3)
 target(3886)
 guide:Target(1, 2)
 target(36296)
@@ -315,6 +351,8 @@ local nextFi, nextX, nextY = guide:PlayerPosition()
 assert(guide.targetFloor == 2 and guide:ExitFloor() == 1 and fi == nextFi and x == nextX and y == nextY,
     'the service entrance shares an interior with the main gate')
 enter('Scarlet Monastery', 1, 'Scarlet Monastery Library')
+target(6487)
+guide:Target(2, 1)
 target(3974)
 guide:TargetEntrance(3)
 assert(not guide:Entrance() and guide:ExitFloor() == 2 and not guide:Distance(3, 0))
@@ -406,6 +444,7 @@ assert(guide.targetFloor == 2 and detail() == 'Upper level' and not guide:Distan
 
 -- Entrance, checkpoint and native positions all use the same concise label.
 enter('The Stockade')
+guide:Target(1, 1)
 local floor, boss = guide.map.floors[1], guide.boss
 local arrow, label = guide:Direction()
 assert(arrow and label:match('^Main Floor    %d+yd$'))
@@ -468,6 +507,7 @@ function RequestRaidInfo() requests = requests + 1 end
 function GetInstanceLockTimeRemaining() return seconds, previous, #rows, 3 end
 function GetInstanceLockTimeRemainingEncounter(i) return unpack(rows[i]) end
 enter('Karazhan', 1, nil, 'raid')
+guide:Target(1, 1)
 target(16152)
 local origin, updates = guide:Origin(), view.updates
 rows = {{'Moroes', 1, false}, {'Midnight', 1, true}, {'Attumen the Huntsman', 1, 0},
@@ -504,6 +544,7 @@ function GetSavedInstanceEncounterInfo(i, j)
     return unpack(rows[j])
 end
 enter('Karazhan', 1, nil, 'raid')
+guide:Target(1, 1)
 target(16152)
 rows = {{'Attumen the Huntsman', 82, true}, {'Moroes', 1, false}}
 saves = {
@@ -577,6 +618,9 @@ do
     assert(requests == before + 3)
     saves = {raid}
     fire('UPDATE_INSTANCE_INFO')
+    kill(16181)
+    -- A snapshot.20 save may also contain a pending route to Hyakiss.
+    saved.instanceLockouts[saved.instanceRun.lockID].selected = 16179
     guide:Location(saved, nil)
     assert(not saved.instanceRun and next(saved.instanceLockouts))
 
@@ -590,11 +634,14 @@ do
     kind = nil
     reload()
     enter('Karazhan', 1, nil, 'raid')
-    target(16152)
+    target(15687)
+    assert(guide:CanReset())
     local start = guide:Origin()
     fire('UPDATE_INSTANCE_INFO')
     target(15687)
     assert(guide:Origin() == start and saved.instanceRun.done[16152] and not guide:CanReset())
+    assert(saved.instanceRun.done[16181] and not guide:Available(guide.map.floors[1].bosses[2]))
+    assert(not saved.instanceRun.selected and not saved.instanceLockouts[saved.instanceRun.lockID].selected)
     assert(not next(saved.instanceRun.kills), 'no partial fight or checkpoint imported')
     enter('Hellfire Ramparts', 1)
     fire('UPDATE_INSTANCE_INFO')
@@ -613,20 +660,22 @@ do
     enter('Karazhan', 1, nil, 'raid')
     raid[7] = raid[7] + 1
     fire('UPDATE_INSTANCE_INFO')
-    target(16152)
+    target(15687)
+    for i = 2, 4 do assert(guide:Available(guide.map.floors[1].bosses[i])) end
     assert(guide:CanReset())
-    guide:Target(2, 1)
+    guide:Target(1, 1)
     guide:Location(saved, nil)
     enter('Karazhan', 1, nil, 'raid')
     fire('UPDATE_INSTANCE_INFO')
-    target(15687)
+    target(16152)
     assert(guide:CanReset() and not next(saved.instanceRun.done), 'a remembered choice is not a kill')
+    guide:Target(2, 1)
     kill(15687)
     target(18168)
     raid[2] = raid[2] + 1
     reload()
     fire('UPDATE_INSTANCE_INFO')
-    target(16152)
+    target(15687)
     assert(guide:CanReset())
     kill(16152)
     guide:Location(saved, nil)
@@ -634,7 +683,8 @@ do
     enter('Karazhan', 1, nil, 'raid')
     assert(not next(saved.instanceLockouts), 'expired saves should be pruned')
     fire('UPDATE_INSTANCE_INFO')
-    target(16152)
+    target(15687)
+    assert(guide:CanReset())
     guide:Location(saved, nil)
 
     -- A pending invitation is not a bound save. It can supply names
@@ -643,6 +693,7 @@ do
     enter('Karazhan', 1, nil, 'raid')
     fire('UPDATE_INSTANCE_INFO')
     target(15687)
+    assert(saved.instanceRun.done[16152])
     local savedBefore = requests
     seconds = 0
     fire('INSTANCE_LOCK_STOP')
@@ -653,11 +704,21 @@ do
     enter('Karazhan', 1, nil, 'raid')
     fire('UPDATE_INSTANCE_INFO')
     target(15687)
-    guide:Location(saved, nil)
+    assert(saved.instanceRun.done[16152])
+    -- A transient empty response keeps this visit intact. After the
+    -- actual reset even an open map should return to the fresh route.
     saves = {}
+    fire('UPDATE_INSTANCE_INFO')
+    assert(saved.instanceRun.done[16152])
+    now = now + 3601
+    fire('UPDATE_INSTANCE_INFO')
+    target(15687)
+    assert(guide:CanReset() and not saved.instanceRun.lockID and not next(saved.instanceRun.done))
+    guide:Location(saved, nil)
     enter('Karazhan', 1, nil, 'raid')
     fire('UPDATE_INSTANCE_INFO')
-    target(16152)
+    target(15687)
+    assert(guide:CanReset())
     guide:Location(saved, nil)
 end
 
@@ -669,6 +730,7 @@ local corpse, dead = 16152, false
 function UnitIsDead(unit) return unit == 'target' and dead end
 function UnitGUID() return type(corpse) == 'number' and ('0xF130%06XABCDEF'):format(corpse) or corpse end
 enter('Karazhan', 1, nil, 'raid')
+guide:Target(1, 1)
 fire('PLAYER_TARGET_CHANGED')
 dead = true
 for _, id in ipairs({'0x0000000000123456', 16151, 11520}) do

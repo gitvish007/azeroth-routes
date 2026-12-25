@@ -118,7 +118,9 @@ AzerothRouteLootData = {bosses={
     [456]="2 9|12 11",
     [789]="|10",
     [999]="3 4|",
-}, groups={["123 456"]="1 2 3 4 5 6 7 8 9|11 12"}, items={[0]=table.concat(records, "\n")}}
+}, groups={["123 456"]="1 2 3 4 5 6 7 8 9|11 12"}, items={[0]=table.concat(records, "\n")},
+rates={["123 456"]="12.5%c 20% 1% 2% 3% 4% 5% 6% <0.01%q|20–25%v 100%",
+       [789]="|4%", [999]="3% 4%|"}}
 local panel = object("Panel")
 panel:SetFrameLevel(105)
 panel.scale, panel.left, panel.width = .75, 400, 1002
@@ -160,10 +162,12 @@ assert(not normal.shown and not heroic.shown and not win.prev.enabled and win.ne
 assert(row.title.text == "Fallback 1" and row.icon.texture == "Interface\\Icons\\Cape" and row.rank.text == "iLvl 18")
 row.scripts.OnEnter(row)
 assert(tip.anchor == "ANCHOR_LEFT" and #queries == 1 and table.concat(tip.lines):find("Requires Level 12"))
+assert(table.concat(tip.lines):find("Estimated drop rate  12.5%",1,true))
 cache[1] = true
 win.scripts.OnUpdate(win,.25)
 assert(not win.scripts.OnUpdate and tip.link == "item:1" and row.title.text == "Cached 1")
 assert(tip.lines[1] == "Timed chest")
+assert(tip.lines[2] == "Estimated drop rate  12.5%" and tip.lines[3] == "Per eligible chest")
 assert(row.info.text:find("Wrist") and row.info.text:find("Cloth") and row.icon.texture == "Gloves")
 click(row)
 assert(clicked == "item:1")
@@ -175,6 +179,7 @@ assert(loads == 1 and decoded == 10, "paging should decode just the next page")
 local sent = #queries
 for i = 1, 16 do win.scripts.OnUpdate(win,.25) end
 assert(not win.scripts.OnUpdate and sent == #queries and table.concat(tip.lines):find("retry"))
+assert(table.concat(tip.lines):find("<0.01%",1,true) and table.concat(tip.lines):find("quest eligibility"))
 click(win.prev)
 assert(row.item == 1 and not tip.shown)
 local allocated = #objects
@@ -194,6 +199,7 @@ assert(win.left == 35 and win.top == 730)
 assert(row.item == 11 and find("item",12) and find("text","2 items") and not win.next.shown)
 row.scripts.OnEnter(row)
 assert(tip.anchor == "ANCHOR_RIGHT" and win.scripts.OnUpdate)
+assert(table.concat(tip.lines):find("20–25%",1,true) and table.concat(tip.lines):find("loot source"))
 panel:Hide()
 WorldMapTooltip:Hide()
 UIParent:Hide()
@@ -221,6 +227,7 @@ assert(normal.active and row.item == 9 and win.prev.enabled and not win.next.ena
 click(heroic)
 row.scripts.OnEnter(row)
 assert(tip:IsVisible() and tip.link == "item:11")
+assert(tip.lines[1] == "Estimated drop rate  20–25%")
 click(row)
 click(find("item",12))
 assert(equipped == "item:12" and win:IsVisible() and heroic.active)

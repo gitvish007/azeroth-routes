@@ -1,0 +1,1 @@
+Hover over a loot item for its estimated drop rate on the selected difficulty. Estimates use default AzerothCore rates and show when a chest, quest or encounter variant matters. Your realm’s rates may differ.

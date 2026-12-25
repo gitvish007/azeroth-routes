@@ -89,7 +89,17 @@ function guide:PlayerPosition()
     return fi, (floor.west - west) / floor.size, (floor.north - north) / floor.size,
            GetPlayerFacing and GetPlayerFacing()
 end
-function guide:Available(boss) return not boss.heroic or run.difficulty == 2 end
+-- Keep all possible spawns visible until the server or a local kill
+-- identifies the winner. Only that boss gets a defeat and a loot pin.
+function guide:Available(boss)
+    if boss.heroic and run.difficulty ~= 2 then return false end
+    if boss.alternatives then
+        for _, npc in ipairs(boss.alternatives) do
+            if run.done[npc] then return npc == boss[5][1] end
+        end
+    end
+    return true
+end
 function guide:Done(boss) return run.done[boss[5][1]] == true end
 function guide:CanReset() return run ~= nil and next(run.done) == nil end
 
@@ -101,20 +111,9 @@ local function setEntry(wing)
     run.origin = point and {floor = floor, index = 0, x = point[1], y = point[2]}
 end
 
--- An optional opener is a suggestion for arrivals at the main entrance.
--- A service door or mid-run position should not send players back there.
-local function nearStart(info)
-    local fi, x, y = guide:PlayerPosition()
-    if fi ~= info.floor or fi ~= guide:ExitFloor() then return false end
-    local floor, boss = guide.map.floors[fi], info.boss
-    local limit = (50 / floor.size)^2
-    return (x-floor.entry[1])^2 + (y-floor.entry[2])^2 <= limit
-        or (x-boss[3])^2 + (y-boss[4])^2 <= limit
-end
-
 local function nextTarget(defeated)
     if run.entrance then return run.entrance, 0 end
-    local first, selected, final, last, remaining, opener
+    local first, selected, final, last, remaining
     for fi, floor in ipairs(guide.map.floors) do
         local wing = wingFor(run.id, fi)
         if wing == run.wing or wing == 0 then
@@ -127,15 +126,13 @@ local function nextTarget(defeated)
                     if not guide:Done(boss) then
                         if not boss.questOnly then remaining = true end
                         if required and not first then first = encounters[key] end
-                        if boss.opener and not boss.questOnly then opener = encounters[key] end
                         if run.selected == key then selected = encounters[key] end
                     end
                 end
             end
         end
     end
-    -- The last required encounter normally ends a wing. A route can
-    -- continue past its designated finale, e.g. Taragaman in Ragefire.
+    -- The last progression encounter normally ends a wing.
     final = final or last
     -- The finishing kill supersedes an earlier selection. A skull chosen
     -- afterwards stays selected until killed, even through a UI reload.
@@ -147,9 +144,6 @@ local function nextTarget(defeated)
     if not remaining or run.done[final] then
         run.entrance = guide:ExitFloor()
         return run.entrance, 0
-    end
-    if opener and not next(run.done) and nearStart(opener) then
-        first = opener
     end
     if first then return first.floor, first.index, first.boss end
 end
@@ -173,16 +167,24 @@ end
 -- The saved-instance list contains a stable identity even on clients
 -- that only provide individual names during the initial lock warning.
 function guide:BindLockout(key, reset)
-    if not key then lockout = nil; return end
-    local now = time()
+    local now = time and time()
     local cache = settings.instanceLockouts
-    local record = cache[key]
     local changed = false
-    if run.lockID and (run.lockID ~= key or run.lockExpires <= now) then
+    local expired = run.lockID and now and run.lockExpires <= now
+    if expired or (run.lockID and key and run.lockID ~= key) then
         -- A relog or a reset can replace the save without an outdoor event.
+        if expired then cache[run.lockID] = nil end
+        run.lockID, run.lockExpires = nil, nil
         run.done, run.kills, run.selected, run.entrance, engaged = {}, {}, nil, nil, {}
         changed = true
     end
+    if not key then
+        -- An incomplete server response alone cannot erase visit progress.
+        lockout = nil
+        if changed then refresh(true) end
+        return
+    end
+    local record = cache[key]
     run.lockID, run.lockExpires = key, now + reset
     if not record or record.expires <= now then
         record = {done = {}}
@@ -258,7 +260,9 @@ function guide:Location(saved, kind, stop)
     encounters, engaged = {}, {}
     for fi, floor in ipairs(self.map.floors) do
         for bi, boss in ipairs(floor.bosses) do
-            if self:Available(boss) then
+            -- An incoming save ID can replace this visit's restored
+            -- winner. Index every possible spawn for this difficulty.
+            if not boss.heroic or run.difficulty == 2 then
                 local info = {floor = fi, index = bi, boss = boss}
                 for _, npc in ipairs(boss[5]) do encounters[npc] = info end
             end
@@ -328,6 +332,11 @@ end
 local encounterAliases = {
     sneed = 643, lostdwarves = 6906, ghazrilla = 7273, ramnsteinthegorger = 10439,
     silithidroyalty = 15511, maidenofthevirtue = 16457, operaevent = 18168,
+    -- A named winning variant completes its shared event marker.
+    crone = 18168, bigbadwolf = 18168, romuloandjulianne = 18168, wizardofoz = 18168,
+    goroshthedervish = 9027, grizzle = 9027, eviscerator = 9027, okthorthebreaker = 9027,
+    anubshiah = 9027, hedrumthecreeper = 9027, theldren = 9027,
+    grilek = 15082, hazzarah = 15082, renataki = 15082, wushoolay = 15082,
 }
 local members = {
     jammalantheprophet = 5710, ogomthewretched = 5711,
@@ -371,6 +380,7 @@ end
 
 local function recordDeath(id, info, combat)
     local boss, fi = info.boss, info.floor
+    if not guide:Available(boss) then return end
     if not killedMember(boss, id) then return end
     local key = boss[5][1]
     run.done[key] = true

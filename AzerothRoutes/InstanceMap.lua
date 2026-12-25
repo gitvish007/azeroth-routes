@@ -693,8 +693,11 @@ function view:Refresh()
     for i, encounter in ipairs(floor.bosses) do
         if preview or guide:Available(encounter) then
             n = n + 1
-            -- A quest-only summon can be absent on an otherwise full clear.
-            if not preview and not encounter.questOnly then
+            -- Before a random spawn is known, count only the first possible
+            -- pin. Afterwards the winner is the sole visible member.
+            local group = encounter.alternatives
+            if not preview and not encounter.questOnly and
+               (not group or group[1] == encounter[5][1] or guide:Done(encounter)) then
                 total = total + 1
                 if guide:Done(encounter) then done = done + 1 end
             end

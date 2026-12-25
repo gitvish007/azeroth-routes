@@ -164,14 +164,14 @@ maps releases the navigation data.
   scale appears where space permits. Raised edges and shadows show depth.
   Lava is orange and water is blue. The surrounding scenery is decorative.
 • Left-click a skull to draw a route from your marker. If you join mid-run,
-  select the boss your group is heading to. Automatic targeting usually skips
-  optional encounters. You can still select them yourself.
-• At Karazhan’s main entrance, the guide suggests Attumen the Huntsman,
-  then Moroes. To skip Attumen, choose Banquet Hall in the dropdown and
-  left-click Moroes. Attumen stays available. From the stables, follow
-  the dots back through the Gatehouse and up the main stairs. The Grand
-  Ballroom is on the Banquet Hall map. Keep climbing when the floor
-  changes. The arrow guides you to the landing first.
+  select the boss your group is heading to. Automatic routes focus on
+  progression and skip optional encounters. Ragefire Chasm starts with
+  Taragaman the Hungerer. You can still select optional bosses for loot.
+• Karazhan starts with Moroes. Attumen and the animal boss are optional.
+  Hyakiss, Shadikith and Rokad share one encounter. After a confirmed kill,
+  the other two disappear from the map for this run. The first floor has
+  two encounters in total. The Grand Ballroom is on the Banquet Hall map.
+  Keep climbing when the floor changes. The arrow points to the landing.
 • Hover over a skull for distance, a portrait and maximum health and mana.
   The map and tracker show a boss or creature icon when the model is
   unavailable. Values like 1.4k mean about 1,400. When live stats are
@@ -182,8 +182,10 @@ maps releases the navigation data.
   A red right-click hint means no eligible loot. Select Normal or Heroic
   where available. Onyxia uses 10-player and 25-player modes. Scroll for
   more items. Hover over an item for its full tooltip. The server may need
-  a moment to send item details. Quest requirements, conditional rewards
-  and custom drops can affect what you receive.
+  a moment to send item details. Estimated drop rates show the chance of
+  at least one copy from an eligible source at default AzerothCore rates.
+  Ranges reflect different sources or conditions. Quest requirements and
+  realm settings can affect drops. Group loot rolls are separate.
 • Drag the loot window by its title bar. It stays open while you browse
   the World map. Close the map or click the window’s X to dismiss it.
 • Ctrl-click gear to try it on. If the dressing room replaces the map,
@@ -208,8 +210,8 @@ maps releases the navigation data.
   boss leaves kill and achievement credit unchanged.
 • When the server confirms the same active raid or dungeon save, the guide
   restores this character's confirmed kills and any living boss you selected.
-  Normal and Heroic runs and different raid sizes stay separate. Without a
-  server save, progress lasts for the visit.
+  A reset or a new lockout starts fresh. Normal and Heroic runs and different
+  raid sizes stay separate. Without a server save, progress lasts for the visit.
 • Cyan dots follow mapped corridors. Amber dots indicate direction when
   the path is uncertain. A short amber line near a boss can mean that
   walkways overlap. Check your elevation and watch for obstacles.

@@ -41,7 +41,10 @@ for id, map in pairs(atlas) do
                 if needed then marked, found = true, found + 1 end
             end
             assert(credit(id, boss) == marked, map.name..' / '..boss[1])
-            if marked then markers = markers + 1 end
+            if marked then
+                assert(not boss.optional and not boss.questOnly, 'credit boss missing from route: '..boss[1])
+                markers = markers + 1
+            end
         end
     end
     for variant, npc in pairs(map.variants) do
