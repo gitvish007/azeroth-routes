@@ -743,6 +743,80 @@ do
         end
         error("Missing outdoor pin "..key.." "..number)
     end
+    -- The unfinished Temple pin used to sit under the Continent button
+    -- when opening Silithus. Keep the destination and exact dot untouched.
+    do
+        local filter, expansions = controls.getFilter(), controls.getExpansions()
+        local continents = controls.getContinents()
+        local previousCredit, previousCriteria = complete, criterionDone
+        complete, criterionDone = {}, {}
+        command('filter raids')
+        controls.setStop('Kalimdor', 287, 'done')
+        command('kalimdor')
+        click(outdoorPin('Kalimdor',288))
+        assert(mapFile == 'Silithus' and not pinShown('Kalimdor',287))
+        local temple = outdoorPin('Kalimdor',288)
+        local canvas, toolbar = temple.parent, button('Continent').parent
+        local x, y = .153 * canvas:GetWidth(), .978 * canvas:GetHeight()
+        local function clearOfControls(p)
+            local _, _, _, px, py = unpack(p.lastAnchor)
+            local margin = toolbar:GetHeight() + toolbar.lastAnchor[5]
+            assert(-py + p:GetHeight()/2 < canvas:GetHeight() - margin, p.point[3]..' under toolbar')
+            assert(-py >= p:GetHeight()/2 and px >= p:GetWidth()/2 and px+p:GetWidth()/2 <= canvas:GetWidth())
+        end
+        clearOfControls(temple)
+        local dot
+        for _, obj in ipairs(objects) do
+            if obj.parent == canvas and obj.layer == 'ARTWORK' and obj:IsVisible()
+                and math.abs(obj.lastAnchor[4] + 2 - x) < .01 and math.abs(2 - obj.lastAnchor[5] - y) < .01 then
+                dot = obj
+            end
+        end
+        assert(dot and temple.previewID == 531)
+        click(temple, 'MiddleButton')
+        assert(AzerothRouteInstanceMap:Previewing())
+        click(button('World map'))
+        assert(mapFile == 'Silithus' and outdoorPin('Kalimdor',288):IsVisible())
+        controls.setStop('Kalimdor', 287, 'auto')
+        command('filter all')
+        command('expansion all')
+        command('continent all')
+        -- Include every tracked instance and alternate door with its
+        -- neighboring exploration labels visible, even on smaller maps.
+        for _, size in ipairs({{1002,668},{960,640},{668,445}}) do
+            canvas:SetWidth(size[1]); canvas:SetHeight(size[2])
+            local count = 0
+            for key, route in pairs(AzerothRouteData) do
+                for index, point in ipairs(route.stops) do
+                    if point[4] == 'portal' or point[4] == 'raid' or point[4] == 'alternate' then
+                        SetMapByID(route.zones[point[2]][2])
+                        SetDungeonMapLevel(point.floor or 0)
+                        fire('WORLD_MAP_UPDATE')
+                        local marker = outdoorPin(key,index)
+                        assert(not marker.continent and marker.clicks[3] == 'MiddleButtonUp', point[3])
+                        clearOfControls(marker)
+                        for _, other in ipairs(objects) do
+                            if other.point and other ~= marker and other:IsVisible() then
+                                local dx = math.abs(marker.lastAnchor[4] - other.lastAnchor[4])
+                                local dy = math.abs(marker.lastAnchor[5] - other.lastAnchor[5])
+                                assert(dx >= (marker:GetWidth()+other:GetWidth())/2 or dy >= marker:GetHeight(),
+                                    point[3]..' overlaps '..other.point[3])
+                            end
+                        end
+                        count = count + 1
+                    end
+                end
+            end
+            assert(count == 87)
+        end
+        canvas:SetWidth(1002); canvas:SetHeight(668)
+        complete, criterionDone = previousCredit, previousCriteria
+        controls.setContinents(continents)
+        controls.setExpansions(expansions)
+        controls.setFilter(filter)
+        command('kalimdor 93')
+        waypointIs('Kalimdor',93)
+    end
     -- The screenshot shows Blackfathom Deeps on the Ashenvale zone map.
     -- Opening it from outside must not start a visit or move the tracker.
     do

@@ -15,6 +15,7 @@ local fileRoute, zoneRoute = {}, {}
 local playerRoute, lastKnownRoute, viewedRoute, settings
 local currentKey, currentNumber
 local canvas, toolbar, visibility, previous, upcoming, overview, title, routeTexture
+local toolbarBottom = 5
 local controls
 local drawn = { used = 0, shown = 0 }
 local dots = { used = 0, shown = 0, layer = "ARTWORK" }
@@ -560,6 +561,35 @@ local function finishPins()
     trim(stems)
 end
 
+-- The toolbar covers the southern edge of some zones (e.g. AQ40 in
+-- Silithus). Keep labels above it and separate crowded labels on small
+-- canvases. The clickable label moves while the dot stays on the entrance.
+local function zoneLabel(pin, x, y, width, height)
+    local halfWidth, halfHeight = pin:GetWidth()/2, pin:GetHeight()/2
+    local top, bottom = halfHeight + 2, height - toolbarBottom - toolbar:GetHeight() - 3 - halfHeight
+    x = math.max(halfWidth, math.min(x, width - halfWidth))
+    y = math.max(top, math.min(y, bottom))
+    local above, below = y, y
+    -- Each pass over the previously placed buttons skips at least one
+    -- conflicting label or finishes. Use the nearer free vertical slot.
+    for _ = 1, drawn.used do
+        local a, b = above, below
+        for i = 1, drawn.used - 1 do
+            local prior = drawn[i]
+            if math.abs(x - prior.labelX) < halfWidth + prior:GetWidth()/2 + 1 then
+                local spacing = halfHeight + prior:GetHeight()/2 + 1
+                if math.abs(above - prior.labelY) < spacing then above = prior.labelY - spacing end
+                if math.abs(below - prior.labelY) < spacing then below = prior.labelY + spacing end
+            end
+        end
+        if a == above and b == below then break end
+    end
+    if above >= top and (below > bottom or y - above <= below - y) then y = above
+    elseif below <= bottom then y = below end
+    pin.labelX, pin.labelY = x, y
+    return x, y
+end
+
 local function showPin(p, key, continent, width, height)
     drawn.used = drawn.used + 1
     local pin = drawn[drawn.used]
@@ -580,6 +610,7 @@ local function showPin(p, key, continent, width, height)
     local a, b = continent and 7 or 5, continent and 9 or 11
     local x, y = p[a] * width / 100, p[a+1] * height / 100
     local labelX, labelY = p[b] * width / 100, p[b+1] * height / 100
+    if not continent then labelX, labelY = zoneLabel(pin, labelX, labelY, width, height) end
     pin:ClearAllPoints()
     pin:SetPoint("CENTER",canvas,"TOPLEFT",labelX,-labelY)
     pin:SetFrameLevel(layout.level + (active and 3 or 2))
@@ -764,7 +795,7 @@ local function createNavigation()
     toolbar:SetFrameLevel(canvas:GetFrameLevel() + 8)
     toolbar:SetWidth(0.1)
     toolbar:SetHeight(22)
-    toolbar:SetPoint("BOTTOMLEFT", WorldMapButton, "BOTTOMLEFT", 8, 5)
+    toolbar:SetPoint("BOTTOMLEFT", WorldMapButton, "BOTTOMLEFT", 8, toolbarBottom)
     visibility = button("", 80, 0, function() settings.enabled = not settings.enabled; updatePointer(); render() end)
     previous = button("<", 25, 82, function() move(-1) end)
     upcoming = button(">", 25, 109, function() move(1) end)
