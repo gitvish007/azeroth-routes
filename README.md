@@ -184,7 +184,19 @@ After GitHub verifies the release, **Record stable changelog** adds the same not
 - **One-time setup.** Generate an [author upload token](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api) with access to [Azeroth Routes](https://www.curseforge.com/wow/addons/azeroth-routes). In [GitHub Actions secrets](https://github.com/gitvish007/azeroth-routes/settings/secrets/actions), add a repository secret named `CURSEFORGE_API_TOKEN`. Keep the token out of code, chat and logs. GitHub-only releases and snapshots need no CurseForge credentials.
 - **Preview.** With the snapshot tag fetched locally, run `python3 tools/curseforge.py dry-run v3.16.0-snapshot.10`. Set `LUA` if needed. This downloads the public GitHub snapshot, tests a temporary stable build, compares its contents and prepares the upload in memory. It never creates a tag or sends a file. It cannot verify CurseForge credentials or moderation.
 - **Submission.** The optional upload checks that the approved release is still GitHub's latest stable release and verifies its ZIP checksum. It targets project `1878796`, game version `3.3.5`, release type **Release**. The Actions job summary records the returned file ID. CurseForge reviews the file before making it available.
-- **Retry.** If the upload fails, the GitHub release stays published. First check the [author dashboard](https://authors.curseforge.com/) for an accepted or pending file, especially after a timeout. If no upload was received, fix the cause and use **Re-run failed jobs** on that workflow run as the owner. The upload job rejects earlier successes and superseded releases. There are no automatic submission retries.
+- **Retry.** If the upload fails, the GitHub release stays published. There are no automatic submission retries. Use the standalone action below to check for a public copy before retrying.
+
+### Publish the latest stable ZIP to CurseForge
+
+Use [Publish latest stable to CurseForge](https://github.com/gitvish007/azeroth-routes/actions/workflows/curseforge.yml) after a missed or failed submission. It uses the ZIP and player notes from the latest published GitHub release. It leaves GitHub tags, releases and the changelog unchanged.
+
+The standalone check uses a [CurseForge Core API key](https://support.curseforge.com/support/solutions/articles/9000208346) to read the [public file list](https://docs.curseforge.com/rest-api/#get-mod-files). Save the key as `CURSEFORGE_API_KEY` in [Actions secrets](https://github.com/gitvish007/azeroth-routes/settings/secrets/actions). The existing `CURSEFORGE_API_TOKEN` author token is only used for submissions. The normal stable workflow still uses only the author token for its optional upload.
+
+1. Sign in as `gitvish007`, open the standalone workflow and select **Run workflow** on `main`.
+2. Enter the exact [latest stable tag](https://github.com/gitvish007/azeroth-routes/releases/latest), including the `v`. Leave the checkbox off to check without uploading.
+3. Check the [author dashboard](https://authors.curseforge.com/) for pending submissions, especially after a timeout. A file under review can be missing from the public listing. If there is no submission, start a fresh run with the same tag and check **I checked for pending files. Upload if missing**.
+
+The action skips a public match, including equivalent tags such as `v3.15` and `v3.15.0`. It verifies the ZIP checksum and checks the public files again before submitting. A failed or incomplete lookup stops the run. Only a fresh owner dispatch can publish. Forks, ordinary pushes and reruns cannot trigger this upload.
 
 ### Route data
 

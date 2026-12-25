@@ -1,0 +1,46 @@
+name: Publish latest stable to CurseForge
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Exact latest stable GitHub tag, e.g. v3.16.0'
+        required: true
+        type: string
+      publish:
+        description: 'I checked for pending files. Upload if missing (unchecked runs a check only).'
+        required: false
+        type: boolean
+        default: false
+
+# Serialize recovery with normal uploads and release creation.
+concurrency:
+  group: azeroth-routes-publish
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    if: >-
+      github.repository == 'gitvish007/azeroth-routes' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor_id == github.repository_owner_id &&
+      github.triggering_actor == github.repository_owner &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - name: Check public files and recover the approved ZIP if requested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_TAG: ${{ inputs.tag }}
+          UPLOAD_CURSEFORGE: ${{ inputs.publish }}
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          CURSEFORGE_API_TOKEN: ${{ inputs.publish && secrets.CURSEFORGE_API_TOKEN || '' }}
+        run: python3 tools/curseforge.py recover

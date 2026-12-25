@@ -1,4 +1,4 @@
-"""Preview a tested snapshot locally or submit an opted-in GitHub stable release."""
+"""Preview a snapshot, submit an approved release or recover a missed CurseForge upload."""
 import argparse
 import hashlib
 import http.client
@@ -23,7 +23,7 @@ UPLOAD_STEP = 'Verify latest stable ZIP and submit it once'
 
 def prepare(tag, data, changes):
     """Use the original WoW client version shown on the project's Files page."""
-    if not re.fullmatch('v' + release.VERSION, tag) or not changes.strip():
+    if not release.STABLE.fullmatch(tag) or not changes.strip():
         raise ValueError('A stable tag and changelog are required')
     with ZipFile(io.BytesIO(data)) as archive:
         toc = archive.read('AzerothRoutes/AzerothRoutes.toc').decode('utf-8').splitlines()
@@ -106,21 +106,161 @@ def upload(env, token):
     check_retry(env)
     info = github('releases/latest')
     asset, changes = release.verified_stable(env, info)
+    data = download_stable(tag, asset, env['STABLE_SHA256'])
+    send_release(env, token, tag, data, changes)
+
+
+def download_stable(tag, asset, digest):
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / asset['name']
         release.download(tag, path)
         data = path.read_bytes()
-    verify_zip(data, asset, env['STABLE_SHA256'])
+    verify_zip(data, asset, digest)
+    return data
+
+
+def send_release(env, token, tag, data, changes):
     _, content_type, body = prepare(tag, data, changes)
     file_id = submit(token, content_type, body)
-    message = f'CurseForge accepted {tag} as file {file_id}. Check its review status in the author dashboard.'
+    report(env, f'CurseForge accepted {tag} as file {file_id}. Check its review status in the author dashboard.')
+
+
+def report(env, message):
     print(message, flush=True)
     if env.get('GITHUB_STEP_SUMMARY'):
         try:
             with open(env['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
                 print(message, file=summary)
         except OSError:
-            print('::warning::Submission succeeded. Could not write the job summary.')
+            print('::warning::Could not write the job summary.')
+
+
+def files_page(key, index):
+    """Use the read-only Core API. The upload token belongs to a different host."""
+    conn = http.client.HTTPSConnection('api.curseforge.com', timeout=30)
+    try:
+        path = f'/v1/mods/{PROJECT}/files?index={index}&pageSize=50'
+        conn.request('GET', path, headers={'x-api-key': key, 'Accept': 'application/json'})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f'CurseForge file lookup returned HTTP {response.status}. Upload stopped.')
+        return json.load(response)
+    except (OSError, http.client.HTTPException, ValueError):
+        raise RuntimeError('Could not verify the public CurseForge files. Upload stopped.') from None
+    finally:
+        conn.close()
+
+
+def matches_version(name, tag):
+    # Accept both historical v3.15 and v3.15.0. Never match the WoW version or a prefix.
+    if re.search(r'(?i)(?:^|[\s._-])(?:snapshot|alpha|beta|rc)\d*(?:$|[\s._-])', name):
+        return False
+    match = re.search(
+        r'(?i)(?:(?:^|azeroth[\s_-]*routes[\s_-]*)v?|(?<![a-z0-9])v)'
+        r'(\d+\.\d+(?:\.\d+)?)(?=$|\.zip$|[\s_—–-])', name.strip())
+    if not match:
+        return False
+    versions = list(release.stable_tags([tag, 'v' + match[1]]))
+    return len(versions) == 2 and versions[0][0] == versions[1][0]
+
+
+def public_file(tag, key):
+    """Return a matching file ID. Only a complete, consistent listing can mean absent."""
+    if not key:
+        raise ValueError('Set CURSEFORGE_API_KEY to a CurseForge Core API key for public file checks')
+    seen = set()
+    total = None
+    while True:
+        index = len(seen)
+        page = files_page(key, index)
+        rows = page.get('data') if isinstance(page, dict) else None
+        meta = page.get('pagination') if isinstance(page, dict) else None
+        if (not isinstance(rows, list) or not isinstance(meta, dict)
+                or any(type(meta.get(k)) is not int for k in ('index', 'totalCount', 'resultCount', 'pageSize'))
+                or meta['index'] != index or meta['resultCount'] != len(rows)
+                or not 0 < meta['pageSize'] <= 50 or len(rows) > meta['pageSize']
+                or not index + len(rows) <= meta['totalCount'] <= 10000
+                or (total is not None and total != meta['totalCount'])):
+            raise ValueError('Invalid or changing CurseForge file list. Upload stopped.')
+        total = meta['totalCount']
+        for row in rows:
+            if (not isinstance(row, dict) or row.get('modId') != PROJECT
+                    or type(row.get('id')) is not int or row['id'] <= 0 or row['id'] in seen
+                    or type(row.get('isAvailable')) is not bool
+                    or not all(isinstance(row.get(k), str) and row[k].strip()
+                               for k in ('fileName', 'displayName'))):
+                raise ValueError('Unexpected CurseForge file record. Upload stopped.')
+            seen.add(row['id'])
+            if any(matches_version(row[k], tag) for k in ('fileName', 'displayName')):
+                if row['isAvailable']:
+                    return row['id']
+                raise ValueError(f'CurseForge already lists a non-public file for {tag}. Check the author dashboard.')
+        # Azeroth Routes already has public releases. An empty catalog is suspect.
+        if total == 0:
+            raise ValueError('CurseForge returned no files for this established project. Upload stopped.')
+        if len(seen) == total:
+            return None
+        if not rows or len(seen) + 50 > 10000:
+            raise ValueError('Incomplete CurseForge file list. Upload stopped.')
+
+
+def published_metadata(info, asset):
+    """Recover the published player notes even if the changelog job failed."""
+    body = (info.get('body') or '').replace('\r\n', '\n')
+    digest = asset.get('digest') or ''
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
+        raise ValueError('GitHub did not provide a valid SHA-256 digest for this release ZIP')
+    if info['tag_name'] == 'v3.15':
+        # The original two-part release predates the automatic stable workflow.
+        changes = body.partition('\n\n**Installation**')[0].strip()
+    else:
+        _, separator, tail = body.partition('## Changes\n\n')
+        changes, marker, footer = tail.rpartition('\n\nCommit ')
+        if not separator or not marker or f'SHA-256 `{digest[7:]}`' not in footer:
+            raise ValueError('Missing or mismatched release notes or ZIP checksum')
+    if not changes.strip():
+        raise ValueError('The published release has no player notes')
+    return changes.strip(), digest[7:]
+
+
+def already_public(env, tag, key):
+    existing = public_file(tag, key)
+    if existing:
+        report(env, f'Skipped {tag}. CurseForge file {existing} is already public.')
+    return existing is not None
+
+
+def recover(env, key, token):
+    """Manual recovery never creates a release, rebuilds the ZIP or retries a POST."""
+    release.require_owner(env)
+    tag = env.get('APPROVED_TAG', '')
+    if env.get('GITHUB_RUN_ATTEMPT') != '1' or not release.STABLE.fullmatch(tag):
+        raise ValueError('Start a fresh manual run with the exact latest stable tag')
+    info = github('releases/latest')
+    asset = release.check_asset(info, tag, False)
+    if not info.get('published_at'):
+        raise ValueError('Expected a published GitHub release')
+    if already_public(env, tag, key):
+        return
+    changes, digest = published_metadata(info, asset)
+    data = download_stable(tag, asset, digest)
+    if env.get('UPLOAD_CURSEFORGE') != 'true':
+        prepare(tag, data, changes)
+        report(env, f'Check only. No public match for {tag}. Verified the GitHub ZIP. Nothing uploaded.')
+        return
+    if not token:
+        raise ValueError('Set CURSEFORGE_API_TOKEN to the author upload token')
+    # Recheck after the download in case someone changed Latest outside this workflow.
+    current = github('releases/latest')
+    latest_asset = release.check_asset(current, tag, False)
+    # Download counters can change between reads without changing the release.
+    if (current['id'] != info['id'] or current.get('body') != info.get('body')
+            or not current.get('published_at')
+            or any(latest_asset[k] != asset[k] for k in ('id', 'size', 'digest'))):
+        raise ValueError('The latest release changed during verification. Upload stopped.')
+    # A previously pending file can become public while the ZIP downloads.
+    if not already_public(env, tag, key):
+        send_release(env, token, tag, data, changes)
 
 
 def dry_run(snapshot):
@@ -158,10 +298,14 @@ if __name__ == '__main__':
     commands = parser.add_subparsers(dest='action', required=True)
     commands.add_parser('dry-run').add_argument('snapshot')
     commands.add_parser('upload')
+    commands.add_parser('recover')
     args = parser.parse_args()
-    # Keep the author token out of Git, gh, and build subprocesses.
+    # Keep both credentials out of Git, gh, and build subprocesses.
     secret = os.environ.pop('CURSEFORGE_API_TOKEN', '')
+    key = os.environ.pop('CURSEFORGE_API_KEY', '')
     if args.action == 'dry-run':
         dry_run(args.snapshot)
+    elif args.action == 'recover':
+        recover(os.environ, key, secret)
     else:
         upload(os.environ, secret)

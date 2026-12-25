@@ -58,11 +58,15 @@ def next_snapshot(base, tags):
     return f'v{series}-snapshot.{max(numbers, default=0) + 1}'
 
 
-def approved_pair(env):
+def require_owner(env):
     if (env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
             or env.get('GITHUB_ACTOR') != OWNER or env.get('GITHUB_TRIGGERING_ACTOR') != OWNER
             or env.get('GITHUB_REPOSITORY') != REPO or env.get('GITHUB_REF') != 'refs/heads/main'):
         raise ValueError('A manual run by the repository owner on main is required')
+
+
+def approved_pair(env):
+    require_owner(env)
     snapshot = env.get('APPROVED_SNAPSHOT', '')
     match = SNAPSHOT.fullmatch(snapshot)
     if not match or env.get('APPROVED_TAG') != 'v' + match[1]:
