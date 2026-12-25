@@ -1,0 +1,1 @@
+Boss loot now shows legendary drops such as both Warglaives of Azzinoth, Thori’dal and the Eye of Sulfuras. Tokens appear first, followed by cloth, leather, mail, plate and other gear. Mounts, companions and recipes follow equipment.

@@ -14,19 +14,17 @@ function loot:HasLoot(encounter)
     return false
 end
 
--- Expand just the selected difficulty. Preserve order while removing
--- duplicate rewards on multi-NPC encounters and shared chests.
+-- Shared encounters are already merged and sorted in the generator.
+-- Expand just the selected difficulty without consulting the item cache.
 function AzerothRouteLoadLootData(npcs, mode)
-    local list, seen = {}, {}
+    local list = {}
+    local packed
+    if #npcs > 1 then packed = data.groups[table.concat(npcs, " ")]
+    else packed = data.bosses[npcs[1]] end
+    if not packed then return list end
     local pattern = mode == "heroic" and "|(.*)$" or "^([^|]*)"
-    for _, npc in ipairs(npcs) do
-        local packed = data.bosses[npc]
-        if packed then
-            for token in packed:match(pattern):gmatch("%d+") do
-                local id = tonumber(token)
-                if not seen[id] then list[#list+1], seen[id] = id, true end
-            end
-        end
+    for token in packed:match(pattern):gmatch("%d+") do
+        list[#list+1] = tonumber(token)
     end
     return list
 end

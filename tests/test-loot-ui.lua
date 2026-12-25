@@ -118,7 +118,7 @@ AzerothRouteLootData = {bosses={
     [456]="2 9|12 11",
     [789]="|10",
     [999]="3 4|",
-},items={[0]=table.concat(records, "\n")}}
+}, groups={["123 456"]="1 2 3 4 5 6 7 8 9|11 12"}, items={[0]=table.concat(records, "\n")}}
 local panel = object("Panel")
 panel:SetFrameLevel(105)
 panel.scale, panel.left, panel.width = .75, 400, 1002

@@ -18,18 +18,29 @@ for block, records in pairs(packed.items) do
 end
 assert(not loot:ItemInfo(1) and not loot:ItemInfo(14140))
 local seen, used, count, pins, modes, inventory = {}, {}, 0, 0, 0, 0
-local active, tokens, quests = 0, 0, 0
+local active, tokens, quests, legendary = 0, 0, 0, 0
+local rank = {}
+for index, category in ipairs({'Token','Cloth','Leather','Mail','Plate','Back','Neck',
+    'Finger','Trinket','Shield','Held In Off-hand','Relic','Weapon','Ammo','Bag','Mount',
+    'Companion','Recipe','Quest Item','Gem','Trade Goods','Consumable','Miscellaneous'}) do
+    rank[category] = index
+end
 local function checkTable(list)
-    local unique = {}
+    local unique, previous = {}, 0
     for _, item in ipairs(list) do
         assert(not unique[item], 'duplicate item '..item)
         local row = assert(items[item], item)
         assert(row[1] ~= '' and row[2] >= 0 and row[2] <= 7 and row[3] ~= '')
-        assert(row[2] == 3 or row[2] == 4 or row[3] == 'Token' or row[3] == 'Quest Item', item)
+        assert((row[2] >= 3 and row[2] <= 5) or row[3] == 'Token' or row[3] == 'Quest Item', item)
+        local slot, kind = row[3]:match('^([^,]+), (.+)$')
+        local current = rank[kind] or rank[slot] or rank[row[3]] or rank.Weapon
+        assert(current >= previous, 'out of order: '..item..' '..row[3])
+        previous = current
         assert(row[4]:sub(1, 16) == [[Interface\Icons\]] and #row[4] > 16, item)
         assert(row[5] >= 0 and row[6] >= 0)
         unique[item], used[item] = true, true
     end
+    return unique
 end
 for _, map in pairs(AzerothRouteInteriors) do
     for _, floor in ipairs(map.floors) do
@@ -51,6 +62,18 @@ for _, map in pairs(AzerothRouteInteriors) do
                 if nonempty then hasLoot = true end
                 seen[npc] = true
             end
+            if #boss[5] > 1 then
+                for _, mode in ipairs({'normal', 'heroic'}) do
+                    local combined = checkTable(AzerothRouteLoadLootData(boss[5], mode))
+                    for _, npc in ipairs(boss[5]) do
+                        for _, id in ipairs(bosses[npc][mode]) do
+                            assert(combined[id] ~= nil, 'missing shared loot '..id)
+                            combined[id] = false
+                        end
+                    end
+                    for id, extra in pairs(combined) do assert(not extra, 'unexpected shared loot '..id) end
+                end
+            end
             assert(loot:HasLoot(boss) == hasLoot, boss[1])
             if hasLoot then active = active + 1 end
         end
@@ -63,9 +86,10 @@ for id, row in pairs(items) do
     inventory = inventory + 1
     if row[3] == 'Token' then tokens = tokens + 1 end
     if row[3] == 'Quest Item' then quests = quests + 1 end
+    if row[2] == 5 then legendary = legendary + 1 end
 end
 assert(pins == 364 and active == 361 and count == 395 and modes == 61)
-assert(inventory == 3170 and tokens == 88 and quests == 233)
+assert(inventory == 3174 and tokens == 88 and quests == 233 and legendary == 6)
 local function has(npc, mode, item)
     for _, id in ipairs(bosses[npc][mode]) do if id == item then return true end end
     return false
@@ -94,9 +118,18 @@ assert(has(10184,'normal',49308) and not has(10184,'heroic',49308))
 assert(has(10184,'heroic',49490) and not has(10184,'normal',49490))
 -- Vendor exchanges, currency, raid armor and quest-based exchange tokens.
 for _, id in ipairs({29434,47241,28558,29753,21229}) do assert(items[id][3] == 'Token', id) end
--- Dedicated quest turn-ins qualify even if legendary. Ordinary legendary drops,
--- linen cloth and drinking water do not qualify.
+-- Keep both identically named Warglaives together and distinguish the slots.
+assert(has(22917,'normal',32837) and has(22917,'normal',32838))
+assert(items[32837][2] == 5 and items[32837][3] == 'Main Hand, Sword')
+assert(items[32838][2] == 5 and items[32838][3] == 'Off Hand, Sword')
+assert(table.concat(bosses[22917].normal,' '):find('32837 32838'))
+assert(has(25315,'normal',34334) and has(11502,'normal',17204))
 for _, id in ipairs({18563,18564}) do assert(items[id][3] == 'Quest Item', id) end
-for _, id in ipairs({32837,32838,34334,17204,2589,1179}) do assert(not items[id], id) end
-print(('Verified %d/%d loot markers, %d NPCs, %d alternate or Heroic tables, %d items (%d tokens, %d quest items).')
-    :format(active,pins,count,modes,inventory,tokens,quests))
+for _, id in ipairs({2589,1179}) do assert(not items[id], id) end
+-- All four of Lady Vashj's tokens precede her cloth, leather, mail and plate.
+local vashj = bosses[21212].normal
+assert(#vashj == 35 and table.concat(vashj,' ',1,4) == '29434 30242 30243 30244')
+assert(items[vashj[5]][3] == 'Chest, Cloth' and items[vashj[9]][3] == 'Hands, Plate')
+assert(items[32458][3] == 'Mount' and has(19622,'normal',32458) and has(19622,'normal',30280))
+print(('Verified %d/%d loot markers, %d NPCs, %d alternate or Heroic tables, %d items (%d tokens, %d quest items, %d legendary).')
+    :format(active,pins,count,modes,inventory,tokens,quests,legendary))

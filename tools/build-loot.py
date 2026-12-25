@@ -99,13 +99,17 @@ def encounters(lua):
         for _, map in pairs(AzerothRouteInteriors) do
             for _, floor in ipairs(map.floors) do
                 for _, boss in ipairs(floor.bosses) do
-                    for _, npc in ipairs(boss[5]) do print(npc, boss.heroic and 1 or 0) end
+                    print(boss.heroic and 1 or 0, table.concat(boss[5], " "))
                 end
             end
         end
     """
     data = subprocess.check_output([lua, '-'], input=query, text=True, cwd=ROOT)
-    return {int(n): mode == '1' for n, mode in (s.split() for s in data.splitlines())}
+    pins = {}
+    for line in data.splitlines():
+        mode, *npcs = line.split()
+        pins[tuple(map(int, npcs))] = mode == '1'
+    return pins
 
 
 def group(folder, source):
@@ -169,6 +173,25 @@ def label(item):
     return slot or kind or TYPES.get(cls, 'Miscellaneous')
 
 
+# Keep equipment together by armor material or weapon family. Back pieces
+# and accessories have their own slots even when flagged as cloth in the DB.
+GROUPS = ('Token', 'Cloth', 'Leather', 'Mail', 'Plate', 'Back', 'Neck',
+          'Finger', 'Trinket', 'Shield', 'Held In Off-hand', 'Relic',
+          'Weapon', 'Ammo', 'Bag', 'Mount', 'Companion', 'Recipe',
+          'Quest Item', 'Gem', 'Trade Goods', 'Consumable', 'Miscellaneous')
+
+
+def sort_key(item, category):
+    slot, _, kind = category.partition(', ')
+    if int(item[1]) == 2:
+        group = 'Weapon'
+    elif slot == 'Relic':
+        group = slot
+    else:
+        group = kind or slot
+    return (GROUPS.index(group), kind or slot, -int(item[6]), item[4], int(item[0]))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
@@ -196,13 +219,14 @@ def main():
                   or int(row[105]) or item in TURN_INS):
                 # QuestRequired, quest item class, quest binding or starts a quest.
                 used[item] = 'Quest Item'
-            elif int(row[6]) in (3, 4):
+            elif int(row[6]) in (3, 4, 5):
                 used.setdefault(item, label(row))
             else:
                 continue
             yield item
 
-    for npc, heroic_only in sorted(pins.items()):
+    npc_modes = {npc: heroic for npcs, heroic in pins.items() for npc in npcs}
+    for npc, heroic_only in sorted(npc_modes.items()):
         variant = templates[npc][0]
         containers = CHESTS.get(npc, ())
         modes = []
@@ -227,10 +251,17 @@ def main():
                 for item in rewards(chest[loot_id]):
                     from_chest[item] = source
                     ids.add(item)
-            ordered = sorted(ids, key=lambda a: (-int(items[a][6]), items[a][4], a))
-            by_mode[mode] = ' '.join(map(str, ordered))
+            by_mode[mode] = ids
         if any(by_mode.values()):
-            drops[npc] = by_mode.get('normal', '') + '|' + by_mode.get('heroic', '')
+            drops[npc] = by_mode
+
+    # Sort after quest and token labels are final. Pre-merge shared pins
+    # so later members' tokens precede the first member's equipment.
+    def pack(npcs):
+        def ordered(mode):
+            ids = {item for npc in npcs for item in drops.get(npc, {}).get(mode, ())}
+            return ' '.join(map(str, sorted(ids, key=lambda i: sort_key(items[i], used[i]))))
+        return ordered('normal') + '|' + ordered('heroic')
 
     # Store each item's metadata once. Blocks keep the number of resident
     # strings low and bound each lookup to at most 100 records.
@@ -249,14 +280,19 @@ def main():
         'AzerothRouteLootData = {',
         '  bosses = {',
     ]
-    output.extend(f'    [{npc}] = "{ids}",' for npc, ids in drops.items())
+    output.extend(f'    [{npc}] = "{pack((npc,))}",' for npc in drops)
+    output.extend(['  },', '  groups = {'])
+    for npcs in sorted(pins):
+        if len(npcs) > 1:
+            key = ' '.join(map(str, npcs))
+            output.append(f'    ["{key}"] = "{pack(npcs)}",')
     output.extend(['  },', '  -- @ID|name|quality|slot/type|icon|item level|minimum level|chest',
                    '  items = {'])
     for block, lines in blocks.items():
         output.extend([f'    [{block}] = [[', *lines, ']],'])
     output.extend(['  },', '}'])
     (ROOT / 'AzerothRoutes/LootData.lua').write_text('\n'.join(output) + '\n', encoding='utf-8')
-    print(f'{len(drops)}/{len(pins)} NPCs, {len(used)} items, {len(from_chest.keys()-direct)} chest-only items')
+    print(f'{len(drops)}/{len(npc_modes)} NPCs, {len(used)} items, {len(from_chest.keys()-direct)} chest-only items')
 
 
 if __name__ == '__main__':
