@@ -100,9 +100,20 @@ local function setEntry(wing)
     run.origin = point and {floor = floor, index = 0, x = point[1], y = point[2]}
 end
 
+-- An optional opener is a suggestion for arrivals at the main entrance.
+-- A service door or mid-run position should not send players back there.
+local function nearStart(info)
+    local fi, x, y = guide:PlayerPosition()
+    if fi ~= info.floor or fi ~= guide:ExitFloor() then return false end
+    local floor, boss = guide.map.floors[fi], info.boss
+    local limit = (50 / floor.size)^2
+    return (x-floor.entry[1])^2 + (y-floor.entry[2])^2 <= limit
+        or (x-boss[3])^2 + (y-boss[4])^2 <= limit
+end
+
 local function nextTarget(defeated)
     if run.entrance then return run.entrance, 0 end
-    local first, selected, final, last, remaining
+    local first, selected, final, last, remaining, opener
     for fi, floor in ipairs(guide.map.floors) do
         local wing = wingFor(run.id, fi)
         if wing == run.wing or wing == 0 then
@@ -115,6 +126,7 @@ local function nextTarget(defeated)
                     if not guide:Done(boss) then
                         if not boss.questOnly then remaining = true end
                         if required and not first then first = encounters[key] end
+                        if boss.opener and not boss.questOnly then opener = encounters[key] end
                         if run.selected == key then selected = encounters[key] end
                     end
                 end
@@ -134,6 +146,9 @@ local function nextTarget(defeated)
     if not remaining or run.done[final] then
         run.entrance = guide:ExitFloor()
         return run.entrance, 0
+    end
+    if opener and not next(run.done) and nearStart(opener) then
+        first = opener
     end
     if first then return first.floor, first.index, first.boss end
 end

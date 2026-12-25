@@ -318,7 +318,11 @@ local function drawRoute(fi, x, y)
     elseif path and path.nearby then status:SetText("Amber dots point toward the nearby boss.")
     elseif path and path.gap then status:SetText("Amber dots cross an unmapped gap.")
     elseif path and path.transfer then status:SetText("Take the lift between floors.")
-    elseif exit then status:SetText("Continue to " .. guide.map.floors[exit].name)
+    elseif exit then
+        local current, nextFloor = guide.map.floors[guide.floor], guide.map.floors[exit]
+        if current.stairsUp == exit then status:SetText("Take the stairs up to " .. nextFloor.name)
+        elseif nextFloor.stairsUp == guide.floor then status:SetText("Take the stairs down to " .. nextFloor.name)
+        else status:SetText("Continue to " .. nextFloor.name) end
     elseif guide.floor ~= guide.targetFloor then status:SetText("Target on " .. guide.map.floors[guide.targetFloor].name)
     elseif not path then status:SetText("Waiting for player position")
     elseif guide:Entrance() then status:SetText("Click a skull to resume boss navigation.")
@@ -334,7 +338,10 @@ local function sizeMenu(context)
     local menuWidth = 116
     for _, floor in ipairs(context.map.floors) do
         floorMeasure:SetText(floor.name)
-        menuWidth = math.max(menuWidth, math.ceil(floorMeasure:GetStringWidth() or 0) + 32)
+        -- Allow for differences between measured and displayed widths
+        -- on the compact world map, especially for long floor names.
+        local textWidth = floorMeasure:GetStringWidth() or 0
+        menuWidth = math.max(menuWidth, math.ceil(textWidth * 1.2) + 32)
     end
     UIDropDownMenu_SetWidth(menu, menuWidth)
     returnX = panel:GetWidth() + 5 - (menuWidth + 50) - 8 - returnButton:GetWidth()

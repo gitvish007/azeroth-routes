@@ -1,0 +1,1 @@
+Karazhan suggests **Attumen the Huntsman** first at the main entrance, then **Moroes**. To skip Attumen, choose **Banquet Hall** in the floor dropdown and left-click **Moroes**. Attumen stays available.

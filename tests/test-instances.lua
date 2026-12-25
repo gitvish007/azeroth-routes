@@ -97,7 +97,10 @@ for id, map in pairs(atlas) do
     assert(guide:CanReset())
     while guide.boss do
         local nextBoss = guide.boss
-        assert(not nextBoss.optional and not nextBoss.questOnly and not guide:Done(nextBoss))
+        assert(not nextBoss.questOnly and not guide:Done(nextBoss))
+        if nextBoss.optional then
+            assert(nextBoss.opener and id == 532 and nextBoss[5][1] == 16152 and guide:CanReset())
+        end
         for _, npc in ipairs(nextBoss[5]) do kill(npc) end
         assert(guide:Done(nextBoss) and not guide:CanReset(), nextBoss[1])
         if guide:Entrance() then
@@ -108,6 +111,66 @@ for id, map in pairs(atlas) do
     guide:Location(saved, nil)
 end
 assert(maps == 50 and floors == 113 and encounters == 364, 'incomplete catalog')
+
+-- Karazhan suggests Attumen at the front gate. Neither Midnight nor
+-- skipping the suggestion awards a defeat or locks the reset button.
+enter('Karazhan', 1, nil, 'raid')
+target(16152)
+assert(guide.boss.optional and guide.boss.opener and guide.targetFloor == 1)
+kill(16151)
+target(16152)
+assert(guide:CanReset())
+guide:Target(2, 1)
+target(15687)
+assert(guide:CanReset() and not next(saved.instanceRun.kills))
+reload()
+target(15687)
+assert(not guide:Done(atlas[532].floors[1].bosses[1]))
+guide:Reset()
+target(16152)
+kill(16152)
+target(15687)
+assert(not guide:CanReset())
+kill(15687)
+target(18168)
+guide:Location(saved, nil)
+
+-- Skipping Attumen leaves his skull selectable. The guide never sends
+-- a group that has killed Moroes back downstairs automatically.
+enter('Karazhan')
+guide:Target(2, 1)
+reload()
+target(15687)
+kill(15687)
+reload()
+target(18168)
+guide:Target(1, 1)
+target(16152)
+kill(15690)
+assert(guide:Entrance() and not guide:Done(atlas[532].floors[1].bosses[1]))
+guide:Location(saved, nil)
+enter('Karazhan')
+kill(15687)
+target(18168)
+guide:Location(saved, nil)
+
+-- The service door and a late arrival upstairs both bypass the suggestion.
+function GetSubZoneText() return 'The Broken Stair' end
+enter('Karazhan')
+target(15687)
+GetSubZoneText = nil
+guide:Location(saved, nil)
+do
+    local map = atlas[532]
+    local f, b = map.floors[2], map.bounds[0]
+    local boss = f.bosses[1]
+    mapFile, level = map.file, 0
+    px, py = (b[1]-f.west+boss[3]*f.size)/b[3], (b[2]-f.north+boss[4]*f.size)/b[4]
+    enter('Karazhan')
+    target(15687)
+    mapFile, level, px, py = '', 0, 0, 0
+    guide:Location(saved, nil)
+end
 
 -- Ragefire Chasm grants dungeon credit for Taragaman, but the indoor map
 -- counts each distinct boss. A solo kill and its duplicate death event must

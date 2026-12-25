@@ -164,8 +164,13 @@ maps releases the navigation data.
   scale appears where space permits. Raised edges and shadows show depth.
   Lava is orange and water is blue. The surrounding scenery is decorative.
 • Left-click a skull to draw a route from your marker. If you join mid-run,
-  select the boss your group is heading to. Automatic targeting skips
+  select the boss your group is heading to. Automatic targeting usually skips
   optional encounters. You can still select them yourself.
+• At Karazhan’s main entrance, the guide suggests Attumen the Huntsman,
+  then Moroes. To skip Attumen, choose Banquet Hall in the dropdown and
+  left-click Moroes. Choose Follow player to see the path from your floor.
+  Attumen stays available. Follow the stair hint in the footer. The
+  Grand Ballroom is on the Banquet Hall map.
 • Hover over a skull for distance, a portrait and maximum health and mana.
   The map and tracker show a boss or creature icon when the model is
   unavailable. Values like 1.4k mean about 1,400. When live stats are

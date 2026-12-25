@@ -1223,11 +1223,45 @@ do
     setLocation('Karazhan', 'Karazhan', 'raid', 'Karazhan')
     fire('PLAYER_ENTERING_WORLD')
     assert(menu:IsShown() and not single:IsShown())
-    assert(menu.textValue == "Stables and Servants' Quarters" and menu.menuWidth > 200)
+    assert(menu.textValue == "Stables and Servants' Quarters" and menu.menuWidth >= 250)
+    pointerIs('Attumen')
     local karaWidth = menu.menuWidth
     entries = {}
     buildMenu()
     assert(#entries == 10 and entries[10].text:find('Netherspace'))
+    do
+        -- Skip the optional opener through the existing floor list and
+        -- skull. A room change must update the open map and tracker.
+        entries[2].func()
+        click(pin('Moroes'))
+        click(button('Follow player'))
+        pointerIs('Moroes')
+        assert(guide:CanReset() and not guide:Done(pin('Attumen the Huntsman').boss))
+        local oldZone = GetMinimapZoneText
+        local p = AzerothRoutesSettings.instanceRun.indoor
+        local startW, startN = p.west, p.north
+        local function arrive(w, n, room)
+            p.west, p.north = w, n
+            function GetMinimapZoneText() return room end
+            sampler.scripts.OnUpdate(sampler, .1)
+            plan.scripts.OnUpdate(plan, .2)
+            tracker.scripts.OnUpdate(tracker, .3)
+        end
+        arrive(-1977.01, -11081.17, 'The Gatehouse')
+        assert(guide.floor == 1 and math.abs(guide:Distance(2,1) - 226) <= 1)
+        local hint
+        for _, o in ipairs(objects) do
+            if o.parent == panel and o.textValue == 'Take the stairs up to Banquet Hall' then hint = o end
+        end
+        assert(hint and hint:IsVisible())
+        arrive(-1980.56, -10981.68, 'The Grand Ballroom')
+        assert(guide.floor == 2 and menu.textValue == 'Banquet Hall' and player:IsShown())
+        assert(guide:Distance(2,1) == 103 and trackerText('Banquet Hall    103yd'))
+        assert(pin('Moroes'):IsVisible() and not hint.textValue:find('stairs up'))
+        arrive(startW, startN, 'The Gatehouse')
+        GetMinimapZoneText = oldZone
+        assert(guide.floor == 1)
+    end
     entries[10].func()
     plan.scripts.OnUpdate(plan, .1)
     assert(guide.floor == 10 and not player:IsShown() and not portal:IsShown() and focus.textValue == guide.boss[1])

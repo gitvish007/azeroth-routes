@@ -651,9 +651,9 @@ AzerothRouteInteriors = {
         [17] = {-1813.88, -10874.5, 341.25, 227.5},
     }, floors = {
         {name = "Stables and Servants' Quarters", west = -1812.342, north = -10849.619, size = 339.783,
-         entry = {0.564, 0.7369},
+         entry = {0.564, 0.7369}, stairsUp = 2,
          encounters = [[
-            Attumen the Huntsman|0.3433|0.8134|16152|optional|Optional. Engage Midnight in the stables. Finish Attumen after he mounts.
+            Attumen the Huntsman|0.3433|0.8134|16152|optional,opener|Optional. Engage Midnight in the stables. Finish Attumen after he mounts.
             Hyakiss the Lurker|0.3761|0.3277|16179|optional|Optional. Clearing the servants' quarters can summon this spider or one of two other beasts.
             Shadikith the Glider|0.6705|0.2830|16180|optional|Optional. This bat is one of three possible servants' quarters bosses.
             Rokad the Ravager|0.8041|0.1480|16181|optional|Optional. This hound is one of three possible servants' quarters bosses.
