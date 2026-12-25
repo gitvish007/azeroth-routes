@@ -1,4 +1,5 @@
 """Run release and upload checks without contacting GitHub or CurseForge."""
+import base64
 import hashlib
 import io
 import json
@@ -35,7 +36,8 @@ def publication(tag, data, prerelease=False):
                  digest='sha256:' + hashlib.sha256(data).hexdigest(), browser_download_url='test')
     return dict(id=123, tag_name=tag, prerelease=prerelease, draft=False, assets=[asset],
                 published_at='today', html_url='test',
-                body=f'Stable build approved from {SNAPSHOT}.\n\n{NOTES}')
+                body=(f'Stable build approved from {SNAPSHOT}.\n\n## Changes\n\n{NOTES}\n\n'
+                      f'Commit `{JOB.commit}`\n\nSHA-256 `{hashlib.sha256(data).hexdigest()}`\n'))
 
 
 class CurseForgeTest(unittest.TestCase):
@@ -43,8 +45,7 @@ class CurseForgeTest(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.log = self.root / 'CHANGELOG.md'
-        self.log.write_text(f'# Changelog\n\n## {TAG}\n\n{NOTES}\n\n## v3.15\n\nEarlier changes.')
+        self.stub('release.compose', return_value=NOTES)
         self.stub('release.ROOT', self.root)
         self.stub('sys.stdout', io.StringIO())
         self.data = archive(TAG)
@@ -61,13 +62,32 @@ class CurseForgeTest(unittest.TestCase):
         self.addCleanup(stub.stop)
         return stub.start()
 
-    def test_single_version_changelog(self):
-        self.assertEqual(release.changelog(TAG), NOTES)
-        for content in ['## v3.15\nEarlier', f'## {TAG}\n\n## v3.15\nEarlier',
-                        f'## {TAG}\nFirst\n## {TAG}\nSecond']:
-            self.log.write_text(content)
+    def test_record_only_after_verified_stable_and_preserve_history(self):
+        self.stub('release.git', side_effect=lambda *args: 'head' if args[-1] == 'HEAD' else 'old-blob')
+        read = self.stub('release.output')
+        write = self.stub('release.subprocess.run')
+        env = dict(self.env, GITHUB_SHA='head', UPLOAD_CURSEFORGE='false')
+        old = '# Changelog\n\n## v3.15\n\nEarlier changes.\n'
+        current = dict(sha='old-blob', content=base64.b64encode(old.encode()).decode())
+        read.side_effect = [json.dumps(self.info), json.dumps(current)]
+        release.record_changelog(env)
+        write.assert_called_once()
+        payload = json.loads(write.call_args.kwargs['input'])
+        self.assertEqual(payload['sha'], 'old-blob')
+        self.assertEqual(payload['branch'], 'main')
+        self.assertIn(f'repos/{release.REPO}/contents/CHANGELOG.md', write.call_args.args[0])
+        self.assertEqual(base64.b64decode(payload['content']).decode(),
+                         f'# Changelog\n\n## {TAG}\n\n{NOTES}\n\n## v3.15\n\nEarlier changes.\n')
+        read.side_effect = [json.dumps(self.info), json.dumps(dict(payload, sha='recorded'))]
+        release.record_changelog(env)
+        read.side_effect = [json.dumps(self.info), json.dumps(dict(current, sha='another-edit'))]
+        with self.assertRaisesRegex(ValueError, 'CHANGELOG.md changed'):
+            release.record_changelog(env)
+        for changes in (dict(draft=True), dict(prerelease=True), dict(body='different'), dict(id=999)):
+            read.side_effect = [json.dumps(dict(self.info, **changes))]
             with self.assertRaises(ValueError):
-                release.changelog(TAG)
+                release.record_changelog(env)
+        write.assert_called_once()
 
     def test_stable_publish_uses_changelog_and_exports_verified_asset(self):
         dist = self.root / 'dist'
@@ -82,6 +102,7 @@ class CurseForgeTest(unittest.TestCase):
         notes = command.call_args.kwargs['input']
         self.assertIn(NOTES, notes)
         self.assertNotIn('Earlier changes.', notes)
+        release.verified_stable(self.env, dict(self.info, body=notes))
         self.assertIn('--latest', command.call_args.args[0])
         self.assertEqual(output.read_text().splitlines(), ['release_id=123', 'sha256=' + self.env['STABLE_SHA256']])
 

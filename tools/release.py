@@ -1,5 +1,6 @@
-"""Plan and publish a tested GitHub build. Only the publish step needs GH_TOKEN."""
+"""Build and publish tested GitHub releases and record their player-facing changes."""
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -33,22 +34,25 @@ def version_tuple(version):
     return tuple(map(int, version.split('.')))
 
 
-def latest_stable(tags):
-    versions = []
+def stable_tags(tags):
     for tag in tags:
         match = STABLE.fullmatch(tag)
         if match:
-            versions.append(version_tuple(match[1] + '.' + (match[2] or '0')))
-    return max(versions, default=(-1, -1, -1))
+            yield version_tuple(match[1] + '.' + (match[2] or '0')), tag
+
+
+def latest_stable(tags):
+    return max((version for version, _ in stable_tags(tags)), default=(-1, -1, -1))
 
 
 def next_snapshot(base, tags):
-    """Keep the chosen development line, starting the next patch after a stable."""
+    """Advance to the next minor after a stable. A patch needs an explicit dev version."""
     latest = latest_stable(tags)
     major, minor, patch = version_tuple(base)
     if latest >= (major, minor, patch):
-        major, minor, patch = latest
-        patch += 1
+        major, minor, patch = latest[0], latest[1] + 1, 0
+    elif patch and (major, minor, patch) != (latest[0], latest[1], latest[2] + 1):
+        raise ValueError('A regression fix must use the next patch of the current stable release')
     series = f'{major}.{minor}.{patch}'
     numbers = [int(m[2]) for tag in tags if (m := SNAPSHOT.fullmatch(tag)) and m[1] == series]
     return f'v{series}-snapshot.{max(numbers, default=0) + 1}'
@@ -72,14 +76,27 @@ def approval(env):
     return approved_pair(env)
 
 
-def changelog(tag):
-    """Read only the approved version's section from the dispatch commit."""
-    content = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
-    sections = re.split(r'^##[ \t]+(.+?)\s*$', content, flags=re.MULTILINE)
-    entries = [body.strip() for title, body in zip(sections[1::2], sections[2::2]) if title == tag]
-    if len(entries) != 1 or not entries[0]:
-        raise ValueError(f'Expected one nonempty "## {tag}" section in CHANGELOG.md')
-    return entries[0]
+def compose(snapshot):
+    """Collect player notes added after the previous stable and present in the tested tree."""
+    match = SNAPSHOT.fullmatch(snapshot)
+    if not match:
+        raise ValueError('Expected a numbered snapshot tag')
+    version = version_tuple(match[1])
+    candidates = [entry for entry in stable_tags(git('tag', '--list').splitlines()) if entry[0] < version]
+    if not candidates:
+        raise ValueError('Fetch the previous stable tag and full history to compose release notes')
+    previous = 'refs/tags/' + max(candidates)[1]
+    tested = 'refs/tags/' + snapshot
+    subprocess.run(['git', 'merge-base', '--is-ancestor', previous, tested], cwd=ROOT, check=True)
+    files = git('diff', '--no-renames', '--diff-filter=A', '--name-only', previous, tested,
+                '--', 'changes/notes/*.md').splitlines()
+    # The first internal maps snapshots predate per-change notes.
+    baseline = ROOT / 'changes' / f'v{match[1]}.md'
+    entries = [baseline.read_text(encoding='utf-8').strip()] if baseline.is_file() else []
+    entries.extend(git('show', f'{tested}:{path}') for path in files)
+    if not entries or any(not note or re.search(r'^#{1,2}\s', note, re.MULTILINE) for note in entries):
+        raise ValueError('Provide nonempty player notes with no top-level or release headings')
+    return '\n\n'.join(dict.fromkeys(entries))
 
 
 @dataclass(frozen=True)
@@ -152,6 +169,46 @@ def check_asset(info, tag, prerelease):
     raise ValueError('Missing installable ZIP for ' + tag)
 
 
+def verified_stable(env, info):
+    """Bind follow-up work to the exact verified release from the approved run."""
+    snapshot, tag = approved_pair(env)
+    asset = check_asset(info, tag, False)
+    changes = compose(snapshot)
+    body = (info.get('body') or '').replace('\r\n', '\n')
+    if (str(info['id']) != env['STABLE_RELEASE_ID'] or not info.get('published_at')
+            or f'Stable build approved from {snapshot}.' not in body
+            or f'## Changes\n\n{changes}\n\nCommit ' not in body
+            or f"SHA-256 `{env['STABLE_SHA256']}`" not in body):
+        raise ValueError('The latest release no longer matches the approved GitHub publication')
+    return asset, changes
+
+
+def record_changelog(env):
+    """Update just CHANGELOG.md on main after the stable release is public and verified."""
+    _, tag = approved_pair(env)
+    if git('rev-parse', 'HEAD') != env['GITHUB_SHA']:
+        raise ValueError('Expected the approved workflow commit')
+    info = json.loads(output('gh', 'api', f'repos/{REPO}/releases/latest'))
+    _, changes = verified_stable(env, info)
+    path = f'repos/{REPO}/contents/CHANGELOG.md'
+    current = json.loads(output('gh', 'api', path + '?ref=main'))
+    text = base64.b64decode(current['content']).decode('utf-8')
+    heading = '# Changelog\n\n'
+    entry = f'## {tag}\n\n{changes}\n\n'
+    if text.startswith(heading + entry):
+        print(f'{tag} already recorded')
+        return
+    if (current['sha'] != git('rev-parse', 'HEAD:CHANGELOG.md') or not text.startswith(heading)
+            or f'## {tag}' in text.splitlines()):
+        raise ValueError('CHANGELOG.md changed or contains conflicting notes. Review it before updating.')
+    updated = heading + entry + text[len(heading):]
+    # The contents API rejects the update if another edit changes this blob after our read.
+    payload = dict(branch='main', message=f'Record {tag} in CHANGELOG.md', sha=current['sha'],
+                   content=base64.b64encode(updated.encode('utf-8')).decode('ascii'))
+    subprocess.run(['gh', 'api', '--method', 'PUT', path, '--input', '-', '--silent'],
+                   input=json.dumps(payload), cwd=ROOT, text=True, check=True)
+
+
 def download(tag, path):
     subprocess.run(['gh', 'release', 'download', tag, '--repo', REPO, '--pattern',
                     f'{NAME}-{tag}-WoW-3.3.5a.zip', '--output', path], check=True)
@@ -182,7 +239,7 @@ def publish(job):
     if not job.existing:
         if job.snapshot:
             summary = f'Stable build approved from {job.snapshot}.'
-            changes = changelog(job.tag)
+            changes = compose(job.snapshot)
         else:
             summary = 'Test build for WoW 3.3.5a. Please report issues with the snapshot number.'
             base = git('describe', '--tags', '--abbrev=0', '--always', job.commit + '^')
@@ -212,8 +269,17 @@ def publish(job):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('build', 'publish'))
+    parser.add_argument('action', choices=('build', 'publish', 'notes', 'record'))
+    parser.add_argument('snapshot', nargs='?')
     args = parser.parse_args()
+    if args.action == 'notes':
+        print(compose(args.snapshot or ''))
+        sys.exit(0)
+    if args.snapshot:
+        parser.error('Only notes accepts a snapshot argument')
+    if args.action == 'record':
+        record_changelog(os.environ)
+        sys.exit(0)
     job = plan(os.environ)
     print(f'{args.action} {job.tag} from {job.commit}', flush=True)
     if args.action == 'build':

@@ -98,19 +98,14 @@ def verify_zip(data, asset, digest):
 
 
 def upload(env, token):
-    snapshot, tag = release.approved_pair(env)
+    _, tag = release.approved_pair(env)
     if env.get('UPLOAD_CURSEFORGE') != 'true':
         raise ValueError('The CurseForge checkbox must be selected')
     if not token:
         raise ValueError('Add CURSEFORGE_API_TOKEN to the repository Actions secrets before retrying')
     check_retry(env)
     info = github('releases/latest')
-    asset = release.check_asset(info, tag, False)
-    changes = release.changelog(tag)
-    if (str(info['id']) != env['STABLE_RELEASE_ID'] or not info.get('published_at')
-            or f'Stable build approved from {snapshot}.' not in info['body']
-            or changes not in info['body'].replace('\r\n', '\n')):
-        raise ValueError('The latest release no longer matches the approved GitHub publication')
+    asset, changes = release.verified_stable(env, info)
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / asset['name']
         release.download(tag, path)
@@ -135,7 +130,7 @@ def dry_run(snapshot):
         raise ValueError('Expected a numbered snapshot tag')
     commit = release.git('rev-parse', '--verify', f'refs/tags/{snapshot}^{{commit}}')
     job = release.Plan('v' + match[1], commit, snapshot)
-    changes = release.changelog(job.tag)
+    changes = release.compose(snapshot)
     url = f'https://api.github.com/repos/{release.REPO}/releases/tags/{snapshot}'
     with urllib.request.urlopen(url, timeout=30) as response:
         asset = release.check_asset(json.load(response), snapshot, True)

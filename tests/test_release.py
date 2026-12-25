@@ -25,8 +25,23 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(release.next_snapshot('3.16.0', tags), TAG)
         self.assertEqual(release.next_snapshot('3.16.0', tags + [TAG]), 'v3.16.0-snapshot.11')
         tags.append('v3.16.0')
-        self.assertEqual(release.next_snapshot('3.16.0', tags), 'v3.16.1-snapshot.1')
+        self.assertEqual(release.next_snapshot('3.16.0', tags), 'v3.17.0-snapshot.1')
         self.assertEqual(release.next_snapshot('3.17.0', tags), 'v3.17.0-snapshot.1')
+        tags.extend(['v3.16.1-snapshot.8', 'v3.17.0-snapshot.2'])
+        self.assertEqual(release.next_snapshot('3.16.0', tags), 'v3.17.0-snapshot.3')
+
+    def test_patch_requires_explicit_next_version_and_does_not_change_minor_cadence(self):
+        self.assertEqual(release.latest_stable(['v3.15']), (3, 15, 0))
+        self.assertEqual(release.next_snapshot('3.15.0', ['v3.15']), 'v3.16.0-snapshot.1')
+        tags = ['v3.15', 'v3.16.0']
+        self.assertEqual(release.next_snapshot('3.16.1', tags), 'v3.16.1-snapshot.1')
+        for version in ('3.16.2', '3.17.1'):
+            with self.assertRaises(ValueError):
+                release.next_snapshot(version, tags)
+        tags.append('v3.16.1')
+        self.assertEqual(release.next_snapshot('3.16.1', tags), 'v3.17.0-snapshot.1')
+        self.assertEqual(release.next_snapshot('3.16.0', tags), 'v3.17.0-snapshot.1')
+        self.assertEqual(release.next_snapshot('3.16.2', tags), 'v3.16.2-snapshot.1')
 
     def test_manual_approval_only(self):
         self.assertEqual(release.approval(APPROVED), (TAG, 'v3.16.0'))

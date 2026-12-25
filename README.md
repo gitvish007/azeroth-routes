@@ -6,7 +6,7 @@ For a walkthrough of tracking, map controls and chat commands, see the [Azeroth 
 
 ## Install
 
-For the stable build, download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gitvish007/azeroth-routes/releases/latest).
+For the stable build, download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gitvish007/azeroth-routes/releases/latest). See the [changelog](CHANGELOG.md) for published changes.
 
 For testing, open [numbered pre-releases](https://github.com/gitvish007/azeroth-routes/releases?q=prerelease%3Atrue) and download the newest `AzerothRoutes-…-WoW-3.3.5a.zip` under **Assets**. The **Source code** archives contain the development repository.
 
@@ -153,24 +153,35 @@ The command runs Python tests, runs all Lua suites on the source, packages the a
 
 Pull requests and pushes to other branches run read-only checks. Every push to `main` runs [Publish snapshot](https://github.com/gitvish007/azeroth-routes/actions/workflows/snapshot.yml). After the checks pass, it creates a numbered pre-release for the pushed commit and verifies the uploaded ZIP. The latest stable download stays unchanged. Published tags and assets are preserved.
 
-Keep the source manifest and bundled README on the same development version, such as `3.16.0-dev`. The workflow increments the largest snapshot number for that series. After a stable release it starts the next patch at snapshot 1 unless you choose a higher development version. To start a new minor series, change both source versions together.
+Keep the source manifest and bundled README on the same development version, such as `3.16.0-dev`. Each push increments the snapshot number for the current series. After a stable release the workflow advances the **minor** version and resets the patch to zero. The original tag `v3.15` counts as `v3.15.0` for ordering. The next regular releases are `v3.16.0` and `v3.17.0`.
+
+Reserve patch versions for severe add-on, gameplay or security regressions. To test an emergency fix for `v3.16.0`, explicitly set both source versions to `3.16.1-dev`. After `v3.16.1` ships, regular snapshots resume at `v3.17.0-snapshot.1` or the next available number in that series.
 
 If a build fails, inspect the Actions log. Rerunning a completed snapshot checks its existing ZIP. If an interrupted upload leaves a draft, check its tag and assets before cleaning up that unpublished draft and retrying. Never replace a published build.
+
+### Prepare player-facing notes
+
+Keep [CHANGELOG.md](CHANGELOG.md) for published stable versions. Include a short Markdown note with each player-facing feature or fix in a new file such as `changes/notes/dungeon-difficulty.md`. Use a unique filename, write for players and reserve `#` and `##` headings for the changelog. Update the note as the feature evolves before release. If the feature is reverted, remove its unpublished note. Leave out CI, packaging and maintenance work.
+
+The workflow collects notes added since the previous stable tag that are still present in the selected snapshot. It uses their text from that exact snapshot, removes identical entries and ignores later changes. Published notes stay in Git. For subsequent fixes, add new files. The [initial internal map notes](changes/v3.16.0.md) cover the 3.16.0 snapshots that predate this system.
+
+To preview the notes with a local checkout and its tags, run `python3 tools/release.py notes v3.16.0-snapshot.10`. A missing set of notes, an empty note or an invalid heading blocks publication.
 
 ### Approve a stable release
 
 1. Test the numbered pre-release in game and note its exact tag.
 2. Sign in as `gitvish007`, open [Publish stable release](https://github.com/gitvish007/azeroth-routes/actions/workflows/release.yml) and select **Run workflow** on `main`.
-3. Review the matching section in [CHANGELOG.md](CHANGELOG.md) on `main`. Enter the tested snapshot tag and type the matching stable tag. For example, `v3.16.0-snapshot.10` pairs with `v3.16.0`.
+3. Review the preview for the snapshot you tested. Enter its tag and type the matching stable tag. For example, `v3.16.0-snapshot.10` pairs with `v3.16.0`.
 4. Leave **Also upload this stable release to CurseForge** unchecked for GitHub only. Check it to submit the same ZIP and player-facing changelog to CurseForge after GitHub publication succeeds.
 5. Select **Run workflow** to approve the selected destinations.
 
 The workflow builds the selected snapshot commit, checks its public pre-release ZIP, and allows only version text to change in the manifest and bundled README. It publishes the new stable ZIP and marks it **Latest**. Stable publication requires a fresh manual approval. This workflow supports the current single-folder packaging layout introduced with Snapshot 8.
 
+After GitHub verifies the release, **Record stable changelog** adds the same notes above earlier versions in `CHANGELOG.md` on `main`. It runs independently of CurseForge. The commit uses the built-in GitHub Actions token to avoid starting another snapshot. If the file changed during publication, the job stops to preserve that edit. Compare the published notes and the file before resolving a conflict.
+
 ### CurseForge setup and recovery
 
 - **One-time setup.** Generate an [author upload token](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api) with access to [Azeroth Routes](https://www.curseforge.com/wow/addons/azeroth-routes). In [GitHub Actions secrets](https://github.com/gitvish007/azeroth-routes/settings/secrets/actions), add a repository secret named `CURSEFORGE_API_TOKEN`. Keep the token out of code, chat and logs. GitHub-only releases and snapshots need no CurseForge credentials.
-- **Release notes.** Keep one `## vX.Y.Z` heading per release in [CHANGELOG.md](CHANGELOG.md). Use `###` for subheadings. The workflow takes notes from the commit on `main` at dispatch, so verify that they describe the snapshot you tested. A missing, blank or duplicate section stops stable publication.
 - **Preview.** With the snapshot tag fetched locally, run `python3 tools/curseforge.py dry-run v3.16.0-snapshot.10`. Set `LUA` if needed. This downloads the public GitHub snapshot, tests a temporary stable build, compares its contents and prepares the upload in memory. It never creates a tag or sends a file. It cannot verify CurseForge credentials or moderation.
 - **Submission.** The optional upload checks that the approved release is still GitHub's latest stable release and verifies its ZIP checksum. It targets project `1878796`, game version `3.3.5`, release type **Release**. The Actions job summary records the returned file ID. CurseForge reviews the file before making it available.
 - **Retry.** If the upload fails, the GitHub release stays published. First check the [author dashboard](https://authors.curseforge.com/) for an accepted or pending file, especially after a timeout. If no upload was received, fix the cause and use **Re-run failed jobs** on that workflow run as the owner. The upload job rejects earlier successes and superseded releases. There are no automatic submission retries.
