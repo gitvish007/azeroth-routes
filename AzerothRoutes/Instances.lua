@@ -189,6 +189,71 @@ local function rememberProgress()
     lockout.selected = run.selected
 end
 
+-- A completed encounter can prove that a required door or event was
+-- cleared, even when the realm sent no victory spell for it. Keys are
+-- primary encounter IDs, never route positions or individual members.
+-- See docs/simulations/encounter-progress.md for the gate evidence.
+local prerequisites = {
+    [33]  = {[4275]=3927, [3927]=4274}, -- Shadowfang Keep
+    [43]  = {[3654]={3671,3669,3670,3673}}, -- Wailing Caverns
+    [109] = {[5710]={5713,5714,5715,5717,5716,5712}}, -- Sunken Temple
+    [230] = {[9019]=9938}, -- Blackrock Depths
+    [289] = {[1853]={10505,11261,10901,10502,10504,10507}}, -- Scholomance
+    [329] = {[10440]=10439, [10439]={10436,10437,10438}}, -- Stratholme
+    [409] = {[11502]=12018, [12018]={11982,12259,12057,12264,12056,11988,12098}}, -- Molten Core
+    [469] = {[11583]=14020, [14020]=12017, [11983]=12017, [12017]=13020, [13020]=12435}, -- BWL
+    [531] = {[15727]=15275, [15275]=15509}, -- Temple of Ahn'Qiraj
+    [532] = {[15690]=22520, [15691]=18168, [18168]=15687}, -- Karazhan
+    [534] = {[17968]=17842, [17842]=17888, [17888]=17808, [17808]=17767}, -- Mount Hyjal
+    [542] = {[17377]=17380, [17380]=17381}, -- Blood Furnace
+    [545] = {[17798]={17797,17796}}, -- Steamvault
+    [552] = {[20912]={20885,20886}}, -- Arcatraz
+    [554] = {[19220]={19218,19710}}, -- Mechanar
+    [555] = {[18708]=18732, [18732]=18667}, -- Shadow Labyrinth
+    [564] = { -- Black Temple
+        [22917]=22949, [22949]=22947, [22947]={22948,22871,23420},
+        [22841]=22898, [22871]=22898, [22948]=22898, [23420]=22898, [22898]=22887,
+    },
+    [565] = {[19044]=18831}, -- Gruul's Lair
+    [568] = {[23863]=24239, [24239]={23574,23576,23578,23577}}, -- Zul'Aman
+    [580] = {[25315]=25840, [25165]=25038, [25038]=24882}, -- Sunwell Plateau
+    [585] = {[24664]=24560, [24560]=24744, [24744]=24723}, -- Magisters' Terrace
+    [533] = { -- Naxxramas
+        [15990]=15989, [15989]={15952,16011,15928,30549}, [15952]=15953, [15953]=15956,
+        [16011]=15936, [15936]=15954, [30549]=16060, [15928]=15932, [15931]=16028,
+    },
+    [575] = {[26861]=26693}, -- Utgarde Pinnacle
+    [576] = {[26723]={26731,26763,26794}}, -- Nexus
+    [578] = {[27656]=27655, [27655]=27447, [27447]=27654}, -- Oculus
+    [595] = {[26533]=26532, [26532]=26530, [26530]=26529}, -- Culling of Stratholme
+    [599] = {[27978]=28234}, -- Halls of Stone
+    [602] = {[28923]=28546, [28546]=28587}, -- Halls of Lightning
+    [603] = {[33288]=33271, [33271]={32845,32865,32906,33350}}, -- Ulduar
+    [604] = {[29306]={29304,29307,29305}}, -- Gundrak
+    [631] = { -- Icecrown Citadel
+        [36597]={36678,37955,36853}, [36678]={36626,36627}, [37955]=37970,
+        [36853]=36789, [36789]=37126, [36626]=37813, [36627]=37813,
+        [37970]=37813, [37126]=37813, [37813]=37215, [37215]=36855, [36855]=36612,
+    },
+    [649] = {[34564]=34497, [34497]=34781, [34781]=34780, [34780]=34797}, -- Trial of the Crusader
+    [650] = {[35119]=34705, [34928]=34705, [35451]=34705}, -- Trial of the Champion
+    [658] = {[36658]={36494,36476}}, -- Pit of Saron
+    [668] = {[36954]=38113, [38113]=38112}, -- Halls of Reflection
+    [724] = {[39863]=39746, [39746]={39751,39747}}, -- Ruby Sanctum
+}
+
+-- Mark each encounter once, before following its prerequisites. The
+-- recovered pins have no individual combat kills or player positions.
+local function confirm(key)
+    if type(key) == "table" then
+        for _, required in ipairs(key) do confirm(required) end
+    elseif key and encounters[key] and not run.done[key] then
+        run.done[key] = true
+        local rules = prerequisites[run.id]
+        if rules then confirm(rules[key]) end
+    end
+end
+
 local function refresh(focus, defeated)
     guide.targetFloor, guide.targetIndex, guide.boss = nextTarget(defeated)
     if focus and guide.targetFloor then guide.floor = guide.targetFloor end
@@ -228,7 +293,8 @@ function guide:BindLockout(key, reset)
     lockout = record
     for npc, dead in pairs(record.done) do
         if dead == true and encounters[npc] and not run.done[npc] then
-            run.done[npc], changed = true, true
+            confirm(npc)
+            changed = true
         end
     end
     if not run.selected and not run.entrance and encounters[record.selected] and not run.done[record.selected] then
@@ -296,6 +362,13 @@ function guide:Location(saved, kind, stop)
                 local info = {floor = fi, index = bi, boss = boss}
                 for _, npc in ipairs(boss[5]) do encounters[npc] = info end
             end
+        end
+    end
+    -- Repair visits saved by earlier builds before the first route is drawn.
+    local rules = prerequisites[id]
+    if rules then
+        for proof, required in pairs(rules) do
+            if run.done[proof] == true and encounters[proof] then confirm(required) end
         end
     end
     self.floor = run.wing
@@ -369,6 +442,7 @@ local encounterAliases = {
     grilek = 15082, hazzarah = 15082, renataki = 15082, wushoolay = 15082,
 }
 local members = {
+    fjolalightbane = 34497, eydisdarkbane = 34496,
     jammalantheprophet = 5710, ogomthewretched = 5711,
     dreamscythe = 5721, weaver = 5720, morphaz = 5719, hazzas = 5722,
     scarletcommandermograine = 3976, highinquisitorwhitemane = 3977,
@@ -400,7 +474,7 @@ function guide:ImportDefeats(killed)
         for _, boss in ipairs(floor.bosses) do
             local key = boss[5][1]
             if self:Available(boss) and not self:Done(boss) and (names[key] or names[normalize(boss[1])]) then
-                run.done[key] = true
+                confirm(key)
                 changed[key] = true
             end
         end
@@ -413,7 +487,7 @@ local function recordDeath(id, info, combat, scripted)
     if not guide:Available(boss) then return end
     if not scripted and not killedMember(boss, id) then return end
     local key = boss[5][1]
-    run.done[key] = true
+    confirm(key)
     if combat and position.Encounter(fi, boss) and not guide:Automatic() then
         run.origin = {floor = fi, index = info.index, x = boss[3], y = boss[4]}
     end

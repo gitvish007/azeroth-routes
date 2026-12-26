@@ -233,6 +233,10 @@ maps releases the navigation data.
   If a kill is missing, target the boss's corpse or move your cursor over it.
   If the body is gone, left-click the next boss to keep going. Choosing a
   boss leaves kill and achievement credit unchanged.
+• A confirmed win can restore missing marks for fights required to
+  unlock it. In Trial of the Crusader, Tirion's victory speech or a
+  confirmed Twin Val'kyr defeat can restore Faction Champions. This
+  updates the route and map without awarding achievement or repeat credit.
 • When the server confirms the same active raid or dungeon save, the guide
   restores this character's confirmed kills and any living boss you selected.
   A reset or a new lockout starts fresh. Normal and Heroic runs and different

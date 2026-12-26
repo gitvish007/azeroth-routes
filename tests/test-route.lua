@@ -1665,7 +1665,24 @@ do
                 if o.parent == plan and o.boss and o:IsVisible() then active = active - 1 end
             end
             assert(active == 0, 'stale skull on '..map.name)
-            if id == 631 and level == 1 then
+            if id == 649 and level == 1 then
+                -- No Champions victory spell or speech reached this client.
+                guide:ImportDefeats({'Northrend Beasts', 'Lord Jaraxxus'})
+                local champions = pin('Faction Champions')
+                click(champions)
+                assert(champions.selected:IsVisible())
+                kill(35350)
+                assert(champions.selected:IsVisible() and not guide:Done(champions.boss))
+                kill(35347)
+                assert(guide.boss[1] == "Anub'arak" and guide.targetFloor == 2)
+                assert(not champions.selected:IsVisible())
+                for _, boss in ipairs(map.floors[1].bosses) do
+                    assert(pin(boss[1]).icon.raidIcon == 7, boss[1])
+                end
+                click(champions, 'RightButton')
+                assert(loot:IsVisible() and guide.boss[1] == "Anub'arak")
+                AzerothRouteLoot:Close()
+            elseif id == 631 and level == 1 then
                 click(pin('Lady Deathwhisper'))
                 assert(guide.boss[1] == 'Lady Deathwhisper')
                 local n = 0
@@ -1704,7 +1721,7 @@ do
         for id, map in pairs(AzerothRouteInteriors) do
             if map.wrath then
                 mapFile, floor = map.file, 0
-                setLocation(map.file, map.name, 'party', map.name)
+                setLocation(map.file, map.name, id == 649 and 'raid' or 'party', map.name)
                 fire('PLAYER_ENTERING_WORLD')
                 for level, displayed in pairs(map.native) do checkOverlay(id, map, level, displayed) end
                 if id == 533 then checkOverlay(id, map, 5, {1,2,3,4}) end

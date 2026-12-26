@@ -15,6 +15,7 @@ lua5.1 tests/test-route.lua
 | Question | Where to start |
 | --- | --- |
 | Do Wrath routes work across floors and transfers? | [Wrath interiors](wrath-interiors.md) checks floor projections, transfers, boss markers, loot and scripted victories. |
+| Why does the guide send me back to a defeated boss? | [Missed victories](encounter-progress.md) replays Faction Champions and checks which later victories can establish a missing prerequisite across the catalog. |
 | Why does the arrow stop above a boss? | [Scholomance](scholomance.md) replays the Great Ossuary overlap and both approaches to Jandice and checks the tracker, dots and separate Blood Steward kill. |
 | Which bosses need a key, event or summon? | [Encounter access](encounter-access.md) lists sources and explains how to add a short tooltip without duplicating quest text. |
 | Which other stairs could have this problem? | [Crossings](../../tests/test-indoor-transitions.lua) replay approaches, ascents and descents. [Ledges](../../tests/test-indoor-ledges.lua) check every floor for nearby paths that are far apart on foot. See the [calibration report](staircases.md) for results. |

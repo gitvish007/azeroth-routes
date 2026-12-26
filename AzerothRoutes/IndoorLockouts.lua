@@ -78,8 +78,15 @@ function guide:RequestLockout()
     if not pendingLock() and not requested then savedLock() end
 end
 
-local function onEvent(_, event, unit)
-    if event == "INSTANCE_LOCK_START" then pendingLock()
+local function onEvent(_, event, unit, sender)
+    if event == "CHAT_MSG_MONSTER_YELL" then
+        -- Some realms credit the encounter without casting 68184. Tirion
+        -- gives this speech only after the entire opposing team has fallen.
+        if guide.id == 649 and sender == "Highlord Tirion Fordring"
+           and type(unit) == "string" and unit:find("A shallow and tragic victory", 1, true) == 1 then
+            guide:ImportDefeats({"Faction Champions"})
+        end
+    elseif event == "INSTANCE_LOCK_START" then pendingLock()
     elseif event == "INSTANCE_LOCK_STOP" or (event == "RAID_INSTANCE_WELCOME" and guide:MatchesInstance(unit))
        or (event == "CHAT_MSG_SYSTEM" and INSTANCE_SAVED and unit == INSTANCE_SAVED) then
         guide:RequestLockout()
@@ -99,11 +106,13 @@ function guide:StartLockouts(instanceType, size)
         frame:SetScript("OnEvent", onEvent)
     end
     for _, event in ipairs(events) do frame:RegisterEvent(event) end
+    if self.id == 649 then frame:RegisterEvent("CHAT_MSG_MONSTER_YELL") end
     self:RequestLockout()
     checkUnits()
 end
 
 function guide:StopLockouts()
+    if self.id == 649 then frame:UnregisterEvent("CHAT_MSG_MONSTER_YELL") end
     for _, event in ipairs(events) do frame:UnregisterEvent(event) end
     kind, capacity = nil, nil
 end
