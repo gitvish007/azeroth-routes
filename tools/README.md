@@ -51,13 +51,13 @@ The readings show Lua memory retained after garbage collection and a count of si
 
 ## Scenes and symbols
 
-The four illustrations in [atlas-scenes.png](atlas-scenes.png) are decorative backgrounds. Their edges are independent of the walkable surface. The built-in image generation tool created the original sheet. The trail, entrance portal and parchment title use vector shapes defined in `pack-scenes.cjs`. To pack these assets, use Node.js with the `sharp` module available.
+The four illustrations in [atlas-scenes.png](atlas-scenes.png) are decorative backgrounds. Their edges are independent of the walkable surface. The built-in image generation tool created the original sheet. The trail and entrance portal use vector shapes defined in `pack-scenes.cjs`. To pack these assets, use Node.js with the `sharp` module available.
 
 ```sh
 node tools/pack-scenes.cjs tools/atlas-scenes.png
 ```
 
-This writes `SceneEmber.tga`, `SceneKeep.tga`, `SceneGrove.tga`, `SceneArcane.tga`, `Trail.tga`, `Entrance.tga`, `Jergosh.tga` and `Scroll.tga` in `AzerothRoutes/`. Use `node tools/pack-scenes.cjs --scroll-only` to rebuild just the title background. Only the scene for the current floor is assigned to the displayed map. The game uses the regular boss and player markers.
+This writes `SceneEmber.tga`, `SceneKeep.tga`, `SceneGrove.tga`, `SceneArcane.tga`, `Trail.tga`, `Entrance.tga` and `Jergosh.tga` in `AzerothRoutes/`. Only the scene for the current floor is assigned to the displayed map. The game uses the regular boss and player markers.
 
 ### Original art prompt
 
@@ -83,7 +83,7 @@ Suffix `c` indicates a chest, `v` indicates an encounter variant, special condit
 
 ### Boss tooltip portraits
 
-Run `python3 tools/build-boss-stats.py /path/to/data/sql/base/db_world --lua lua5.1` with the pinned SQL dumps listed in the script. It combines combat stats and [portrait references](boss-portraits.txt) into blocks that the addon reads on hover.
+Run `python3 tools/build-boss-stats.py /path/to/data/sql/base/db_world --lua lua5.1` with the pinned SQL dumps listed in the script. It combines combat stats and [portrait references](boss-portraits.txt) into blocks that the addon reads on hover. The tooltip selects the NPC variant for the current instance difficulty and raid size. Live health and mana take priority over generated estimates. Changing loot filters leaves the tooltip on the active difficulty.
 
 Each reference row lists the lowercase model filename without its extension, the fallback icon name and one or more base NPC IDs. Difficulty variants share the base portrait. To check a model, follow the NPC’s first [creature_template_model](https://github.com/azerothcore/azerothcore-wotlk/blob/7c830e60a03ba65eb13b4cf6542f3de476f7d049/data/sql/base/db_world/creature_template_model.sql) display ID through `CreatureDisplayInfo` to `CreatureModelData`. The client [DBC files](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/dbc) include `SpellIcon` for checking icon names. Prefer a matching boss achievement icon where available. Other entries use a representative creature or ability icon. The addon references these by name and loads the art from the client.
 

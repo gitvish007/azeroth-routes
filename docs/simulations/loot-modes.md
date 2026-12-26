@@ -5,6 +5,9 @@ Run these checks from the repository root with Lua 5.1. The shipped catalog is s
 ```sh
 lua5.1 tests/test-loot-data.lua
 lua5.1 tests/test-loot-ui.lua
+lua5.1 tests/test-boss-info.lua
+lua5.1 tests/test-instances.lua
+lua5.1 tests/test-wrath-paths.lua
 lua5.1 tests/test-options.lua
 lua5.1 tests/test-route.lua
 python3 -m unittest discover -s tests -p test_loot_rates.py
@@ -16,6 +19,21 @@ python3 -m unittest discover -s tests -p test_loot_rates.py
 - [Loot window](../../tests/test-loot-ui.lua) uses a small synthetic catalog with different drops in each mode. It checks the initial selection even inside a Heroic instance, toggles each checkbox separately, changes bosses, resets pagination, reopens the window and moves between the map and dressing room. Keep the item cache empty for the first hover.
 - [Options](../../tests/test-options.lua) checks that browsing leaves the saved destination and credit alone. [Map events](../../tests/test-route.lua) open the loot window on each built-in map, change pins in Icecrown Citadel, switch bosses in a live Halls of Stone visit and check both zoom-out paths. Trial of the Champion and Trial of the Crusader share a map filename. Test their adjacent area IDs with the two client offsets. Simulate a login inside the instance with outdoor navigation suspended.
 - [Probability estimates](../../tests/test_loot_rates.py) check grouped draws and conditional references. For a new encounter, check a specific item against the pinned sources and assert its presence and absence in the relevant lists. Never infer drop rates from a single recording.
+
+## Live difficulty
+
+Follow the [3.3.5 minimap's difficulty indicator](https://github.com/tekkub/wow-ui-source/blob/3.3.5/FrameXML/Minimap.lua#L458-L488). The [catalog replay](../../tests/test-wrath-paths.lua) checks the active mode for each of 32 dungeons and 9 raids with no active route. The simulated Icecrown visit starts with a 10-player save at difficulty 1. The separate dynamic mode is 1 for Heroic. [Map events](../../tests/test-route.lua) exercises the real tooltip and loot window before a target exists.
+
+| Scenario | Expected result |
+| --- | --- |
+| Hover over Lady Deathwhisper in 10 Heroic | 6.7m health, 3.3m mana. Only Heroic is checked on opening loot. |
+| Check 25-player and receive an unchanged save update | The selection survives switching bosses. The update causes no extra loot lookup. |
+| Switch the raid to Normal and fire `PLAYER_DIFFICULTY_CHANGED` | The open tooltip reads 3.3m health. Both boxes clear. Marrowgar's kill and the original save difficulty survive. |
+| Simulate a 25 Heroic report via `UPDATE_INSTANCE_INFO` | Both boxes are checked. Deathwhisper has 26.8m health. |
+| Enter Heroic Hellfire Ramparts and inspect Omor | 82.6k health and 16.5k mana. Only the Heroic control is available and it is checked. |
+| Disable indoor guidance in Heroic Halls of Stone | **Boss loot** still opens on Heroic. |
+
+[Boss tooltips](../../tests/test-boss-info.lua) checks all four Deathwhisper variants, both dungeon modes and the live unit override. These figures are estimates from the bundled templates. Actual server values can differ.
 
 ## In-game checks
 

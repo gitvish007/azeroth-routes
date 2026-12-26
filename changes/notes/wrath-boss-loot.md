@@ -1,5 +1,5 @@
 ### Browse Wrath boss loot
 
-Select a dungeon or raid in `/aroute options` and click **Boss loot**. You can also use **Boss loot** on Wrath’s built-in maps or right-click a skull on an Azeroth Routes map.
+Select a dungeon or raid in `/aroute options` and click **Boss loot**. On the map, right-click a skull or use **Boss loot** on a plain Wrath map.
 
-Wrath raids open on **10-player Normal**. Check **25-player** for the larger raid and **Heroic** where available. Wrath and Burning Crusade dungeons start on Normal with one **Heroic** checkbox. Hover over an item for its estimated drop rate.
+Use **25-player** and **Heroic** where available to compare drops. Outdoor previews start on **Normal** for dungeons and **10-player Normal** for raids. Hover over an item for its estimated drop rate.

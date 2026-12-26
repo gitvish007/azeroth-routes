@@ -65,7 +65,32 @@ end
 
 function guide:Active() return run ~= nil end
 function guide:MatchesInstance(name) return run and instanceID(name) == run.id end
-function guide:Difficulty() return run and run.difficulty end
+function guide:LockoutDifficulty() return run and run.difficulty end
+
+-- Some backports supply the numeric instance ID. Stock clients use the
+-- name. Never infer the visit from the map the player is browsing.
+local function liveID(name, mapID)
+    return atlas[mapID] and mapID or instanceID(name)
+        or instanceID(GetRealZoneText()) or instanceID(GetZoneText())
+end
+
+-- ICC and Ruby Sanctum can switch difficulty without changing the save.
+-- Loot is also available with indoor guidance disabled, before a run exists.
+function guide:LiveDifficulty(name)
+    if not GetInstanceInfo then return end
+    local current, kind, level, _, size, playerMode, dynamic, mapID = GetInstanceInfo()
+    if kind ~= "party" and kind ~= "raid" then return end
+    local id = instanceID(name)
+    if not id or id ~= liveID(current, mapID) then return end
+    local heroic = runs.IsHeroic(kind, level, playerMode, dynamic)
+    if kind == "party" then return heroic and 2 or 1 end
+    local large = size == 25 or (size ~= 10 and (level == 2 or level == 4))
+    return (large and 2 or 1) + (heroic and 2 or 0)
+end
+
+function guide:Difficulty()
+    return run and (self:LiveDifficulty(self.map.name) or run.difficulty)
+end
 function guide:Automatic() return run ~= nil and position.Pilot(run.id) end
 function guide:Entrance() return self.targetIndex == 0 end
 
@@ -224,10 +249,7 @@ function guide:Location(saved, kind, stop)
     local id, difficulty, capacity
     if kind and saved.internalMaps and GetInstanceInfo then
         local name, _, level, _, size, _, _, mapID = GetInstanceInfo()
-        -- A few backports supply a numeric instance ID. Stock 3.3.5a has
-        -- only the name. Never infer the instance from the map being browsed.
-        id = atlas[mapID] and mapID or instanceID(name)
-            or instanceID(GetRealZoneText()) or instanceID(GetZoneText())
+        id = liveID(name, mapID)
         if name and (name:find(" - ", 1, true) or name == "Upper Blackrock Spire") then stop = name end
         difficulty = level or 1
         capacity = size
@@ -454,6 +476,13 @@ function guide.NativeLevel()
     return level
 end
 
+local necropolis = {1, 2, 3, 4}
+function guide.NativePlans(id, level)
+    if id == 533 and level == 5 then return necropolis end
+    if id == 595 and level == 0 then return 1 end
+    return atlas[id].native[level]
+end
+
 -- The world axes in the client data are west and north. Only use live
 -- coordinates if the displayed map and floor have a known projection.
 livePosition = function()
@@ -461,9 +490,11 @@ livePosition = function()
     local level = guide.NativeLevel()
     local b = guide.map.bounds[level]
     if not b then return end
+    local plans = guide.map.native and guide.NativePlans(guide.id, level)
+    if guide.map.native and not plans then return end
     local x, y = GetPlayerMapPosition("player")
     if not x or not y or (x == 0 and y == 0) or not (x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
-    return b[1] - x * b[3], b[2] - y * b[4], guide.map.native and guide.map.native[level]
+    return b[1] - x * b[3], b[2] - y * b[4], plans
 end
 
 function guide:Origin()

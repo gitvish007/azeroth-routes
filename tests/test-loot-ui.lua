@@ -124,6 +124,10 @@ for id = 1, 12 do
     records[id] = "@"..id.."|Fallback "..id.."|"..rarity.."|1|Cape|18|12|"..(id == 1 and "Timed chest" or "")
 end
 AzerothRouteInstances = {AtlasFor=noop}
+local currentInstance, currentDifficulty
+function AzerothRouteInstances:LiveDifficulty(name)
+    if name == currentInstance then return currentDifficulty end
+end
 AzerothRouteLootData = {categories={"Back"}, wrath={
     Raid = [[H
 First|555
@@ -222,7 +226,7 @@ assert(not win.moving and not win.userPlaced and win.left == 35 and win.top == 7
 guide.id, guide.map.variants, guide.difficulty = 543, {[777]=123}, 2
 loot:Open(panel, guide, encounter, {x=899})
 assert(#objects == allocated and loads == 2 and heroic.shown and not large.shown)
-assert(not heroic.checked and row.item == 1 and find("text","Normal"), "live Heroic should still browse Normal first")
+assert(not heroic.checked and row.item == 1 and find("text","Normal"), "a preview starts on Normal")
 click(heroic)
 assert(heroic.checked and loads == 3)
 collectgarbage("collect")
@@ -406,10 +410,51 @@ menu[1].func(nil, menu[1].arg1)
 assert(not row.shown and find("text","This boss appears only on Heroic."))
 click(heroic)
 assert(row.item == 10)
+-- The same instance can be previewed first, then entered on Heroic.
+currentInstance, currentDifficulty = "Dungeon", 2
+click(heroic)
+assert(loot:Browse(panel, "Dungeon") and heroic.checked and not large.checked)
+menu[1].func(nil, menu[1].arg1)
+assert(row.item == 10)
+-- A TBC pin must consult the active dungeon, not a preview guide's mode.
+local tbc = {id=543, map={name="Hellfire Ramparts", variants={[777]=123}}}
+assert(loot:Open(mapPanel, tbc, encounter, {x=30}) and not heroic.checked and row.item == 1)
+currentInstance = tbc.map.name
+assert(loot:Open(mapPanel, tbc, encounter, {x=30}) and heroic.checked and row.item == 11)
+click(heroic)
+loot:Close()
+assert(loot:Open(mapPanel, tbc, {"Other",nil,nil,nil,{999}}, {x=30}) and not heroic.checked and row.item == 3)
+loot:ResetFilters(mapPanel)
+assert(loot:Open(mapPanel, tbc, encounter, {x=30}) and heroic.checked and row.item == 11)
+-- The Wrath picker and skull pins share manual overrides, including
+-- selecting Normal while actually in a 25-player Heroic raid.
+currentInstance = "Raid"
+assert(loot:Browse(panel, "Raid") and large.checked and not heroic.checked and row.item == 10)
+currentDifficulty = 3
+menu = {}
+picker.populate()
+menu[2].func(nil, menu[2].arg1)
+assert(not large.checked and heroic.checked and row.item == 4)
+currentDifficulty = 4
+assert(loot:Open(mapPanel, raid, {"First",nil,nil,nil,{555}}, {x=30}) and row.item == 12)
+assert(large.checked and heroic.checked)
+click(heroic)
+click(large)
+assert(loot:Browse(panel, "Raid") and row.item == 1)
+menu[2].func(nil, menu[2].arg1)
+assert(not large.checked and not heroic.checked and row.item == 2)
+currentDifficulty = 1
+click(large)
+assert(loot:Browse(panel, "Raid") and not large.checked and not heroic.checked and row.item == 1)
+currentInstance, currentDifficulty = "NormalRaid", 4
+assert(loot:Browse(panel, "NormalRaid") and large.checked and row.item == 10)
+assert(not heroic.shown and not heroic.checked, "Normal-only raids cannot select Heroic")
+currentInstance, currentDifficulty = nil, nil
+assert(loot:Browse(panel, "NormalRaid") and not large.checked and row.item == 1)
 loot:Open(panel, guide, encounter, {x=30})
 assert(not picker.shown and not large.shown and not heroic.shown and row.item == 1)
 loot:Close()
 collectgarbage("collect")
 assert(not next(live) and #objects == allocatedPicker)
-print("Passed raid size, difficulty, boss picker, per-instance filters, zoom-out and Normal defaults.")
+print("Passed live raid and dungeon defaults, Normal previews, boss picker, per-instance filters and zoom-out.")
 print("Passed lazy loot loading, eligible bosses, shared drops, paging, map zoom, dragging, tooltips and dressing room.")

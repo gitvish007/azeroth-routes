@@ -77,13 +77,17 @@ for key, stops in pairs(rules) do
 end
 
 local progress = AzerothRouteProgress
-local function heroicInstance()
-    local _, kind, difficulty, _, _, playerDifficulty, isDynamic = GetInstanceInfo()
+local function isHeroic(kind, difficulty, playerDifficulty, isDynamic)
     if kind == 'party' then return difficulty == 2 end
     if kind ~= 'raid' then return false end
     -- The Wrath minimap uses the live mode in dynamically switchable raids.
-    if isDynamic then return playerDifficulty == 1 end
+    if isDynamic and isDynamic ~= 0 and playerDifficulty ~= nil then return playerDifficulty == 1 end
     return difficulty == 3 or difficulty == 4
+end
+
+local function heroicInstance()
+    local _, kind, difficulty, _, _, playerDifficulty, isDynamic = GetInstanceInfo()
+    return isHeroic(kind, difficulty, playerDifficulty, isDynamic)
 end
 
 local function recordStop(stop, criterion)
@@ -109,7 +113,7 @@ local function record(criterion)
     return completed
 end
 
-local runs = {}
+local runs = {IsHeroic = isHeroic}
 AzerothRouteDungeonRuns = runs
 
 local function clearCount(id)

@@ -1,0 +1,1 @@
+In Wrath instances and Burning Crusade dungeons, boss health, mana and loot now default to your current difficulty and raid size. You can see estimates before targeting a boss. Live stats take priority as soon as the game reports them.

@@ -44,6 +44,14 @@ local function replay(id, fi, floor, boss)
     local plan, x, y = guide:PlayerPosition()
     assert(plan == fi and math.abs(x-boss[3]) < 1e-6 and math.abs(y-boss[4]) < 1e-6,
            'wrong live projection: '..boss[1])
+    if id == 631 and boss[5][1] == 36612 then
+        -- Browsing Frostmourne must not relocate the player even if the
+        -- client continues returning the Lower Citadel map fractions.
+        level = 8
+        frame:OnUpdate(.1)
+        local again, px, py = guide:PlayerPosition()
+        assert(again == plan and x == px and y == py, 'Frostmourne changed the live position')
+    end
 end
 
 local function art(id, fi, floor)
@@ -229,3 +237,30 @@ for id, map in pairs(AzerothRouteInteriors) do
 end
 assert(maps == 24 and plans == 50 and bosses == 125)
 print(('Checked %d Wrath maps, %d floor plans and %d round trips to boss markers.'):format(maps, plans, bosses))
+
+-- Exercise the actual catalog names with no active route, including the
+-- shared Onyxia entry and TBC dungeons. Size and difficulty are independent.
+local visits = 0
+for _, map in pairs(AzerothRouteInteriors) do
+    local name = map.name
+    local _, category = loot:Bosses(name)
+    if category == 'D' then
+        visits = visits + 1
+        for mode = 1, 2 do
+            function GetInstanceInfo() return name, 'party', mode, '', 5 end
+            assert(guide:LiveDifficulty(name) == mode, name)
+        end
+    elseif category == 'H' or category == 'R' then
+        visits = visits + 1
+        for mode = 1, category == 'H' and 4 or 2 do
+            local base = (mode - 1) % 2 + 1
+            local size = base == 1 and 10 or 25
+            function GetInstanceInfo() return name, 'raid', mode, '', size end
+            assert(guide:LiveDifficulty(name) == mode, name)
+            function GetInstanceInfo() return name, 'raid', base, '', size, mode > 2 and 1 or 0, true end
+            assert(guide:LiveDifficulty(name) == mode, name)
+        end
+    end
+end
+assert(visits == 41)
+print('Checked live mode lookups for 32 dungeons and 9 raids without a route.')

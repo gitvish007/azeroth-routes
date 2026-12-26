@@ -139,6 +139,19 @@ assert(model.visible and not box.cover.visible and not box.scripts.OnUpdate)
 line = hover(389, 1, 'Jergosh the Invoker')
 assert(box.icon.texture == [[Interface\AddOns\AzerothRoutes\Jergosh]] and box.cover.visible and not model.visible)
 assert(line:find('1%.4k') and line:find('1%.7k') and not line:find('~') and not line:find('Estimated'))
+
+-- Before any unit is available the pin must use the current visit's
+-- template. In 10 Heroic, Deathwhisper's health doubles but mana stays put.
+for mode, pools in ipairs({{'3.3m','3.3m'}, {'13.4m','11.2m'}, {'6.7m','3.3m'}, {'26.8m','14m'}}) do
+    line = hover(631, mode, 'Lady Deathwhisper')
+    assert(line:find('Health  '..pools[1]..'|r', 1, true) and line:find('Mana  '..pools[2]..'|r', 1, true), line)
+end
+assert(hover(631, 3, 'Lord Marrowgar'):find('Health  10.5m', 1, true))
+line = hover(574, 1, 'Prince Keleseth')
+assert(line:find('Health  192.2k', 1, true) and line:find('Mana  49.6k', 1, true))
+line = hover(574, 2, 'Prince Keleseth')
+assert(line:find('Health  417.1k', 1, true) and line:find('Mana  81.6k', 1, true))
+
 local id, hp, mp = 18433, 100, 100
 function UnitGUID(unit)
     if unit == 'target' then return '0xF130002D00000001' end -- unrelated target
@@ -154,6 +167,9 @@ hp, mp = 1777333, 54000
 line = hover(543, 2, omor)
 assert(line:find('Health  1%.8m') and line:find('Mana  54k') and not line:find('~'))
 assert(box.visible and box.cover.visible and box.icon.texture == 'focus' and not model.visible)
+id, hp, mp = 38296, 7100000, 3500000
+line = hover(631, 3, 'Lady Deathwhisper')
+assert(line:find('Health  7.1m', 1, true) and line:find('Mana  3.5m', 1, true))
 id, hp, mp = 11518, 200, 1424
 line = hover(389, 1, 'Jergosh the Invoker')
 assert(line:find('Health  200') and line:find('Mana  1%.4k') and box.icon.texture == 'focus')

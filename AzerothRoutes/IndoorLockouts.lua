@@ -51,7 +51,7 @@ local function savedLock()
             pcall(GetSavedInstanceInfo, i)
         if not success then return end
         if type(name) == "string" and guide:MatchesInstance(name)
-           and difficulty == guide:Difficulty() and (yes(locked) or yes(extended))
+           and difficulty == guide:LockoutDifficulty() and (yes(locked) or yes(extended))
            and type(reset) == "number" and reset > 0
            and (kind == "raid" and yes(raid) or kind == "party" and (raid == false or raid == 0))
            and (not capacity or not size or capacity == size) then

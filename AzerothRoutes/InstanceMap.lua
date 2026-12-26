@@ -6,13 +6,13 @@ local guide, routing = AzerothRouteInstances, AzerothRouteIndoorRouting
 -- Outdoor previews share the artwork and pin pool only. The live guide
 -- owns position, boss selection, and all progress for an actual visit.
 local preview
-local panel, switch, plan, terrain, title, scroll, menu, heading, objective, status
+local panel, switch, plan, terrain, title, menu, heading, objective, status
 local mainFloor, player, followButton, manualFloor, reset
 local floorMeasure, sizedMap, returnX
 local pins, dots = {}, {}
 local width, height = 990, 580
 local left, top, side, scene
-local bounds, plans, nativeHint, atlasOnly, forceAtlas
+local bounds, plans, nativeHint, atlasOnly
 local scaleBar, entrance, returnButton
 local hovered, lastDistance, hoverAge
 local entranceTexture = "Interface\\AddOns\\AzerothRoutes\\Entrance"
@@ -35,15 +35,16 @@ local function unproject(px, py, floor)
     return (px - left) / side, (py - top) / side
 end
 
-local necropolis = {1, 2, 3, 4}
+local unmapped = {}
 local function nativeFloor(context)
     local map = context.map
     if not map.native or (GetMapInfo() or ""):lower() ~= map.file:lower() then return end
     local level = guide.NativeLevel()
-    local floors = map.native[level]
-    if context.id == 533 and level == 5 then floors = necropolis end
-    if context.id == 595 and level == 0 then floors = 1 end
+    local floors = guide.NativePlans(context.id, level)
     if floors and map.bounds[level] then return map.bounds[level], floors end
+    -- Frostmourne and other encounter-only floors have stock art but
+    -- no route plan. Never project another floor's pins onto these tiles.
+    return unmapped
 end
 
 local function visibleFloor(fi)
@@ -191,6 +192,10 @@ local function updateHover(elapsed)
 end
 
 local function closeLoot() AzerothRouteLoot:Close() end
+
+function view:RefreshDifficulty()
+    if hovered and hovered.boss and (WorldMapTooltip or GameTooltip):IsOwned(hovered) then hover(hovered) end
+end
 
 local function followSelection()
     -- Selecting a boss on a browsed floor should reveal the start of
@@ -552,7 +557,6 @@ local function updatePlayer(_, elapsed)
 end
 
 function view:ManualFloor(fi)
-    forceAtlas = true
     manualFloor = fi
 end
 
@@ -588,12 +592,6 @@ end
 local function showWorldMap()
     if preview then
         endPreview(true)
-    elseif bounds then
-        -- Keep the full atlas and its controls available from the stock map.
-        forceAtlas = true
-        view:Refresh()
-    elseif forceAtlas and guide.map.native and nativeFloor(guide) then
-        view:Open()
     else
         AzerothRouteLoot:ResetFilters(panel)
         panel:Hide()
@@ -643,15 +641,7 @@ local function build()
     end)
     panel:Hide()
     fill(panel, "BACKGROUND", .08, .066, .06, 1)
-    scroll = panel:CreateTexture(nil, "ARTWORK")
-    scroll:SetTexture("Interface\\AddOns\\AzerothRoutes\\Scroll")
-    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 5, 0)
-    scroll:SetHeight(42)
-    title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("CENTER", scroll, "CENTER", 0, 2.5)
-    title:SetTextColor(1, .85, .32)
-    title:SetShadowColor(.16, .06, .01, 1)
-    title:SetShadowOffset(1, -1)
+    title = text(panel, 18, 3, 302, 38, "GameFontNormalLarge", gold)
     plan = box(panel, width, height, 6, 43, "Button")
     scene = panel:CreateTexture(nil, "BORDER")
     scene:SetAllPoints(plan)
@@ -731,7 +721,6 @@ local function build()
     switch:SetPoint("BOTTOMLEFT", WorldMapButton, "BOTTOMLEFT", 18, 12)
     switch:SetScript("OnClick", function()
         if panel:IsShown() then showWorldMap(); return end
-        if guide.map and guide.map.native and SetMapToCurrentZone then SetMapToCurrentZone() end
         view:Open()
     end)
     panel:SetScript("OnHide", function()
@@ -763,9 +752,9 @@ local function build()
     end
 end
 
--- Without a live difficulty, start on Normal except for Heroic-only bosses.
-local function previewDifficulty(_, boss)
-    return boss.heroic and 2 or 1
+-- The player can preview a map while indoor guidance is disabled.
+local function previewDifficulty(context, boss)
+    return guide:LiveDifficulty(context.map.name) or (boss.heroic and 2 or 1)
 end
 
 function view:Preview(id, fi, redraw, restore)
@@ -773,7 +762,6 @@ function view:Preview(id, fi, redraw, restore)
     if guide:Active() or not WorldMapFrame:IsShown() or not map or not map.floors[fi] then return end
     if not panel then build() end
     closeLoot()
-    forceAtlas = not restore
     preview = {id = id, map = map, floor = fi, redraw = redraw, restore = restore,
                FloorLabel = guide.FloorLabel, Difficulty = previewDifficulty}
     redraw()
@@ -787,7 +775,7 @@ end
 -- plan lets the stock map handle its own dropdown, zoom and player arrow.
 local function setProjection(context)
     local b, floors
-    if not forceAtlas then b, floors = nativeFloor(context) end
+    if not preview or preview.restore then b, floors = nativeFloor(context) end
     if (b == nil) ~= (bounds == nil) then
         panel:EnableMouse(not b)
         plan:EnableMouse(not b)
@@ -805,8 +793,8 @@ local function setProjection(context)
         end
     end
     bounds, plans = b, floors
-    switch:SetText(b and not preview and "Instance map" or "World map")
-    if b and not preview then
+    if b and not preview then switch:Hide() else switch:Show() end
+    if b and b ~= unmapped and not preview then
         if not nativeHint then
             nativeHint = box(panel, 354, 36, 324, 623)
             nativeHint:EnableMouse(false)
@@ -820,29 +808,20 @@ end
 
 -- Never repaint a different zone or leave skulls behind after zooming out.
 function view:MapChanged(file)
-    if not panel or not panel:IsShown() or not WorldMapFrame:IsShown() or
-       WorldMapFrame.blockWorldMapUpdate or forceAtlas then return end
+    if not panel or not WorldMapFrame:IsShown() or WorldMapFrame.blockWorldMapUpdate
+       or (preview and not preview.restore) then return end
     local context = preview or guide
     if not context.map or not context.map.native then return end
     if (file or ""):lower() ~= context.map.file:lower() then
         if preview then endPreview()
-        elseif bounds then
+        elseif bounds and panel:IsShown() then
             AzerothRouteLoot:ResetFilters(panel)
             panel:Hide()
-            switch:SetText("Instance map")
         end
-    elseif nativeFloor(context) ~= bounds then self:Refresh() end
-end
-
-local function paintTitle(name)
-    -- Reserve the top strip, outside the entire route rectangle.
-    local span = followButton:IsShown() and 235 or 302
-    scroll:SetWidth(span)
-    title:SetText(name:upper())
-    title:SetFont(STANDARD_TEXT_FONT, 17)
-    local measured = title:GetStringWidth() or 0
-    if measured > span * .76 then
-        title:SetFont(STANDARD_TEXT_FONT, math.max(10, math.floor(17 * span * .76 / measured)))
+    elseif not panel:IsShown() or nativeFloor(context) ~= bounds then
+        -- Zooming back in restores the overlay without a second map button.
+        panel:Show()
+        self:Refresh()
     end
 end
 
@@ -895,6 +874,16 @@ function view:Refresh()
     local previousBoss = previous and previous.boss
     if previous then hideTip() else hovered = nil end
     setProjection(context)
+    if bounds == unmapped then
+        plan:SetScript("OnUpdate", nil)
+        plan:Hide()
+        menu:Hide()
+        returnButton:Hide()
+        followButton:Hide()
+        reset:Hide()
+        return
+    end
+    plan:Show()
     local boss = context.boss
     local first = type(plans) == "table" and plans[1] or plans or context.floor
     local floor = context.map.floors[first]
@@ -918,7 +907,8 @@ function view:Refresh()
         mainFloor:Show()
     end
     if not bounds and not preview and manualFloor then followButton:Show() else followButton:Hide() end
-    if not bounds then paintTitle(context.map.name) end
+    title:SetText(context.map.name)
+    title:SetWidth(followButton:IsShown() and 218 or 286)
     local done, total = visiblePins(context)
     if previousBoss and previous:IsShown() and previous.boss == previousBoss then
         -- Progress can change without moving the cursor. A recycled pin
@@ -953,8 +943,11 @@ end
 
 function view:Open()
     if not guide:Active() then return end
-    forceAtlas, manualFloor = nil, nil
+    manualFloor = nil
     if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame); return end
+    -- A teleport or a map opened from the route browser can leave another
+    -- zone selected. Keep the player's chosen floor if this is already it.
+    if guide.map.native and not nativeFloor(guide) and SetMapToCurrentZone then SetMapToCurrentZone() end
     panel:Show()
     switch:SetText("World map")
     self:Refresh()
@@ -964,7 +957,7 @@ function view:Enter()
     manualFloor = nil
     closeLoot()
     if not panel then build() end
-    switch:Show()
+    switch:Hide()
     if WorldMapFrame:IsShown() then self:Open() end
 end
 

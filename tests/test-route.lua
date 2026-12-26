@@ -975,13 +975,12 @@ do
     assert(single.lastAnchor[4] >= 840 and single.lastAnchor[5] >= -10)
     local switch = button('World map')
     local plan = pin('Oggleflint').parent
-    local scroll, caption
+    local caption
     for _, o in ipairs(objects) do
-        if o.textureFile == [[Interface\AddOns\AzerothRoutes\Scroll]] then scroll = o end
-        if o.textValue == 'RAGEFIRE CHASM' then caption = o end
+        if o.parent == panel and o.textValue == 'Ragefire Chasm' then caption = o end
     end
-    assert(scroll and caption and caption.lastAnchor[2] == scroll)
-    assert(scroll:GetHeight() - scroll.lastAnchor[5] <= -plan.lastAnchor[5], 'title crosses the plan')
+    assert(caption and caption.template == 'GameFontNormalLarge' and caption.lastAnchor[2] == panel)
+    assert(caption:GetHeight() - caption.lastAnchor[5] <= -plan.lastAnchor[5], 'title crosses the plan')
     assert(plan.clicks[1] == 'LeftButtonUp' and plan.clicks[2] == 'RightButtonUp')
     local scaleBar
     for _, o in ipairs(objects) do
@@ -1578,14 +1577,15 @@ do
     end
     -- Reuse the panel through every layout and verify that even clustered
     -- encounters keep distinct hit targets inside the texture.
-    local layouts = 0
+    local layouts, currentZoneMap = 0, SetMapToCurrentZone
+    SetMapToCurrentZone = noop -- exercise add-on plans on a client without stock maps
     difficulty = 2
     for id, map in pairs(AzerothRouteInteriors) do
         setLocation(map.file, map.name, 'party', map.name)
         fire('PLAYER_ENTERING_WORLD')
         for fi, floor in ipairs(map.floors) do
             guide:Browse(fi)
-            assert(caption:IsVisible() and scroll:IsVisible() and caption.textValue == map.name:upper())
+            assert(caption:IsVisible() and caption.textValue == map.name)
             assert(menu:IsShown() == (#map.floors > 1) and single:IsShown() == (#map.floors == 1))
             if menu:IsShown() then
                 assert(menu.textValue == floor.name and menu.textValue == guide:FloorLabel(fi))
@@ -1632,6 +1632,7 @@ do
         end
     end
     assert(layouts == 163)
+    SetMapToCurrentZone = currentZoneMap
     -- Run the actual map frame with client floors distinct from atlas order.
     -- Bosses on shared Blizzard art need their own floor for click handling.
     do
@@ -1643,7 +1644,7 @@ do
             assert(guide.NativeLevel() == level)
             assert(panel:IsVisible() and plan:GetWidth() == 1002 and plan:GetHeight() == 668, map.name)
             assert(panel.mouse == false and plan.mouse == false and not menu:IsShown())
-            assert(not player:IsShown() and not terrain:IsShown() and not scroll:IsShown() and not caption:IsShown())
+            assert(not player:IsShown() and not terrain:IsShown() and not switch:IsShown() and not caption:IsShown())
             local b, active = map.bounds[level], 0
             if type(displayed) == 'number' then displayed = {displayed} end
             for _, fi in ipairs(displayed) do
@@ -1676,10 +1677,17 @@ do
                     end
                 end
                 assert(n > 10, 'missing Icecrown route dots')
-                click(switch)
-                assert(terrain:IsVisible() and caption:IsVisible() and plan.mouse and menu:IsVisible())
-                click(switch)
-                assert(not terrain:IsVisible() and not scroll:IsVisible() and not plan.mouse)
+                local lady = pin('Lady Deathwhisper')
+                lady.scripts.OnEnter(lady)
+                floor = 8 -- Frostmourne has native art but no separate boss plan.
+                fire('WORLD_MAP_UPDATE')
+                fire('WORLD_MAP_UPDATE')
+                assert(not plan:IsVisible() and not plan.scripts.OnUpdate and not GameTooltip:IsShown())
+                assert(not switch:IsVisible() and not menu:IsVisible() and not terrain:IsVisible())
+                assert(not lady:IsVisible() and guide.boss[1] == 'Lady Deathwhisper')
+                floor = 1
+                fire('WORLD_MAP_UPDATE')
+                assert(plan:IsVisible() and plan.scripts.OnUpdate and not plan.mouse)
                 assert(pin('Lady Deathwhisper').selected:IsVisible())
                 kill(36612)
                 assert(pin('Lord Marrowgar').icon.raidIcon == 7, 'missing native kill marker')
@@ -1704,20 +1712,15 @@ do
                 local before = guide.boss
                 floor = 99
                 fire('WORLD_MAP_UPDATE')
-                assert(terrain:IsVisible() and scroll:IsVisible() and panel.mouse and plan.mouse, map.name)
-                assert(guide.boss == before and plan:GetWidth() == 990)
+                assert(not terrain:IsVisible() and not switch:IsVisible() and not plan:IsVisible() and not panel.mouse, map.name)
+                assert(guide.boss == before and plan:GetWidth() == 1002)
             end
         end
         assert(count == 125 and views == 51)
-        print('Checked 125 projected skulls, native floor changes and atlas fallback.')
+        print('Checked 125 projected skulls, native floor changes and Frostmourne.')
         DungeonUsesTerrainMap = nil
         mapFile, floor = 'Ogrimmar', 0
     end
-    difficulty = 1
-    setLocation('Ulduar77', 'Halls of Stone', 'party', 'Halls of Stone')
-    fire('PLAYER_ENTERING_WORLD')
-    assert(guide.id == 599 and guide:Active() and panel:IsShown())
-    assert(guide.boss[1] == 'Tribunal of the Ages')
     local function filter(name)
         for _, obj in ipairs(objects) do
             if obj.widgetName == 'AzerothRoutesLoot' .. name then return obj end
@@ -1725,6 +1728,65 @@ do
         error('Missing filter '..name)
     end
     local heroic, large = filter('Heroic'), filter('LargeRaid')
+    do
+        local stock = GetInstanceInfo
+        local size, mode, dynamic = 10, 1, true
+        function GetInstanceInfo() return instanceName, instanceType, difficulty, '', size, mode, dynamic end
+        mapFile, floor, difficulty = 'Northrend', 1, 1
+        setLocation('IcecrownCitadel', 'Icecrown Citadel', 'raid', 'Icecrown Citadel')
+        fire('PLAYER_ENTERING_WORLD')
+        assert(mapFile == 'IcecrownCitadel' and not menu:IsVisible())
+        assert(not switch:IsVisible() and guide:Difficulty() == 3 and guide:LockoutDifficulty() == 1)
+        assert(not guide:LiveDifficulty('The Ruby Sanctum'))
+        local lady = pin('Lady Deathwhisper')
+        lady.scripts.OnEnter(lady)
+        local line = table.concat(GameTooltip.lines)
+        assert(line:find('Health  6.7m', 1, true) and line:find('Mana  3.3m', 1, true), line)
+        click(lady, 'RightButton')
+        assert(heroic:GetChecked() and not large:GetChecked())
+        large:SetChecked(true)
+        click(large)
+        local before = loads
+        fire('UPDATE_INSTANCE_INFO')
+        assert(large:GetChecked() and loads == before, 'an unchanged save erased a manual filter')
+        click(pin('Lord Marrowgar'), 'RightButton')
+        assert(large:GetChecked() and heroic:GetChecked())
+        kill(36612)
+        lady.scripts.OnEnter(lady)
+        mode = 0
+        fire('PLAYER_DIFFICULTY_CHANGED')
+        assert(not large:GetChecked() and not heroic:GetChecked())
+        assert(table.concat(GameTooltip.lines):find('Health  3.3m', 1, true))
+        assert(guide:Difficulty() == 1 and pin('Lord Marrowgar').icon.raidIcon == 7)
+        size, mode = 25, 1
+        fire('UPDATE_INSTANCE_INFO')
+        assert(guide:Difficulty() == 4 and large:GetChecked() and heroic:GetChecked())
+        assert(table.concat(GameTooltip.lines):find('Health  26.8m', 1, true))
+        assert(guide:LockoutDifficulty() == 1 and AzerothRoutesSettings.instanceRun.difficulty == 1)
+        mode, difficulty = 0, 4
+        assert(guide:Difficulty() == 2, 'live Normal beats a stale Heroic flag')
+        dynamic, size = 0, nil
+        assert(guide:Difficulty() == 4)
+        GetInstanceInfo = stock
+        mapFile, floor, difficulty = 'HellfireRamparts', 0, 2
+        setLocation(mapFile, 'Hellfire Ramparts', 'party', 'Hellfire Ramparts')
+        fire('PLAYER_ENTERING_WORLD')
+        guide:Browse(2)
+        local omor = pin('Omor the Unscarred')
+        omor.scripts.OnEnter(omor)
+        line = table.concat(GameTooltip.lines)
+        assert(line:find('Health  82.6k', 1, true) and line:find('Mana  16.5k', 1, true))
+        click(omor, 'RightButton')
+        assert(heroic:GetChecked() and not large:IsVisible())
+        print('Checked live ICC and Heroic Ramparts defaults, manual filters and dynamic changes.')
+    end
+    difficulty = 1
+    setLocation('Ulduar77', 'Halls of Stone', 'party', 'Halls of Stone')
+    SetMapToCurrentZone = noop
+    fire('PLAYER_ENTERING_WORLD')
+    SetMapToCurrentZone = currentZoneMap
+    assert(guide.id == 599 and guide:Active() and panel:IsShown())
+    assert(guide.boss[1] == 'Tribunal of the Ages')
     click(pin('Krystallus'), 'RightButton')
     assert(heroic:IsVisible() and not large:IsVisible() and not heroic:GetChecked())
     heroic:SetChecked(true)
@@ -1734,8 +1796,8 @@ do
     click(switch)
     assert(not heroic:GetChecked(), 'live return to the world map resets Heroic')
     mapFile, floor = 'Ulduar77', 1
-    click(switch)
-    assert(not terrain:IsVisible() and not plan.mouse)
+    fire('WORLD_MAP_UPDATE')
+    assert(not terrain:IsVisible() and not plan.mouse and not switch:IsShown())
     click(pin('Krystallus'), 'RightButton')
     heroic:SetChecked(true)
     click(heroic)
@@ -1745,15 +1807,20 @@ do
     fire('WORLD_MAP_UPDATE')
     assert(not heroic:GetChecked() and not panel:IsShown() and guide:Active())
     assert(guide.boss[1] == 'Tribunal of the Ages')
-    click(switch)
+    assert(not switch:IsShown())
+    SetMapToCurrentZone()
+    fire('WORLD_MAP_UPDATE')
     assert(mapFile == 'Ulduar77' and panel:IsShown() and not terrain:IsShown())
     controls.setInternalMaps(false)
     assert(not guide:Active() and not switch:IsShown() and not panel:IsShown() and not tracker:IsShown())
     assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.MINIMAP_PING)
     SetMapToCurrentZone()
     fire('WORLD_MAP_UPDATE')
+    difficulty = 2
     click(button('Boss loot'))
     assert(loot:IsVisible() and lootMenu:IsVisible() and lootMenu.textValue == 'Krystallus')
+    assert(heroic:GetChecked() and not large:IsVisible(), 'the stock picker needs the live mode without a guide')
+    difficulty = 1
     assert(not guide:Active() and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
     AzerothRouteLoot:Close()
     WorldMapFrame:Hide()
@@ -1796,7 +1863,7 @@ do
                         end
                         click(marker, 'MiddleButton')
                         assert(AzerothRouteInstanceMap:Previewing() and not guide:Active())
-                        assert(not panel.mouse and not plan.mouse and not scroll:IsShown(), p[3])
+                        assert(not panel.mouse and not plan.mouse and not caption:IsShown(), p[3])
                         assert(AzerothRouteInteriors[id].native[guide.NativeLevel()] == fi, 'wrong preview '..p[3])
                         assert(not plan.scripts.OnUpdate and loads == beforeLoads)
                         if id == 631 then
@@ -1810,6 +1877,10 @@ do
                             AzerothRouteLoot:Close()
                             click(pin('Lady Deathwhisper'), 'RightButton')
                             assert(large:GetChecked() and heroic:GetChecked())
+                            floor = 8
+                            fire('WORLD_MAP_UPDATE')
+                            assert(AzerothRouteInstanceMap:Previewing() and not plan:IsVisible())
+                            assert(not caption:IsVisible() and not menu:IsVisible() and switch.textValue == 'World map')
                             floor = 5
                             fire('WORLD_MAP_UPDATE')
                             click(pin('Sister Svalna'), 'RightButton')
@@ -1832,7 +1903,7 @@ do
                             local timer = objects[#objects]
                             timer.scripts.OnUpdate(timer, .05)
                             assert(not timer.scripts.OnUpdate and pin('Sister Svalna'):IsVisible())
-                            assert(not scroll:IsShown() and large:GetChecked() and heroic:GetChecked())
+                            assert(not caption:IsShown() and large:GetChecked() and heroic:GetChecked())
                             openContinent(key)
                             assert(not AzerothRouteInstanceMap:Previewing() and not panel:IsShown())
                         else
@@ -1923,7 +1994,7 @@ do
         IsShiftKeyDown = nil
         -- With no matching client map the ordinary preview still works.
         click(outdoorPin('Northrend',146),'MiddleButton')
-        assert(AzerothRouteInstanceMap:Previewing() and terrain:IsVisible() and scroll:IsVisible())
+        assert(AzerothRouteInstanceMap:Previewing() and terrain:IsVisible() and caption:IsVisible())
         assert(pin('Cyanigosa'):IsVisible() and not guide:Active())
         click(switch)
         assert(mapFile == 'Dalaran' and floor == 1)

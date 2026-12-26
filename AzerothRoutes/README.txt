@@ -161,13 +161,13 @@ Previews read encounters as you open each floor. Live navigation loads
 paths and terrain as needed. Leaving the instance or turning off Internal
 maps releases the navigation data.
 
-• Enable Internal maps before entering the portal. Press M inside to see
-  the floor plan. On matching Wrath floors the skulls and dots appear
-  on the built-in map. Use the game's floor menu to browse. Instance map
-  opens the add-on plan with its counter and reset controls. World map
-  switches back. Unmatched floors use the add-on plan automatically.
-  The add-on plan shows the instance name on parchment above the route.
-• The plan stays north-up. The emerald arch marks the entrance. A yard
+• Enable Internal maps before entering the portal. Press M inside. In
+  Wrath, use the built-in map's floor menu. Floors without a route, such
+  as Frostmourne in Icecrown Citadel, stay open without skulls or dots.
+  Select a supported floor to see them again. If the client can't display
+  the instance map, the add-on plan opens instead.
+• The add-on plan shows the instance name in gold at the top left and
+  stays north-up. The emerald arch marks the entrance. A yard
   scale appears where space permits. Raised edges and shadows show depth.
   Lava is orange and water is blue. The surrounding scenery is decorative.
 • Left-click a skull to draw a route from your marker. If you join mid-run,
@@ -181,21 +181,27 @@ maps releases the navigation data.
   Keep climbing when the floor changes. The arrow points to the landing.
 • Hover over a skull for distance, a portrait and maximum health and mana.
   The map and tracker show a boss or creature icon when the model is
-  unavailable. Values like 1.4k mean about 1,400. When live stats are
-  unavailable, the guide uses reference values at default server rates.
+  unavailable. Values like 1.4k mean about 1,400. Before you target a
+  boss, the guide estimates health and mana for your difficulty and raid
+  size at default server rates. Live values take priority when available.
 • Right-click a skull or an X for tokens, quest items, rares, epics and
   legendaries. Cloth, leather, mail, plate and other equipment come first.
   Mounts, companions and recipes follow gear. Emblems, badges and
   exchange tokens appear last.
   A red right-click hint means no eligible loot.
-• Wrath raids open on 10-player Normal. Check 25-player to change size.
+• In Wrath instances and Burning Crusade dungeons, loot opens for
+  your current difficulty and raid size. Outdoor previews start on
+  Normal (10-player Normal for raids). Heroic-only bosses show their
+  Heroic stats. Select Heroic to see their drops.
+• Check 25-player to compare loot across Wrath raid sizes.
   Check Heroic for Trial of the Crusader, Icecrown Citadel or The Ruby
   Sanctum. Check both for 25-player Heroic. Ulduar hard-mode drops are
   listed under their raid size. Faction-specific gear carries a label.
-• Wrath and Burning Crusade dungeons open on Normal. Check Heroic to
-  switch. Your filters stay selected when you change bosses, change floors
-  or reopen loot in this instance. Return to World map, zoom out or choose
-  another instance to reset them. Browsing leaves your run untouched.
+• Wrath and Burning Crusade dungeons have just the Heroic checkbox.
+  These filters only change the loot list. Your choices carry across
+  bosses and floors, even if you close and reopen loot. Zooming out,
+  switching instances or changing the actual raid size or difficulty
+  resets the filters.
 • Scroll for more items. Hover for the full tooltip. The server may need
   a moment to send item details. Estimated drop rates show the chance of
   at least one copy from an eligible source at default AzerothCore rates.
@@ -221,7 +227,7 @@ maps releases the navigation data.
   The automatic route and four-boss count exclude this encounter.
 • Red skulls mark bosses required for the achievement. In Ragefire Chasm
   that is Taragaman the Hungerer. Some achievements require several bosses.
-• An X marks a defeated boss. The counter covers the displayed floor.
+• An X marks a defeated boss. The add-on plan counts kills by floor.
   The guide checks the combat log and any named kills available from the
   lockout prompt or saved instance. A total alone can't identify the bosses.
   If a kill is missing, target the boss's corpse or move your cursor over it.
@@ -239,18 +245,18 @@ maps releases the navigation data.
   along the corridor or target the living boss to help confirm the level.
   Targeting a nearby living boss can replace a long detour with a short
   amber bearing when the map shows a clear path.
-• The top right shows Main Floor on single-floor maps. On larger maps,
-  the dropdown fits the longest floor name. While you inspect another floor,
-  the footer tells you where you are. Left-click a living boss to route
-  there and return to your arrow. Tracking also resumes when you reach
-  the displayed floor, select your floor, click Follow player or reopen
-  the map.
-  For separate entrances, choose the wing you entered.
+• On single-floor add-on plans, the top right shows Main Floor.
+  On multi-floor plans, the dropdown fits the longest floor name.
+  While you inspect another floor, the footer tells you where you are.
+  Left-click a living boss to route there and return to your arrow.
+  Tracking also resumes when you reach the displayed floor, select your
+  floor, click Follow player or reopen the map. For separate entrances,
+  choose the wing you entered.
 • On the add-on plan, right-click empty space to step back one floor.
   From the first floor or Main Floor, this returns to the world map.
   Your route and boss progress stay the same.
-• Reset run restarts guidance until the first confirmed or restored boss
-  defeat. Using /reload preserves your boss marks.
+• Reset run on the add-on plan restarts guidance until the first confirmed
+  or restored boss defeat. Using /reload preserves your boss marks.
 
 Movement and positioning
 • Main Floor    100yd shows the floor and approximate range. In larger

@@ -18,7 +18,6 @@ local function inspect(path, width, height, depth)
 end
 
 inspect("Trail",16,16,32)
-inspect("Scroll",512,64,32)
 inspect("Entrance",64,64,32)
 inspect("Jergosh",128,128,32)
 local scenes={}

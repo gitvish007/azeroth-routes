@@ -1034,6 +1034,8 @@ local function changeLocation()
             suspendNavigation()
         end
         updateInterior()
+        events:RegisterEvent("PLAYER_DIFFICULTY_CHANGED")
+        events:RegisterEvent("UPDATE_INSTANCE_INFO")
         -- Keep outdoor navigation asleep. Only native instances need to
         -- follow map changes, including logins before the outdoor UI exists.
         local name = GetInstanceInfo and GetInstanceInfo()
@@ -1046,6 +1048,8 @@ local function changeLocation()
         return
     end
     if previousMode then
+        events:UnregisterEvent("PLAYER_DIFFICULTY_CHANGED")
+        events:UnregisterEvent("UPDATE_INSTANCE_INFO")
         AzerothRouteLoot:ResetFilters(WorldMapButton)
         nativeName = nil
     end
@@ -1091,6 +1095,9 @@ events:SetScript("OnEvent", function(_, event, ...)
         end
     elseif event == 'WORLD_MAP_UPDATE' then
         render()
+    elseif event == 'PLAYER_DIFFICULTY_CHANGED' or event == 'UPDATE_INSTANCE_INFO' then
+        instanceMap:RefreshDifficulty()
+        AzerothRouteLoot:RefreshDifficulty()
     elseif not suspended then
         queueRefresh()
     end

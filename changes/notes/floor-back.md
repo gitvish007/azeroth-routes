@@ -1,1 +1,1 @@
-Right-click empty space on an instance map or preview to go back one floor. On the first floor or **Main Floor**, right-click again to return to the world map. Your destination and progress stay the same.
+Right-click empty space on an add-on plan or its preview to go back one floor. On the first floor or **Main Floor**, right-click again to return to the world map. Your destination and progress stay the same.

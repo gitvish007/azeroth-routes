@@ -7,7 +7,7 @@ local window, title, count, message, pageText, hovered, tip, dragging
 local rows, modes, controls = {}, {}, {}
 local items, page, pages, difficulty, npcs, heroicOnly, tryingOn
 local bosses, kind, picker, body, modeText
-local filterInstance, filterOwner
+local filterInstance, filterOwner, filterDifficulty
 local pickerHeight = 34
 
 function loot:HasLoot(encounter)
@@ -268,7 +268,7 @@ end
 -- list in place, but leave a dressing-room handoff on its current page.
 function loot:ResetFilters(owner)
     if not filterInstance or (owner and owner ~= filterOwner) then return end
-    filterInstance, filterOwner = nil, nil
+    filterInstance, filterOwner, filterDifficulty = nil, nil, nil
     if tryingOn or not (modes.large:GetChecked() or modes.heroic:GetChecked()) then return end
     modes.large:SetChecked(false)
     modes.heroic:SetChecked(false)
@@ -287,14 +287,32 @@ local function checkbox(name, x, text, hit)
     return check
 end
 
-local function selectBoss(encounter)
+local function seedFilters(instance)
+    -- Seed both the pin and picker from the actual visit. A manual choice
+    -- survives boss changes and closing loot until the visit or mode changes.
+    local level = instance and kind ~= "fixed" and AzerothRouteInstances:LiveDifficulty(instance)
+    if instance ~= filterInstance or level ~= filterDifficulty then
+        modes.large:SetChecked((kind == "R" or kind == "H") and (level == 2 or level == 4))
+        modes.heroic:SetChecked((kind == "D" and level == 2)
+            or (kind == "H" and (level == 3 or level == 4)))
+        filterInstance, filterDifficulty = instance, level
+        return true
+    end
+end
+
+function loot:RefreshDifficulty()
+    if npcs and filterInstance and window:IsVisible() and seedFilters(filterInstance) then selectMode() end
+end
+
+local function selectBoss(encounter, instance)
+    seedFilters(instance)
     npcs, heroicOnly = encounter[5], encounter.heroic
     if bosses then UIDropDownMenu_SetText(picker, encounter[1]) end
     selectMode()
 end
 
 local function chooseBoss(_, index)
-    if bosses and bosses[index] then selectBoss(bosses[index]) end
+    if bosses and bosses[index] then selectBoss(bosses[index], filterInstance) end
 end
 
 local function bossMenu()
@@ -501,16 +519,10 @@ local function open(panel, pin, name, category, encounter, instance, list)
     elseif picker then
         picker:Hide()
     end
-    -- Reuse only the checkboxes across boss clicks and window closes.
-    -- A new instance starts on Normal regardless of live difficulty.
-    if filterInstance ~= instance then
-        modes.large:SetChecked(false)
-        modes.heroic:SetChecked(false)
-    end
-    filterInstance, filterOwner = instance, panel
+    filterOwner = panel
     if kind == "R" or kind == "H" then modes.large:Show() else modes.large:Hide() end
     if kind == "D" or kind == "H" then modes.heroic:Show() else modes.heroic:Hide() end
-    selectBoss(encounter)
+    selectBoss(encounter, instance)
     window:Show()
     loot:Layout()
     return true
