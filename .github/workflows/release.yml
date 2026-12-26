@@ -1,14 +1,20 @@
 name: Publish stable release
+run-name: ${{ inputs.dry_run && 'Dry run of the latest stable release' || 'Publish stable release' }}
 on:
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: 'Dry run only — check the latest stable ZIP, README, changelog and GitBook'
+        type: boolean
+        required: false
+        default: true
       snapshot:
-        description: 'Tested pre-release tag, e.g. v3.16.0-snapshot.10'
-        required: true
+        description: 'Required to publish only — tested snapshot tag, e.g. v3.16.0-snapshot.29'
+        required: false
         type: string
       approve:
-        description: 'Type the matching stable tag to approve public release, e.g. v3.16.0'
-        required: true
+        description: 'Required to publish only — type the matching stable tag, e.g. v3.16.0'
+        required: false
         type: string
       curseforge:
         description: 'Also upload this stable release to CurseForge'
@@ -23,9 +29,45 @@ concurrency:
 
 permissions: {}
 
+env:
+  RELEASE_DRY_RUN: ${{ github.event.inputs.dry_run }}
+
 jobs:
+  dry_run:
+    name: Verify latest stable release and documentation
+    if: >-
+      inputs.dry_run &&
+      github.repository == 'gitvish007/azeroth-routes' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor_id == github.repository_owner_id &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the published ZIP, snapshot notes, changelog and README
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/check_release.py github
+      - name: Check GitBook access, release page and pending changes
+        env:
+          STABLE_TAG: ${{ steps.latest.outputs.tag }}
+          GITBOOK_API_TOKEN: ${{ secrets.GITBOOK_API_TOKEN }}
+        run: python3 tools/check_release.py gitbook
+      - name: Simulate publication, retries and conflicts with mocked services
+        run: python3 -m unittest discover -s tests -p 'test_release_docs.py' -v
+
   stable:
     if: >-
+      github.event.inputs.dry_run == 'false' &&
       github.repository == 'gitvish007/azeroth-routes' &&
       github.ref == 'refs/heads/main' &&
       github.actor_id == github.repository_owner_id &&

@@ -67,6 +67,8 @@ def require_owner(env):
 
 def approved_pair(env):
     require_owner(env)
+    if env.get('RELEASE_DRY_RUN', 'false') != 'false':
+        raise ValueError('Turn off dry run to approve a stable release')
     snapshot = env.get('APPROVED_SNAPSHOT', '')
     match = SNAPSHOT.fullmatch(snapshot)
     if not match or env.get('APPROVED_TAG') != 'v' + match[1]:
