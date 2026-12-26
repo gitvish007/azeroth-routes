@@ -1,0 +1,54 @@
+# Scholomance and overlapping boss rooms
+
+The baseline is [snapshot.22](https://github.com/gitvish007/azeroth-routes/tree/v3.16.0-snapshot.22). This case covers boss guidance within one floor plan and across different floor plans. For actual stair crossings, see the [transition replays](staircases.md). For keys, optional encounters and summons, see [encounter access](encounter-access.md).
+
+## Evidence from the run
+
+| Capture | Observation |
+| --- | --- |
+| Initial entrance | Rattlegore is selected. The Reliquary shows 0/4. |
+| Before the boss | Jandice is selected at 27 yards. The Blood Steward’s southeast marker already has an X and the count is 1/4. |
+| Over the skull | At 7 yards the nearby bearing replaces the corridor. The basement and the hall above it use the same plan. |
+| Moving forward | At 25 yards the cyan detour returns. The first X is still present. |
+| After Jandice | The map shows 2/4 and switches back to Rattlegore. |
+| Closed-door recording | The plan changes near the green rug. At 1:56 the door tooltip identifies the Viewing Room Door and its key. |
+| Successful approach | The player takes the side passage near the green rug, descends around 0:10 and reaches the basement. Jandice is visible around 0:31. The target switches after the fight. |
+
+Both recordings begin after the first X appears. They do not establish which event recorded it. The [visit tests](../../tests/test-instances.lua) start both with and without a separate Blood Steward kill. NPC 10503 adds Jandice once, including after duplicate combat events, a named lockout update or a reload. Her illusion 11439 is ignored. NPC 14861 has its own state. The test also checks corpse targeting. Keep this distinction when adding encounter aliases.
+
+## Reproduce and extend
+
+Run from the repository root with Lua 5.1.
+
+```sh
+lua5.1 tests/test-boss-levels.lua
+lua5.1 tests/test-instances.lua
+lua5.1 tests/test-route.lua
+lua5.1 tests/test-indoor-routing.lua
+python3 tools/build.py --lua lua5.1
+```
+
+The [level replay](../../tests/test-boss-levels.lua) starts 28 yards east of Jandice, then walks west at four offsets. The [map replay](../../tests/test-route.lua) opens over the boss with recent positions 27, 17 and 9 yards east. These are synthetic approaches based on the screenshots. They are not measured player coordinates. Check the following outcomes.
+
+- Upstairs, the cyan walking route stays visible. The tracker shows **Boss below** and aims along the corridor, including directly over the skull. The distance is the length of the mapped path, which can be longer than a player’s preferred shortcut.
+- In the basement, approaching the same skull from the west allows a normal arrival. A single unconfirmed sample on the upper path shows **Check level**. Leaving the overlap restores ordinary guidance.
+- A separate case walks over and under the rooms of the study on plans 3 and 4. Floor numbers alone do not determine the direction of a height change.
+
+## Regenerate the data
+
+Use the [pinned tiles](../../tools/README.md#terrain) only when changing the graph, floor masks or encounter positions. The normal tests need no external tiles.
+
+```sh
+python3 tools/trace-boss-levels.py /path/to/mmaps --lua lua5.1
+python3 tools/trace-boss-levels.py /path/to/mmaps --lua lua5.1 --check
+```
+
+The [generator](../../tools/trace-boss-levels.py) matches junctions and bends to polygon centers and edge midpoints. It rejects conflicting heights. A short single connection can supply a height for a boss pin just off the mesh. It keeps nodes within 30 horizontal yards of the target and at least eight vertical yards apart. A positive node ID means the boss is higher. A negative one means the boss is lower. The resulting text in [InteriorData.lua](../../AzerothRoutes/InteriorData.lua) covers 95 bosses on 28 of the 50 maps reviewed. Only the active target needs a decoded lookup.
+
+The client supplies horizontal position. Within 20 yards of a boss, [routing](../../AzerothRoutes/IndoorRouting.lua) checks the corridor, walking distance, gaps and transfers. Two levels on a shared plan need an approach from outside that radius before the guide claims a direction. A roof, wall or long route alone cannot establish one. Lifts and known staircase guidance keep priority.
+
+## Snapshot.23 results
+
+All 45 Python tests and 22 Lua suites passed. The Lua suites ran on source and the extracted ZIP, including 248 directed crossings, 1,205 route replays and 113 ledge walks. Compared with snapshot.22, the local ZIP grew by 2,032 bytes and still contained 154 files. The [Lua benchmark](../../tools/measure-memory.lua) measured 7.8 KiB more after loading and after ten further visit cycles, and 8.8 KiB more inside Karazhan. The simulated UI object count stayed the same.
+
+Live testing remains useful for the exact rug approach, server-specific door conditions and how quickly the client reports motion on a return trip. If a mark appears unexpectedly, capture the counter before the first library pull and the combat events through the first change.

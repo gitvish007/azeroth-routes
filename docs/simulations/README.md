@@ -14,6 +14,8 @@ lua5.1 tests/test-route.lua
 
 | Question | Where to start |
 | --- | --- |
+| Why does the arrow stop above a boss? | [Scholomance](scholomance.md) replays both approaches to Jandice and checks the tracker, dots and separate Blood Steward kill. |
+| Which bosses need a key, event or summon? | [Encounter access](encounter-access.md) lists sources and explains how to add a short tooltip without duplicating quest text. |
 | Which other stairs could have this problem? | [Crossings](../../tests/test-indoor-transitions.lua) replay approaches, ascents and descents. [Ledges](../../tests/test-indoor-ledges.lua) check every floor for nearby paths that are far apart on foot. See the [calibration report](staircases.md) for results. |
 | Did the position drift or did the floor change? | [Movement](../../tests/test-indoor-position.lua) simulates native coordinates, minimap rotation, pings and death. [Floor selection](../../tests/test-indoor-floors.lua) isolates room labels and overlapping floors. |
 | Why do the route dots double back? | [Routing](../../tests/test-indoor-routing.lua) follows the shipped graph to bosses and exits, including Oggleflint’s ledges and Karazhan’s Gatehouse. [Terrain](../../tests/test-indoor-terrain.lua) and [floor art](../../tests/test-floor-art.lua) check walkable areas and marker placement. |

@@ -389,6 +389,7 @@ function pointer:Initialize(savedSettings, onClick)
                 AzerothRouteBossInfo.Add(GameTooltip, instance, instance.boss)
                 if instance:Automatic() then
                     local hint = instance.id == 532 and "On the Gatehouse stairs, follow the arrow to the landing."
+                        or instance.boss.levels and "At a level change, follow the arrow along the route."
                         or "The arrow points toward the boss."
                     GameTooltip:AddLine(hint, 1, 0.87, 0.58, true)
                 else

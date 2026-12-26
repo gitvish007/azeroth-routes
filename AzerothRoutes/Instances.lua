@@ -447,7 +447,7 @@ end
 local function measure(targetFloor, index)
     local floor = run and guide.map.floors[targetFloor]
     if not floor then return end
-    local x, y
+    local x, y, levels
     if index == 0 then
         if not floor.entry then return end
         x, y = floor.entry[1], floor.entry[2]
@@ -455,6 +455,7 @@ local function measure(targetFloor, index)
         local boss = floor.bosses[index]
         if not boss or not guide:Available(boss) then return end
         x, y = boss[3], boss[4]
+        levels = boss.levels
     end
     local west, north, fi = position.Get()
     if not west or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return end
@@ -465,23 +466,27 @@ local function measure(targetFloor, index)
     local distance = math.sqrt(east * east + south * south)
     local routing = AzerothRouteIndoorRouting
     local stairs = routing.AtGatehouse(run.id, fi, west, north)
-    local yards = distance
+    local yards, level = distance
     local crossing = AzerothRouteIndoorTravel.Current(run.id,west,north)
-    if fi ~= targetFloor or stairs or crossing then
+    -- Start matching just before entering the 20-yard overlap, even
+    -- with the map closed. Ordinary same-floor bearings stay inexpensive.
+    local stacked = levels and distance <= 30
+    if fi ~= targetFloor or stairs or crossing or stacked then
         -- Room labels can change halfway up the Gatehouse stairs. Keep
         -- guiding along the stair until we actually reach the landing.
         local here = guide.map.floors[fi]
-        local tracking = stairs and targetFloor == guide.targetFloor and index == guide.targetIndex
-        local remaining, landing, dx, dy = routing.Distance(run.id, fi,
+        local tracking = (stairs or stacked) and targetFloor == guide.targetFloor and index == guide.targetIndex
+        local remaining, landing, dx, dy, cue = routing.Distance(run.id, fi,
             (here.west - west) / here.size, (here.north - north) / here.size, targetFloor, index,
             tracking and position.Trail() or nil)
+        level = cue
         if fi ~= targetFloor or landing or dx then yards = remaining end
         -- A destination above us can be close in XY while the next
         -- bend is still a long walk away.
         if dx and (dx~=0 or dy~=0) then east,south,distance = dx,dy,remaining end
         if landing then east, south = 0, landing == 2 and -1 or 1 end
     end
-    return yards and math.floor(yards + .5), east, south, distance
+    return yards and math.floor(yards + .5), east, south, distance, level
 end
 
 function guide:Distance(fi, bi)
@@ -490,8 +495,8 @@ end
 
 function guide:Direction()
     if not run or not self.targetFloor then return nil, "Open the map to review this run." end
-    local label = self:FloorLabel(self.targetFloor)
-    local yards, east, south, distance = measure(self.targetFloor, self.targetIndex)
+    local yards, east, south, distance, level = measure(self.targetFloor, self.targetIndex)
+    local label = level or self:FloorLabel(self.targetFloor)
     if yards then label = label .. "    " .. yards .. "yd" end
     local facing = GetPlayerFacing and GetPlayerFacing()
     if not facing or not distance or distance < 3 then return nil, label end

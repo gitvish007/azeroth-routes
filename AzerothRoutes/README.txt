@@ -196,6 +196,10 @@ maps releases the navigation data.
   Taragaman starts the return. Click a living boss to continue the run.
   To leave early, click the emerald arch or use Entrance at the top on
   floors without a portal. Hover over the arch to see Entrance 100yd.
+• Look for a short gold hint on a skull or the tracker when a boss
+  needs a key, an event or a special approach. For Jandice, take the side
+  stairs down. Rattlegore's key opens the separate Viewing Room. These
+  tips cannot tell whether a door is currently open.
 • Violet help text explains quest summons. In Ragefire Chasm, the skull
   with a gold ! near Jergosh marks the Blood Filled Orb for the
   Paladin quest The Path of the Adept. Zelemar is an optional summon.
@@ -213,8 +217,9 @@ maps releases the navigation data.
   A reset or a new lockout starts fresh. Normal and Heroic runs and different
   raid sizes stay separate. Without a server save, progress lasts for the visit.
 • Cyan dots follow mapped corridors. Amber dots indicate direction when
-  the path is uncertain. A short amber line near a boss can mean that
-  walkways overlap. Check your elevation and watch for obstacles.
+  the path is uncertain. Boss above or Boss below means you should follow
+  the route to the next bend even if your marker covers the skull.
+  Check level means your recent steps could fit either walkway.
 • The top right shows Main Floor on single-floor maps. On larger maps,
   the dropdown fits the longest floor name. While you inspect another floor,
   the footer tells you where you are. Left-click a living boss to route
@@ -231,8 +236,9 @@ maps releases the navigation data.
 Movement and positioning
 • Main Floor    100yd shows the floor and approximate range. In larger
   instances the tracker uses the destination floor’s dropdown label.
-  Distances use straight-line yards on your floor and the mapped route
-  between floors. The guide omits range over lifts and unmeasured gaps.
+  Distances normally use straight-line yards on your floor. Between floors
+  or during a Boss above or Boss below cue, they follow the mapped route.
+  The guide omits range over lifts and unmeasured gaps.
 • On a recognized staircase, follow the arrow to the next bend. If the
   passage goes beyond the map, your marker stays at the edge until the
   next floor comes into view. You can also turn back down the stairs.

@@ -38,7 +38,7 @@ local tip = CreateFrame('GameTooltip')
 local guide = {}
 function guide:Difficulty() return self.mode end
 local function hover(id, mode, name)
-    guide.map, guide.mode = AzerothRouteInteriors[id], mode
+    guide.id, guide.map, guide.mode = id, AzerothRouteInteriors[id], mode
     if tip.scripts.OnTooltipCleared then tip.scripts.OnTooltipCleared(tip) end
     tip:Hide()
     tip.lines = {}
@@ -47,7 +47,7 @@ local function hover(id, mode, name)
             if boss[1] == name then
                 AzerothRouteBossInfo.Add(tip,guide,boss)
                 tip:Show()
-                return table.concat(tip.lines, ' ')
+                return table.concat(tip.lines, ' '), boss
             end
         end
     end
@@ -161,6 +161,12 @@ function UnitPowerType() return 1 end
 line = hover(543, 2, 'Vazruden and Nazan')
 assert(line:find('Vazruden .*62%.7k.*Nazan .*70k') and not line:find('Mana'))
 assert(box.icon.texture == 'focus')
-line = hover(532, 1, 'Chess Event')
-assert(line == '' and not box.visible and not box.icon.texture, 'event leaked a previous portrait or stats')
+-- A scripted event with no creature stats still needs the start action.
+-- Moving on to an ordinary boss must not expose tactics or stale hints.
+local action, event = hover(532, 1, 'Chess Event')
+assert(event.access and action == event[2] and action:find('king'))
+assert(not box.visible and not box.icon.texture, 'event leaked a previous portrait')
+local text, ordinary = hover(543, 1, omor)
+assert(not ordinary.access and text:find('Health') and not text:find(ordinary[2], 1, true))
+assert(not text:find(action, 1, true))
 print('Passed cached and live portraits, missing models, Heroic variants and paired encounters.')

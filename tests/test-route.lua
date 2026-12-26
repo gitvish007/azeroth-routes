@@ -734,6 +734,14 @@ do
         end
         error('Missing pin '..name)
     end
+    local function checkAccess(p)
+        local boss = p.boss
+        assert(boss.access and not boss.summon and not (p.quest and p.quest:IsShown()), boss[1])
+        local lines = table.concat(GameTooltip.lines, ' ')
+        local _, last = lines:find(boss[2], 1, true)
+        assert(last and not lines:find(boss[2], last+1, true), 'expected one access hint for '..boss[1])
+        return lines
+    end
     local function kill(id)
         fire('COMBAT_LOG_EVENT_UNFILTERED', 1, 'PARTY_KILL', 'player', 'player', 1,
              ('0xF130%06X000001'):format(id), 'Boss', 0)
@@ -1132,7 +1140,7 @@ do
             if o.parent == plan and o.layer == 'ARTWORK' and o:IsShown() then
                 assert(o.tint[1] == 1 and o.tint[2] == .75)
                 count = count + 1
-            elseif o.parent == panel and o.textValue == 'Amber dots point toward the nearby boss.' then
+            elseif o.parent == panel and o.textValue == 'Check level. Walkways overlap here.' then
                 hint = true
             end
         end
@@ -1222,6 +1230,53 @@ do
     assert(math.abs(guide:Origin().x-.25)<.001 and math.abs(guide:Origin().y-.5)<.001)
     local _, label = guide:Direction()
     assert(label:match('^Prison and courtyard    %d+yd$') and trackerText(label))
+    -- The basement route is easy to miss while standing above Jandice.
+    -- Show the same action on the skull and the tracker after selection.
+    do
+        setLocation('Scholomance', 'Scholomance', 'party', 'Scholomance')
+        fire('PLAYER_ENTERING_WORLD')
+        local jandice = pin('Jandice Barov')
+        jandice.scripts.OnEnter(jandice)
+        local tip = checkAccess(jandice)
+        assert(tip:find('side stairs') and tip:find('Viewing Room') and tip:find('Left%-click to route'))
+        jandice.scripts.OnLeave(jandice)
+        click(jandice)
+        pointerIs('Jandice')
+        tracker.scripts.OnEnter(tracker)
+        assert(checkAccess(jandice):find('Jandice Barov'))
+        tracker.scripts.OnLeave(tracker)
+        -- The purple rug and the basement share one plan. The recent
+        -- approach matters even with the map closed until the last step.
+        local position, routing = AzerothRouteIndoorPosition, AzerothRouteIndoorRouting
+        local get, trail = position.Get, position.Trail
+        local f, b = guide.map.floors[1], guide.boss
+        local w, n = f.west-b[3]*f.size, f.north-b[4]*f.size
+        local dx, dy = 0, 7
+        position.Get = function() return w-dx, n-dy, 1 end
+        position.Trail = function() return {floor=1, {w-27,n-5}, {w-17,n-6}, {w-9,n-7}} end
+        routing.Clear()
+        local arrow, message = guide:Direction()
+        assert(arrow and message:find('Boss below') and guide:Distance(1,3) > 300, message)
+        AzerothRouteInstanceMap:Refresh()
+        local dots, hint = 0, false
+        for _, o in ipairs(objects) do
+            if o.parent == plan and o.layer == 'ARTWORK' and o:IsShown() then
+                assert(o.tint[1] < .5, 'lost the cyan path upstairs')
+                dots = dots + 1
+            elseif o.parent == panel and o.textValue == 'Boss below. Follow the cyan dots.' then
+                hint = true
+            end
+        end
+        assert(hint and dots > 30)
+        dy = 0
+        assert(guide:Direction() and guide:Distance(1,3) > 300, 'arrow disappeared directly over Jandice')
+        -- The basement approach from the other side must still end at the skull.
+        routing.Clear()
+        position.Trail = function() return {floor=1, {w+22,n+7}, {w+10,n}, {w-3,n}} end
+        assert(not guide:Direction() and guide:Distance(1,3) == 0)
+        position.Get, position.Trail = get, trail
+        routing.Clear()
+    end
     -- The Sethekk passage extends past the visible plan. Retain the
     -- marker at the edge, then follow the player onto the upper floor.
     do
@@ -1277,6 +1332,11 @@ do
             local tip = table.concat(GameTooltip.lines)
             assert(tip:find('Optional') and tip:find('raid progression'), name)
             assert((tip:find('three beasts') ~= nil) == (p.boss.alternatives ~= nil))
+            if p.boss.alternatives then
+                assert(checkAccess(p):find("Servants' Quarters", 1, true))
+                local _, count = tip:gsub('three beasts', '')
+                assert(count == 1, 'duplicated animal encounter instructions')
+            end
             p.scripts.OnLeave(p)
         end
         click(pin('Attumen the Huntsman'))
@@ -1526,6 +1586,13 @@ do
         for id in pairs(AzerothRouteInteriors) do assert(found[id], id) end
         assert(atlas == 63 and native == 24)
         command('ek')
+        click(outdoorPin('Azeroth',75),'MiddleButton')
+        local jandice = pin('Jandice Barov')
+        jandice.scripts.OnEnter(jandice)
+        local tip = checkAccess(jandice)
+        assert(tip:find('side stairs') and not tip:find('Left%-click to route') and not GameTooltip.range)
+        jandice.scripts.OnLeave(jandice)
+        click(switch)
         click(outdoorPin('Azeroth',92),'MiddleButton')
         assert(menu.textValue == 'Armory' and pin('Herod'):IsVisible())
         click(switch)

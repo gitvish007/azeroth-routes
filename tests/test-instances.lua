@@ -306,6 +306,34 @@ for _, case in ipairs({
     kill(case[3])
     assert(guide:Entrance() and guide.targetFloor == case[4] and not guide:CanReset(), case[2])
 end
+-- The Reliquary contains two independent optional encounters. Walking
+-- over the basement, killing an illusion or seeing the same death twice
+-- must never add a second X. Also replay a room clear before Jandice.
+for _, clearedLibrary in ipairs({false, true}) do
+    enter('Scholomance')
+    local bosses = guide.map.floors[1].bosses
+    local function marks(steward, jandice)
+        assert(guide:Done(bosses[1]) == steward and guide:Done(bosses[3]) == jandice)
+        assert(not guide:Done(bosses[2]) and not guide:Done(bosses[4]))
+    end
+    guide:Target(1, 3)
+    target(10503)
+    guide:Checkpoint(bosses[3][3], bosses[3][4])
+    kill(11439) -- Illusion of Jandice Barov
+    combat('UNIT_DIED', 14861, 0)
+    marks(false, false)
+    if clearedLibrary then kill(14861) end
+    marks(clearedLibrary, false)
+    target(10503)
+    combat('SPELL_DAMAGE', 10503, 0x511)
+    combat('UNIT_DIED', 10503, 0)
+    kill(10503)
+    guide:ImportDefeats({'Jandice Barov'})
+    reload()
+    marks(clearedLibrary, true)
+    target(11622)
+    guide:Location(saved, nil)
+end
 enter('Scholomance')
 kill(10508)
 assert(not guide:Entrance(), 'Ras is required for credit but does not end this route')
@@ -728,9 +756,18 @@ end
 -- active encounter. A living unit, player, horse or stale focus cannot count.
 RequestRaidInfo = nil
 function GetSavedInstanceInfo() error('unsupported') end
-local corpse, dead = 16152, false
+local corpse, dead
 function UnitIsDead(unit) return unit == 'target' and dead end
 function UnitGUID() return type(corpse) == 'number' and ('0xF130%06XABCDEF'):format(corpse) or corpse end
+enter('Scholomance')
+corpse, dead = 11439, true
+fire('PLAYER_TARGET_CHANGED')
+assert(guide:CanReset(), 'a Jandice illusion cannot count as a boss')
+corpse = 10503
+fire('PLAYER_TARGET_CHANGED')
+assert(saved.instanceRun.done[10503] and not saved.instanceRun.done[14861])
+guide:Location(saved, nil)
+corpse, dead = 16152, false
 enter('Karazhan', 1, nil, 'raid')
 guide:Target(1, 1)
 fire('PLAYER_TARGET_CHANGED')

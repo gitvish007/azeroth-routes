@@ -1,6 +1,7 @@
 -- Classic and Burning Crusade encounter atlas. Coordinates are fractions of a north-up floor.
 -- Each encounter is one line: name|x|y|NPC IDs|flags|hint[|summon instructions].
 -- NPC IDs and flags are comma-separated. Leave flags empty for a regular boss.
+-- Only access hints appear on tooltips. Quest summons have their own line.
 AzerothRouteInteriors = {
     [33] = {name = "Shadowfang Keep", file = "ShadowfangKeep", bounds = {
         [0] = {4500, 1133.33, 4200, 2800},
@@ -16,8 +17,8 @@ AzerothRouteInteriors = {
          entry = {0.8918, 0.4858},
          encounters = [[
             Rethilgore|0.8391|0.5726|3914||Release a prisoner in the cells and ask for help opening the courtyard door.
-            Apothecary Hummel|0.4823|0.4061|36296|optional|Optional. The Crown Chemical Co. event runs during Love is in the Air.
-            Razorclaw the Butcher|0.3288|0.3853|3886|optional|Optional. Head through the courtyard into the kitchens.
+            Apothecary Hummel|0.4823|0.4061|36296|optional,access|During Love is in the Air, speak to Hummel in the courtyard to start the fight.
+            Razorclaw the Butcher|0.3288|0.3853|3886|optional,access|After Rethilgore, free a prisoner and ask them to open the courtyard door.
             Baron Silverlaine|0.1798|0.6606|3887|optional|Optional. Continue to the far end of the dining hall.
          ]]},
         {name = "Ramparts", west = 2292.567, north = -99.044, size = 210.734,
@@ -29,8 +30,8 @@ AzerothRouteInteriors = {
         {name = "Arugal's tower", west = 2226.050, north = -66.628, size = 128.900,
          encounters = [[
             Fenrus the Devourer|0.4452|0.5352|4274||Climb to the library. Defeat the voidwalkers after Fenrus falls.
-            Wolf Master Nandos|0.4967|0.4197|3927||Climb the tower to the wolf pack outside Arugal's chamber.
-            Archmage Arugal|0.5713|0.0786|4275||Watch the upper ledges when Arugal teleports.
+            Wolf Master Nandos|0.4967|0.4197|3927|access|Defeat Fenrus and the voidwalkers to open the way up the tower.
+            Archmage Arugal|0.5713|0.0786|4275|access|Defeat Wolf Master Nandos to open Arugal's door.
          ]]},
     }, variants = {}},
     [34] = {name = "The Stockade", file = "TheStockade", bounds = {
@@ -57,12 +58,12 @@ AzerothRouteInteriors = {
          encounters = [[
             Rhahk'Zor|0.3714|0.5957|644||Defeat the foreman by the first large door.
             Miner Johnson|0.6004|0.4775|3586|optional|Optional. Rare spawn in a side tunnel before the lumber room.
-            Sneed and his Shredder|0.5611|0.8783|643||Destroy the shredder in the lumber room, then defeat Sneed.
-            Gilnid|0.7410|0.5501|1763||Clear the foundry. Bring Defias Gunpowder to the cannon beyond the next door.
+            Sneed and his Shredder|0.5611|0.8783|643|access|Defeat Rhahk'Zor to open the factory. Destroy the Shredder to face Sneed.
+            Gilnid|0.7410|0.5501|1763|access|Defeat Sneed to open the way to the foundry.
          ]]},
         {name = "Ironclad Cove", west = -722.283, north = 47.094, size = 205.433,
          encounters = [[
-            Mr. Smite|0.3651|0.3405|646||Approach the gangplank to draw him and his guards.
+            Mr. Smite|0.3651|0.3405|646|access|After Gilnid, use Defias Gunpowder on the cannon, then approach the gangplank.
             Cookie|0.6399|0.5582|645|optional|Optional. Circle the lower deck to the far side of the ship.
             Captain Greenskin|0.4763|0.5195|647||Follow the ramp up onto the ship and watch for his patrol.
             Edwin VanCleef|0.4752|0.6545|639||Enter the cabin at the top of the ship.
@@ -88,7 +89,7 @@ AzerothRouteInteriors = {
          ]]},
         {name = "Dreamer's Rock", west = 306.312, north = 182.625, size = 132.757,
          encounters = [[
-            Mutanus the Devourer|0.4993|0.5063|3654||After all four Fanglords, return to the entrance and escort the Disciple of Naralex to this pool.
+            Mutanus the Devourer|0.4993|0.5063|3654|access|Defeat the four Fanglords, then escort the Disciple of Naralex from the entrance.
          ]]},
     }, variants = {}},
     [47] = {name = "Razorfen Kraul", file = "RazorfenKraul", bounds = {
@@ -103,7 +104,7 @@ AzerothRouteInteriors = {
             Death Speaker Jargba|0.9215|0.4219|4428|optional|Optional. Watch for mind control in the Death's Head camp.
             Overlord Ramtusk|0.6024|0.3428|4420|optional|Optional. Head back along the ridge to the guarded platform.
             Earthcaller Halmgar|0.5254|0.4607|4842|optional|Optional. Rare spawn accompanied by an elemental.
-            Agathelos the Raging|0.1333|0.6339|4422|optional|Optional. Follow the path west to the fenced boar pen.
+            Agathelos the Raging|0.1333|0.6339|4422|optional,access|Kill the Death's Head Ward Keepers to open the boar pen.
             Blind Hunter|0.1308|0.3461|4425|optional|Optional. Rare bat in the caves beyond the boar pen.
             Charlga Razorflank|0.2897|0.3605|4421||Climb onto the high ledge above the captive goblin.
          ]]},
@@ -126,7 +127,7 @@ AzerothRouteInteriors = {
             Baron Aquanis|0.3192|0.6267|12876|optional|Optional. Interact with the Fathom Stone underwater during the Horde quest.|Horde quest • Amongst the Ruins. Use the Fathom Stone.
             Old Serra'kis|0.4746|0.5750|4830|optional|Optional. Dive under the temple walkway to find the threshadon.
             Twilight Lord Kelris|0.4542|0.6808|4832||After Kelris falls, light the four braziers one at a time and clear each wave.
-            Aku'mai|0.8921|0.7243|4829||Follow the tunnel through the door opened by the brazier event.
+            Aku'mai|0.8921|0.7243|4829|access|Defeat Kelris, light the four braziers one at a time and defeat the waves.
          ]]},
     }, variants = {}},
     [70] = {name = "Uldaman", file = "Uldaman", bounds = {
@@ -138,7 +139,7 @@ AzerothRouteInteriors = {
          encounters = [[
             Revelosh|0.5952|0.6636|6910|optional|Optional. Loot the Shaft of Tsol from this trogg.
             Baelog, Eric and Olaf|0.6650|0.9006|6906,6907,6908|optional|Optional. Hostile to the Horde. Search their chest for the Gni'kiv Medallion.
-            Ironaya|0.3257|0.6819|7228|optional|Optional. Combine the shaft and medallion, then use the Staff of Prehistoria at the model city.
+            Ironaya|0.3257|0.6819|7228|optional,access|Combine the medallion and shaft, then use the Staff of Prehistoria on the model city.
             Obsidian Sentinel|0.1835|0.5514|7023|optional|Optional. Check the passage beside the back entrance.
             Ancient Stone Keeper|0.4862|0.3239|7206|optional|Optional. Follow the tunnels to the stone guardian in the Hall of the Crafters.
             Galgann Firehammer|0.1350|0.2729|7291|optional|Optional. Look for the fire caster and his guards in the dwarf camp.
@@ -146,7 +147,7 @@ AzerothRouteInteriors = {
          ]]},
         {name = "The vault", west = 330.587, north = 171.353, size = 133.529,
          encounters = [[
-            Archaedas|0.4364|0.5019|2748||Activate the keepers in the upper room, then descend and channel the altar to awaken Archaedas.
+            Archaedas|0.4364|0.5019|2748|access|Activate the Keepers' altar, defeat the stone guardians, then use Archaedas' altar.
          ]]},
     }, variants = {}},
     [90] = {name = "Gnomeregan", file = "Gnomeregan", bounds = {
@@ -158,7 +159,7 @@ AzerothRouteInteriors = {
         {name = "The Hall of Gears", west = 250.558, north = -224.350, size = 411.122,
          entry = {0.615, 0.2624},
          encounters = [[
-            Grubbis|0.9464|0.7068|7361|optional|Optional. Talk to Blastmaster Emi Shortfuse and defend her until Grubbis and Chomper appear.
+            Grubbis|0.9464|0.7068|7361|optional,access|Talk to Blastmaster Emi Shortfuse and defend her through both cave blasts.
             Viscous Fallout|0.4915|0.6009|7079|optional|Optional. Look for a large slime in the lower radioactive pool.
          ]]},
         {name = "The Launch Bay", west = 569.456, north = -485.044, size = 133.579,
@@ -181,7 +182,7 @@ AzerothRouteInteriors = {
          entry = {0.4415, 0.1586},
          encounters = [[
             Spawn of Hakkar|0.6627|0.7755|5708|optional|Optional. Rare patrol on the lower ring.
-            Atal'alarion|0.4512|0.6281|8580|optional|Optional. Activate the six serpent statues in order, then descend to the central pit.
+            Atal'alarion|0.4512|0.6281|8580|optional,access|Activate the statues in order (S, N, SW, SE, NW, NE), then descend to the pit.
          ]]},
         {name = "Upper balconies", west = 246.855, north = -315.923, size = 305.088,
          encounters = [[
@@ -195,10 +196,10 @@ AzerothRouteInteriors = {
         {name = "The Hall of the Dreamers", west = 349.357, north = -277.143, size = 508.181,
          encounters = [[
             Avatar of Hakkar|0.1505|0.3732|8443|optional|Optional. Use the Egg of Hakkar in the western chamber and extinguish the flames.|The God Hakkar • Use the Egg of Hakkar or Yeh'kinya's Scroll.
-            Jammal'an and Ogom|0.8642|0.2925|5710,5711||After the six guardians, enter the eastern hall. Defeat Jammal'an the Prophet and Ogom the Wretched.
-            Dreamscythe and Weaver|0.4269|0.3522|5721,5720||Return to the central hall and clear both green dragons.
+            Jammal'an and Ogom|0.8642|0.2925|5710,5711|access|Defeat all six balcony guardians to remove the barrier.
+            Dreamscythe and Weaver|0.4269|0.3522|5721,5720|access|Defeat Jammal'an, then return to the central hall for the dragons.
             Morphaz and Hazzas|0.5065|0.7681|5719,5722||Clear the pair guarding the southern passage toward Eranikus.
-            Shade of Eranikus|0.7578|0.7502|5709||Clear the nearby dragonkin before approaching the sleeping dragon.
+            Shade of Eranikus|0.7578|0.7502|5709|access|Defeat Jammal'an to wake the shade. Clear the dragonkin before engaging.
          ]]},
     }, variants = {}},
     [129] = {name = "Razorfen Downs", file = "RazorfenDowns", bounds = {
@@ -208,7 +209,7 @@ AzerothRouteInteriors = {
         {name = "Razorfen Downs", west = 1229.520, north = 2801.187, size = 655.573,
          entry = {0.1861, 0.3183},
          encounters = [[
-            Tuten'kash|0.5683|0.3794|7355|optional|Optional. Use the gong after each spider wave until the boss appears.
+            Tuten'kash|0.5683|0.3794|7355|optional,access|Ring the gong, clear the spiders and repeat until Tuten'kash appears.
             Plaguemaw the Rotting|0.7611|0.2906|7356|optional|Optional. Escort Belnistrasz from the cages and protect his ritual.|Extinguishing the Idol • Escort Belnistrasz to the ritual site.
             Mordresh Fire Eye|0.8513|0.5103|7357|optional|Optional. Look for the large pile of bones surrounded by skeletons.
             Ragglesnout|0.4957|0.6657|7354|optional|Optional. Rare quilboar near the lower path.
@@ -242,13 +243,13 @@ AzerothRouteInteriors = {
         {name = "Armory", west = -104.184, north = 2013.249, size = 499.943,
          entry = {0.4385, 0.8049},
          encounters = [[
-            Herod|0.6549|0.0963|3975||Enter the arena at the end of the barracks. Move away during Whirlwind.
+            Herod|0.6549|0.0963|3975|access|If the Armory is locked, get the Scarlet Key from Doan's Strongbox in the Library.
          ]]},
         {name = "Cathedral", west = 1597.795, north = 1241.717, size = 475.079,
          entry = {0.5816, 0.8126},
          encounters = [[
-            High Inquisitor Fairbanks|0.5126|0.1744|4542|optional|Optional. Pull the torch in the side room to reveal his hidden chamber.
-            Mograine and Whitemane|0.4190|0.1341|3976,3977||Clear the church before fighting Mograine. Defeat Whitemane and the resurrected commander.
+            High Inquisitor Fairbanks|0.5126|0.1744|4542|optional,access|Pull the torch in the room right of the Cathedral altar to reveal the hidden chamber.
+            Mograine and Whitemane|0.4190|0.1341|3976,3977|access|Use the Scarlet Key for the Cathedral. Defeat Mograine to bring out Whitemane.
          ]]},
     }, variants = {}},
     [209] = {name = "Zul'Farrak", file = "ZulFarrak", bounds = {
@@ -258,17 +259,17 @@ AzerothRouteInteriors = {
          entry = {0.6308, 0.8191},
          encounters = [[
             Zerillis|0.5730|0.3984|10082|optional|Optional. Rare troll patrolling the early courtyards.
-            Antu'sul|0.7871|0.2691|8127|optional|Optional. Approach the cave entrance to trigger this fight and the basilisk adds.
+            Antu'sul|0.7871|0.2691|8127|optional,access|Approach the cave entrance to draw out Antu'sul and his basilisks.
             Theka the Martyr|0.6143|0.3036|7272|optional|Optional. Pass the fountain and watch the scarabs around Theka.
-            Witch Doctor Zum'rah|0.4715|0.1811|7271|optional|Optional. Approach the witch doctor beside the graves to begin combat.
+            Witch Doctor Zum'rah|0.4715|0.1811|7271|optional,access|Approach Zum'rah among the graves to start the fight.
             Sandfury Executioner|0.2215|0.2043|7274||Climb the pyramid, loot the key and free the prisoners.
-            Nekrum and Sezz'ziz|0.3038|0.2095|7796,7275||Hold the pyramid through the waves until Nekrum Gutchewer and Shadowpriest Sezz'ziz arrive.
-            Sergeant Bly|0.2129|0.2079|7604|optional|Optional. Ask Weegli to open the final gate before challenging Bly for the Divino-matic Rod.
+            Nekrum and Sezz'ziz|0.3038|0.2095|7796,7275|access|Loot the Executioner's key, free the prisoners and fight through the pyramid waves.
+            Sergeant Bly|0.2129|0.2079|7604|optional,access|Ask Weegli to open the gate before challenging Bly for the Divino-matic Rod.
             Dustwraith|0.3477|0.2252|10081|optional|Optional. Rare spawn in the pyramid courtyard.
             Hydromancer Velratha|0.2937|0.3765|7795|optional|Optional. Look along the edge of the western pool.
-            Gahz'rilla|0.3292|0.4197|7273|optional|Optional. Strike the gong beside the pool to summon the hydra.
+            Gahz'rilla|0.3292|0.4197|7273|optional,access|Strike the gong beside the pool to summon Gahz'rilla.
             Sandarr Dunereaver|0.4720|0.5154|10080|optional|Optional. Rare troll in the southern ruins.
-            Chief Ukorz Sandscalp and Ruuzlu|0.4713|0.3485|7267,7797||Enter the gate opened by Weegli after the pyramid event and climb to the chief.
+            Chief Ukorz Sandscalp and Ruuzlu|0.4713|0.3485|7267,7797|access|After the pyramid waves, ask Weegli Blastfuse to blow open the gate.
          ]]},
     }, variants = {}},
     [229] = {name = "Blackrock Spire", file = "BlackrockSpire", bounds = {
@@ -295,21 +296,21 @@ AzerothRouteInteriors = {
          encounters = [[
             Mother Smolderweb|0.9121|0.5723|10596|optional|Optional. Climb out of the troll area into the spider tunnels.
             Crystal Fang|0.4008|0.4790|10376|optional|Optional. Rare spider in the webs.
-            Urok Doomhowl|0.3810|0.1939|10584|optional|Optional. Place Omokk's Head and a Roughshod Pike on the tribute pile, then clear the waves.
+            Urok Doomhowl|0.3810|0.1939|10584|optional,access|Bring Omokk's Head and a Roughshod Pike to the tribute pile and defeat the waves.
             Quartermaster Zigris|0.6301|0.7440|9736|optional|Optional. Climb into the Bloodaxe barracks and check the supply room.
             Halycon|0.2008|0.7547|10220|optional|Optional. Enter the worg pens. A second worg joins the fight when Halycon is wounded.
-            Gizrul the Slavener|0.4308|0.6737|10268|optional|Optional. Stay near Halycon's pen as Gizrul charges down the ramp.
+            Gizrul the Slavener|0.4308|0.6737|10268|optional,access|Defeat Halycon in the worg den to draw out Gizrul.
             Ghok Bashguud|0.0544|0.4301|9718|optional|Optional. Rare orc in the upper Bloodaxe rooms.
             Overlord Wyrmthalak|0.6632|0.2198|9568||Take the high passage to the final hall of Lower Blackrock Spire.
          ]]},
         {name = "Upper Spire", west = -209.453, north = 297.769, size = 389.760,
          encounters = [[
-            Pyroguard Emberseer|0.1246|0.3934|9816||Clear the rune rooms, then channel the altar to free Emberseer.
-            Solakar Flamewreath|0.1810|0.5587|10264|optional|Optional. Use Father Flame in the rookery and survive the waves.
+            Pyroguard Emberseer|0.1246|0.3934|9816|access|Clear the seven rune rooms, channel the altar and defeat the Incarcerators.
+            Solakar Flamewreath|0.1810|0.5587|10264|optional,access|Loot the Father Flame in the Rookery and clear the waves.
             Jed Runewatcher|0.3400|0.3404|10509|optional|Optional. Rare patrol in the hall above the rookery.
             Goraluk Anvilcrack|0.0853|0.3915|10899|optional|Optional. Climb to the upper forge above Emberseer's room.
-            Gyth and Warchief Rend Blackhand|0.5402|0.3740|10339,10429||Enter the stadium and defeat the waves, then the drake and its rider.
-            The Beast|0.9091|0.4453|10430|optional|Optional. Cross the walkway beyond the stadium and check the furnace room.
+            Gyth and Warchief Rend Blackhand|0.5402|0.3740|10339,10429|access|Drop into Blackrock Stadium and defeat the waves until Gyth and Rend arrive.
+            The Beast|0.9091|0.4453|10430|optional,access|Defeat Gyth and Rend to open the stadium exit, then enter the Beast's lair.
             General Drakkisath|0.1964|0.6705|10363||Cross the final bridge to the general and his guards.
          ]]},
     }, variants = {}},
@@ -323,37 +324,37 @@ AzerothRouteInteriors = {
             Lord Roccor|0.8055|0.1823|9025|optional|Optional. Look for the elemental patrolling the large entrance chamber.
             High Interrogator Gerstahn|0.5443|0.8399|9018|optional|Optional. Follow the prison corridor to the interrogation room. Loot the Prison Cell Key.
             Houndmaster Grebmar|0.6058|0.1992|9319|optional|Optional. Look below the arena for the houndmaster and his dogs.
-            Ring of Law|0.6341|0.2233|9027,9028,9029,9030,9031,9032,16059|any|Step inside the arena, then defeat the waves and the selected champion.
+            Ring of Law|0.6341|0.2233|9027,9028,9029,9030,9031,9032,16059|any,access|Step into the center of the arena and survive the waves.
          ]]},
         {name = "The Black Vault", west = -19.546, north = 1045.338, size = 544.331,
          encounters = [[
             Pyromancer Loregrain|0.4122|0.9464|9024|optional|Optional. Take the upper route above the arena to the shrine.
             Warder Stilgiss and Verek|0.5912|0.4093|9041,9042|optional|Optional. Look for the warder and his dog in the vault.
-            Watchman Doomgrip|0.5857|0.4105|9476|optional|Optional. Open all twelve Relic Coffers to awaken the vault guards.
+            Watchman Doomgrip|0.5857|0.4105|9476|optional,access|Open all 12 Relic Coffers in the vault to summon Doomgrip.
             Fineous Darkvire|0.5956|0.1508|9056||Check the quarry ramps for this patrolling dwarf. Loot Ironfel for the Shadowforge Key quest.
             Lord Incendius|0.4547|0.2789|9017|optional|Optional. Descend to the Black Anvil overlooking the lava.
          ]]},
         {name = "Shadowforge City", west = 230.643, north = 878.354, size = 290.354,
          encounters = [[
             Bael'Gar|0.1591|0.6059|9016|optional|Optional. Follow the Dark Iron Highway away from the prison toward the giant.
-            General Angerforge|0.7207|0.7782|9033|optional|Optional. Use the Shadowforge Lock, cross the passage and take the stairs down to the general.
+            General Angerforge|0.7207|0.7782|9033|optional,access|Use the Shadowforge Key on the Shadowforge Lock to form the bridge.
             Golem Lord Argelmach|0.7383|0.1087|8983|optional|Optional. Clear the manufactory before pulling the golem lord and his constructs.
          ]]},
         {name = "The Grim Guzzler", west = -56.548, north = 998.445, size = 236.171,
          encounters = [[
             Coren Direbrew|0.3076|0.4514|23872|optional|Optional. The Brewfest encounter takes place in a side room of the tavern.|Brewfest • Insult Coren Direbrew at the Grim Guzzler.
-            Hurley Blackbreath|0.4087|0.5095|9537|optional|Optional. Break the Thunderbrew Lager kegs in the store room.
-            Ribbly Screwspigot|0.4708|0.5080|9543|optional|Optional. Speak with Ribbly on the lower level to challenge him.
-            Plugger Spazzring|0.5140|0.4657|9499|optional|Optional. The barkeeper holds the key to the rear exit.
-            Phalanx|0.7132|0.5482|9502||The golem guards the rear exit. Give Private Rocknot enough ale to start the bar event.
+            Hurley Blackbreath|0.4087|0.5095|9537|optional,access|Smash the three kegs in the Grim Guzzler's storeroom.
+            Ribbly Screwspigot|0.4708|0.5080|9543|optional,access|Speak to Ribbly in the Grim Guzzler and challenge him.
+            Plugger Spazzring|0.5140|0.4657|9499|optional,access|Stealing food or ale can provoke Plugger and the bar patrons.
+            Phalanx|0.7132|0.5482|9502|access|Give Private Rocknot six Dark Iron Ale Mugs to start the bar fight.
          ]]},
         {name = "The Imperial Seat", west = -73.325, north = 1620.755, size = 811.537,
          encounters = [[
-            Ambassador Flamelash|0.2042|0.7529|9156|optional|Optional. Follow the passage behind the tavern. Stop the spirits from reaching the ambassador.
+            Ambassador Flamelash|0.2042|0.7529|9156|optional,access|Open the rear bar door with Plugger's key or finish the Rocknot event.
             Panzor the Invincible|0.1105|0.5980|8923|optional|Optional. Rare construct patrolling the halls beyond Flamelash.
-            The Seven|0.2573|0.4185|9039||Challenge Doom'rel to begin. Defeat all seven dwarves to open the way to the Lyceum.
-            Magmus|0.7221|0.2958|9938||Light both Lyceum braziers with torches from Flame Keepers to reach Magmus.
-            Emperor Dagran Thaurissan|0.9344|0.2964|9019||Interrupt Moira's heals in the throne room. Spare her if you are on the rescue quest.
+            The Seven|0.2573|0.4185|9039|access|Challenge Doom'rel in the Summoners' Tomb to begin the seven fights.
+            Magmus|0.7221|0.2958|9938|access|Loot two Shadowforge Torches from Flame Keepers and light both Lyceum braziers.
+            Emperor Dagran Thaurissan|0.9344|0.2964|9019|access|Defeat Magmus to open the throne room.
          ]]},
     }, variants = {}},
     [249] = {name = "Onyxia's Lair", file = "OnyxiasLair", bounds = {
@@ -371,9 +372,9 @@ AzerothRouteInteriors = {
         {name = "The Dark Portal", west = 7484.015, north = -1346.196, size = 836.341,
          entry = {0.5372, 0.1794},
          encounters = [[
-            Chrono Lord Deja|0.5489|0.8186|17879||Rift 6. The pin shows one possible site. Follow the active rift and protect Medivh.
-            Temporus|0.5434|0.7360|17880||Rift 12. Spawn location varies. Dispel Hasten and watch the tank's healing reduction.
-            Aeonus|0.4513|0.6475|17881||Rift 18. Spawn location varies. Intercept the dragon before he reaches Medivh and face him away from the group.
+            Chrono Lord Deja|0.5489|0.8186|17879|access|Approach Medivh to begin. Defend him until the sixth portal opens.
+            Temporus|0.5434|0.7360|17880|access|Defend Medivh until the twelfth portal opens.
+            Aeonus|0.4513|0.6475|17881|access|Defend Medivh until the eighteenth and final portal opens.
          ]]},
     }, variants = {[20737] = 17881, [20738] = 17879, [20745] = 17880}},
     [289] = {name = "Scholomance", file = "Scholomance", bounds = {
@@ -386,15 +387,15 @@ AzerothRouteInteriors = {
         {name = "The Reliquary", west = 238.776, north = 341.070, size = 297.731,
          entry = {0.3753, 0.486},
          encounters = [[
-            Blood Steward of Kirtonos|0.8058|0.5917|14861|optional|Optional. Collect Blood of Innocents for the balcony brazier.
-            Kirtonos the Herald|0.4875|0.0536|10506|optional|Optional. Use Blood of Innocents at the balcony brazier.
-            Jandice Barov|0.5547|0.2447|10503|optional|Optional. Find the real Jandice among her illusions in the basement.
-            Rattlegore|0.2254|0.6849|11622||Clear the bone piles in the Great Ossuary. Loot the Viewing Room Key.
+            Blood Steward of Kirtonos|0.8058|0.5917|14861|optional,access|In the first library, loot Blood of Innocents from her to summon Kirtonos.
+            Kirtonos the Herald|0.4875|0.0536|10506|optional,access|Use Blood of Innocents at the balcony brazier to summon Kirtonos.
+            Jandice Barov|0.5547|0.2447|10503|optional,access|Clear the group by the side stairs and go down. Skip the locked Viewing Room door.
+            Rattlegore|0.2254|0.6849|11622|access|Take the stairs down to the Great Ossuary. Loot the Viewing Room Key from Rattlegore.
          ]]},
         {name = "Viewing Room and laboratory", west = 256.102, north = 220.504, size = 289.831,
          encounters = [[
-            Vectus and Marduk Blackpool|0.5122|0.2539|10432,10433|optional|Optional. Use the Dawn's Gambit in the Viewing Room for the quest encounter.
-            Ras Frostwhisper|0.3962|0.8474|10508||Open the Viewing Room with Rattlegore's key and continue down to the laboratory.
+            Vectus and Marduk Blackpool|0.5122|0.2539|10432,10433|optional,access|Use Rattlegore's Viewing Room Key. For the quest, use Dawn's Gambit inside.
+            Ras Frostwhisper|0.3962|0.8474|10508|access|Open the Viewing Room with Rattlegore's key and continue to the laboratory.
          ]]},
         {name = "Headmaster's Study • upper", west = 73.343, north = 290.843, size = 219.819,
          encounters = [[
@@ -407,7 +408,7 @@ AzerothRouteInteriors = {
             Lady Illucia Barov|0.3774|0.0536|10502||Descend to the north room on the lower level.
             Lord Alexei Barov|0.8354|0.4881|10504||Clear the eastern room below Doctor Krastinov.
             The Ravenian|0.3903|0.8639|10507||Check the southern chamber below Instructor Malicia.
-            Darkmaster Gandling|0.4090|0.4779|1853||Defeat the six room bosses to summon Gandling in the centre of the lower study.
+            Darkmaster Gandling|0.4090|0.4779|1853|access|Defeat all six bosses in the study's side rooms, three above and three below.
          ]]},
     }, variants = {}},
     [309] = {name = "Zul'Gurub", file = "ZulGurub", bounds = {
@@ -419,11 +420,11 @@ AzerothRouteInteriors = {
             High Priest Venoxis|0.5737|0.5858|14507||Leave the poison cloud when he changes into a serpent.
             High Priestess Jeklik|0.3147|0.7928|14517||Interrupt her healing casts and move away from fire bombs.
             High Priestess Mar'li|0.4703|0.8201|14510||Kill the small spiders before they grow stronger.
-            Bloodlord Mandokir|0.7469|0.6948|11382|optional|Optional. Stop attacking while he watches you.
-            Edge of Madness|0.7304|0.4842|15082,15083,15084,15085|optional,any|Optional. Use Gurubashi Mojo Madness at the brazier. The boss rotates between Gri'lek, Hazza'rah, Renataki and Wushoolay.
+            Bloodlord Mandokir|0.7469|0.6948|11382|optional,access|Kill the Vilebranch Speaker at the base of Mandokir's platform.
+            Edge of Madness|0.7304|0.4842|15082,15083,15084,15085|optional,any,access|Use Gurubashi Mojo Madness at the Brazier of Madness.
             High Priest Thekal|0.8035|0.3259|14509||Bring Thekal and both zealots down together to prevent revivals.
-            Gahz'ranka|0.5861|0.3162|15114|optional|Optional. Use a Mudskunk Lure at Pagle's Pointe to summon this hydra.
-            High Priestess Arlokk|0.5099|0.1816|14515||Ring the gong to summon her. Protect the player marked for the panthers.
+            Gahz'ranka|0.5861|0.3162|15114|optional,access|Use a Mudskunk Lure with five Zulian Mudskunks at Pagle's Pointe.
+            High Priestess Arlokk|0.5099|0.1816|14515|access|Have everyone enter the temple, then strike the Gong of Bethekk.
             Jin'do the Hexxer|0.2321|0.1798|11380|optional|Optional. Destroy his healing and mind control totems quickly.
             Hakkar|0.5274|0.3943|14834||Defeat all five high priests first to remove their powers from Hakkar.
          ]]},
@@ -438,12 +439,12 @@ AzerothRouteInteriors = {
          encounters = [[
             Skul|0.5789|0.6151|10393|optional|Optional. Rare skeleton near the main gate. Its position can vary.
             Hearthsinger Forresten|0.8404|0.4596|10558|optional|Optional. Check the city streets for the singing ghost. His position can vary.
-            The Unforgiven|0.7082|0.3083|10516|optional|Optional. Approach the archway to trigger the ambush.
-            Timmy the Cruel|0.4044|0.3835|10808|optional|Optional. Clear the guards outside the Scarlet Bastion to draw out Timmy.
-            Malor the Zealous|0.3182|0.4251|11032|optional|Optional. Check the first side room inside the Scarlet Bastion.
+            The Unforgiven|0.7082|0.3083|10516|optional,access|Walk through the archway to trigger the ambush.
+            Timmy the Cruel|0.4044|0.3835|10808|optional,access|Clear the Scarlet guards outside the Bastion to draw out Timmy.
+            Malor the Zealous|0.3182|0.4251|11032|optional,access|If the Scarlet Bastion is locked, use the Scarlet Key from the Monastery Library.
             Cannon Master Willey|0.0599|0.4899|10997|optional|Optional. Take the western hall. Use the cannons against his reinforcements.
             Archivist Galford|0.2863|0.6502|10811|optional|Optional. Turn back and take the library branch of the Bastion.
-            Balnazzar|0.2061|0.7049|10813||Engage Grand Crusader Dathrohan in the final chamber to reveal the dreadlord.
+            Balnazzar|0.2061|0.7049|10813|access|Attack Grand Crusader Dathrohan to reveal Balnazzar.
          ]]},
         {name = "Service gate • Undead", west = -3242.944, north = 4151.234, size = 599.623,
          entry = {0.6731, 0.9307},
@@ -453,8 +454,8 @@ AzerothRouteInteriors = {
             Stonespine|0.5708|0.2501|10809|optional|Optional. Rare gargoyle flying above the streets.
             Maleki the Pallid|0.6752|0.1925|10438||Clear the third ziggurat and its acolytes to open the path to the Slaughterhouse.
             Magistrate Barthilas|0.4887|0.1376|10435|optional|Optional. If the magistrate fled from the service gate, look for him near the Slaughterhouse.
-            Ramstein the Gorger|0.2253|0.1985|10439||Clear all abominations in the square to draw Ramstein out.
-            Baron Rivendare|0.1557|0.1925|10440||Defeat the waves and Black Guard sentries, then enter the Slaughterhouse.
+            Ramstein the Gorger|0.2253|0.1985|10439|access|Clear all three ziggurats, including the acolytes, then kill the square's abominations.
+            Baron Rivendare|0.1557|0.1925|10440|access|Defeat Ramstein, the undead wave and the Black Guards to open the Slaughterhouse.
          ]]},
     }, variants = {}},
     [349] = {name = "Maraudon", file = "Maraudon", bounds = {
@@ -513,8 +514,8 @@ AzerothRouteInteriors = {
             Baron Geddon|0.6956|0.6481|12056||Move away from the raid immediately if you get Living Bomb.
             Golemagg the Incinerator|0.7113|0.6046|11988||Keep his two Core Ragers away from him.
             Sulfuron Harbinger|0.8835|0.7875|12098||Interrupt the priests' heals and focus down one priest at a time.
-            Majordomo Executus|0.8781|0.6367|12018||Defeat the eight Flamewakers to force his surrender. Meet him again at the lava pool.
-            Ragnaros|0.5525|0.5617|11502||Speak to Executus at the pool to start. Keep a safe landing spot behind you.
+            Majordomo Executus|0.8781|0.6367|12018|access|Defeat the seven rune bosses to summon Executus. The runes go out automatically.
+            Ragnaros|0.5525|0.5617|11502|access|Defeat the guards, then speak to Executus at Ragnaros's pool.
          ]]},
     }, variants = {}},
     [429] = {name = "Dire Maul", file = "DireMaul", bounds = {
@@ -528,14 +529,14 @@ AzerothRouteInteriors = {
         {name = "East • upper halls", west = -72.329, north = 204.893, size = 438.542,
          entry = {0.1881, 0.3659},
          encounters = [[
-            Pusillin|0.2863|0.2707|14354|optional|Optional. Speak to the imp near the east entrance and follow his chase to obtain the Crescent Key.
+            Pusillin|0.2863|0.2707|14354|optional,access|Speak to Pusillin at each stop and follow him until he turns hostile.
             Lethtendris|0.8410|0.4796|14327|optional|Optional. Follow the upper walkway to the warlock and her imp Pimgib.
          ]]},
         {name = "East • conservatory", west = -147.030, north = 365.032, size = 546.918,
          encounters = [[
             Hydrospawn|0.5328|0.6591|13280|optional|Optional. Descend to the pool at the base of the ramp.
             Zevrim Thornhoof|0.5503|0.7314|11490||Climb from the pool to the sacrificial altar. Return to Old Ironbark after the fight.
-            Alzzin the Wildshaper|0.5124|0.1649|11492||Ask Old Ironbark to open the door, then descend into the conservatory.
+            Alzzin the Wildshaper|0.5124|0.1649|11492|access|Defeat Zevrim Thornhoof, then ask Old Ironbark in the courtyard to break the door.
          ]]},
         {name = "West • capital gardens", west = 691.097, north = 346.686, size = 648.928,
          entry = {0.8186, 0.6313},
@@ -547,8 +548,8 @@ AzerothRouteInteriors = {
          ]]},
         {name = "West • prison", west = 886.860, north = 241.233, size = 396.853,
          encounters = [[
-            Immol'thar|0.1875|0.7038|11496||Deactivate all five pylons by defeating their guardians to open the prison.
-            Prince Tortheldrin|0.6575|0.2737|11486||After Immol'thar, return to the library and confront the prince.
+            Immol'thar|0.1875|0.7038|11496|access|Kill the mana elementals guarding all five pylons to drop the barrier.
+            Prince Tortheldrin|0.6575|0.2737|11486|access|Defeat Immol'thar, then return to the library to fight the prince.
          ]]},
         {name = "North • Gordok Commons", west = 677.931, north = 967.175, size = 872.306,
          entry = {0.7956, 0.8161},
@@ -556,9 +557,9 @@ AzerothRouteInteriors = {
             Guard Mol'dar|0.7808|0.6379|14326|optional|Optional. Bypass the first guard for a tribute run.
             Stomper Kreeg|0.6655|0.5456|14322|optional|Optional. Leave the drunken ogre alive for tribute.
             Guard Fengus|0.4811|0.6997|14321|optional|Optional. Loot the Gordok Courtyard Key from Fengus's chest.
-            Guard Slip'kik|0.1653|0.4778|14323|optional|Optional. Repair the broken trap to freeze this guard during a tribute run.
-            Captain Kromcrush|0.2249|0.3893|14325|optional|Optional. Use a Gordok Ogre Suit to send the captain away.
-            King Gordok|0.2260|0.1595|11501||Defeat the king on the raised platform. Spare Cho'Rush the Observer for full tribute.
+            Guard Slip'kik|0.1653|0.4778|14323|optional,access|Get the Gordok Courtyard Key from Fengus's chest to open the courtyard door.
+            Captain Kromcrush|0.2249|0.3893|14325|optional,access|Get the inner door key from Guard Mol'dar or pick the lock.
+            King Gordok|0.2260|0.1595|11501|access|Use the keys from Fengus's chest and Guard Mol'dar to pass the two locked doors.
          ]]},
     }, variants = {}},
     [469] = {name = "Blackwing Lair", file = "BlackwingLair", bounds = {
@@ -571,23 +572,23 @@ AzerothRouteInteriors = {
         {name = "Dragonmaw Garrison", west = -877.157, north = -7403.112, size = 300.309,
          entry = {0.7623, 0.8988},
          encounters = [[
-            Razorgore the Untamed|0.7088|0.5579|12435||Control Razorgore with the orb to destroy every egg before killing him.
-            Vaelastrasz the Corrupt|0.4623|0.2687|13020||Speak to him to start. Leave the group if you get Burning Adrenaline.
+            Razorgore the Untamed|0.7088|0.5579|12435|access|Use the Orb of Domination to control Razorgore and destroy every egg.
+            Vaelastrasz the Corrupt|0.4623|0.2687|13020|access|Defeat Razorgore to open the gate, then speak to Vaelastrasz.
          ]]},
         {name = "Halls of Strife", west = -908.096, north = -7426.516, size = 241.742,
          encounters = [[
-            Broodlord Lashlayer|0.5224|0.6100|12017||Pass through the suppression rooms. Fight near the wall to limit knockback.
-            Firemaw|0.4868|0.3877|11983||Use the doorway to break line of sight and clear Flame Buffet stacks.
+            Broodlord Lashlayer|0.5224|0.6100|12017|access|Defeat Vaelastrasz to open the way to the Suppression Room.
+            Firemaw|0.4868|0.3877|11983|access|Defeat Broodlord Lashlayer to open the gate to the drakes.
          ]]},
         {name = "Crimson Laboratories", west = -889.588, north = -7301.388, size = 246.202,
          encounters = [[
             Ebonroc|0.4254|0.2307|14601|optional|Optional. Swap tanks when Shadow of Ebonroc lands to prevent healing.
             Flamegor|0.5745|0.4328|11981|optional|Optional. Use Tranquilizing Shot to stop his Frenzy.
-            Chromaggus|0.5688|0.8690|14020||Pull the lever to open the pen. Take cover before each breath.
+            Chromaggus|0.5688|0.8690|14020|access|Pull the lever by the gate to release Chromaggus.
          ]]},
         {name = "Nefarian's Lair", west = -1171.962, north = -7491.895, size = 133.454,
          encounters = [[
-            Nefarian|0.6672|0.7201|11583||Speak to Lord Victor Nefarius on the throne. Defend the two passages until Nefarian lands.
+            Nefarian|0.6672|0.7201|11583|access|After Chromaggus, speak to Lord Victor Nefarius and defeat the waves.
          ]]},
     }, variants = {}},
     [509] = {name = "Ruins of Ahn'Qiraj", file = "RuinsofAhnQiraj", bounds = {
@@ -597,7 +598,7 @@ AzerothRouteInteriors = {
          entry = {0.6303, 0.1423},
          encounters = [[
             Kurinnaxx|0.5673|0.3600|15348||Move off Sand Traps and swap tanks as Mortal Wound stacks.
-            General Rajaxx|0.5802|0.5306|15341||Speak to Lieutenant General Andorov to begin the waves.
+            General Rajaxx|0.5802|0.5306|15341|access|After Kurinnaxx, speak to Lieutenant General Andorov and defeat the waves.
             Moam|0.2155|0.3729|15340|optional|Optional. Drain his mana before he can use Arcane Eruption.
             Buru the Gorger|0.7846|0.5895|15370|optional|Optional. Lead Buru over an egg and break it while he is close.
             Ayamiss the Hunter|0.6289|0.8577|15369|optional|Optional. Kill larvae before they reach the sacrificial altar.
@@ -617,17 +618,17 @@ AzerothRouteInteriors = {
          ]]},
         {name = "The Hive Undergrounds", west = 2377.876, north = -7777.111, size = 1656.778,
          encounters = [[
-            The Bug Trio|0.1241|0.4873|15511,15543,15544|optional|Optional. The last survivor among Kri, Yauj and Vem determines the loot.
-            Battleguard Sartura|0.4347|0.3171|15516||Keep clear of Whirlwind and stun the guards when possible.
+            The Bug Trio|0.1241|0.4873|15511,15543,15544|optional,access|Defeat the Prophet Skeram to open the temple gate.
+            Battleguard Sartura|0.4347|0.3171|15516|access|Defeat the Prophet Skeram to open the temple gate.
             Fankriss the Unyielding|0.7129|0.1861|15510||Pick up the worms quickly and protect players caught in webs.
             Viscidus|0.8871|0.1299|15299|optional|Optional. Use repeated frost hits to freeze him, then melee hits to shatter him.
             Princess Huhuran|0.4130|0.4459|15509||Prepare nature resistance for the poison volleys near the end.
-            The Twin Emperors|0.7164|0.7055|15275,15276||Keep Vek'nilash and Vek'lor apart. Switch targets when they teleport.
-            Ouro|0.1732|0.8516|15517|optional|Optional. Move away from the burrowing worm and avoid the sand eruptions.
+            The Twin Emperors|0.7164|0.7055|15275,15276|access|Defeat Princess Huhuran to open the Twin Emperors' chamber.
+            Ouro|0.1732|0.8516|15517|optional,access|Defeat the Twin Emperors, then approach the sand in Ouro's chamber.
          ]]},
         {name = "Vault of C'Thun", west = 2165.045, north = -8399.566, size = 358.200,
          encounters = [[
-            C'Thun|0.5003|0.5000|15727||Spread out as you enter. Inside the stomach, kill the flesh tentacles to weaken him.
+            C'Thun|0.5003|0.5000|15727|access|Defeat the Twin Emperors to open the passage to C'Thun.
          ]]},
     }, variants = {}},
     [532] = {name = "Karazhan", file = "Karazhan", bounds = {
@@ -653,10 +654,10 @@ AzerothRouteInteriors = {
         {name = "Stables and Servants' Quarters", west = -1812.342, north = -10849.619, size = 339.783,
          entry = {0.564, 0.7369}, stairsUp = 2,
          encounters = [[
-            Attumen the Huntsman|0.3433|0.8134|16152|optional|Optional. Engage Midnight in the stables. Finish Attumen after he mounts.
-            Hyakiss the Lurker|0.3761|0.3277|16179|optional|Optional. Clearing the servants' quarters can summon this spider or one of two other beasts.
-            Shadikith the Glider|0.6705|0.2830|16180|optional|Optional. This bat is one of three possible servants' quarters bosses.
-            Rokad the Ravager|0.8041|0.1480|16181|optional|Optional. This hound is one of three possible servants' quarters bosses.
+            Attumen the Huntsman|0.3433|0.8134|16152|optional,access|Attack Midnight in the stables to draw out Attumen.
+            Hyakiss the Lurker|0.3761|0.3277|16179|optional,access|Clear spiders, bats and hounds in the Servants' Quarters to draw out one of three beasts.
+            Shadikith the Glider|0.6705|0.2830|16180|optional,access|Clear spiders, bats and hounds in the Servants' Quarters to draw out one of three beasts.
+            Rokad the Ravager|0.8041|0.1480|16181|optional,access|Clear spiders, bats and hounds in the Servants' Quarters to draw out one of three beasts.
          ]]},
         {name = "Banquet Hall", west = -1844.694, north = -10934.092, size = 135.146,
          encounters = [[
@@ -665,7 +666,7 @@ AzerothRouteInteriors = {
         {name = "Guest Chambers and Opera", west = -1690.760, north = -10683.446, size = 478.613,
          encounters = [[
             Maiden of Virtue|0.8630|0.5484|16457|optional|Optional. Spread out and dispel Holy Fire quickly.
-            Opera Hall|0.1405|0.4357|18168,17521,17533,17534|any|Speak to Barnes for the week's performance. Expect the Crone, the Big Bad Wolf, or Romulo and Julianne.
+            Opera Hall|0.1405|0.4357|18168,17521,17533,17534|any,access|Defeat Moroes, then speak to Barnes backstage to start the performance.
          ]]},
         {name = "Master's Terrace", west = -1662.546, north = -10927.683, size = 166.198,
          encounters = [[
@@ -673,11 +674,11 @@ AzerothRouteInteriors = {
          ]]},
         {name = "Menagerie", west = -1785.487, north = -11079.442, size = 177.985,
          encounters = [[
-            The Curator|0.6915|0.5037|15691||Destroy Astral Flares as they appear. Attack the Curator during Evocation.
+            The Curator|0.6915|0.5037|15691|access|Finish the Opera performance to open the stage exit and the side entrance.
          ]]},
         {name = "The Repository", west = -1634.724, north = -11149.435, size = 180.596,
          encounters = [[
-            Terestian Illhoof|0.3851|0.5048|15688|optional|Optional. Enter through the hidden bookcase and destroy the Demon Chains around sacrificed players.
+            Terestian Illhoof|0.3851|0.5048|15688|optional,access|Open the suspicious bookshelf in the library and follow the secret passage down.
          ]]},
         {name = "Guardian's Library", west = -1824.332, north = -11132.021, size = 121.557,
          encounters = [[
@@ -689,11 +690,11 @@ AzerothRouteInteriors = {
          ]]},
         {name = "Gamesman's Hall", west = -1786.189, north = -10989.394, size = 183.023,
          encounters = [[
-            Chess Event|0.5016|0.5005|22520||Control your king to begin. Defeat the opposing king to open the way to the Prince.
+            Chess Event|0.5016|0.5005|22520|access|Take control of your faction's king to start the chess match.
          ]]},
         {name = "Netherspace", west = -1912.831, north = -10906.138, size = 144.257,
          encounters = [[
-            Prince Malchezaar|0.7341|0.3886|15690||Move away from infernals. If you get Enfeeble, run out of Shadow Nova range.
+            Prince Malchezaar|0.7341|0.3886|15690|access|Win the Chess Event to open the door beyond the board.
          ]]},
     }, variants = {}},
     [534] = {name = "The Battle for Mount Hyjal", file = "CoTMountHyjal", bounds = {
@@ -702,19 +703,19 @@ AzerothRouteInteriors = {
         {name = "Alliance base", west = -1587.630, north = 5301.514, size = 421.518,
          entry = {0.4846, 0.5569},
          encounters = [[
-            Rage Winterchill|0.4778|0.5159|17767||Speak to Jaina to start the first eight waves. Leave Death and Decay immediately.
-            Anetheron|0.4601|0.5324|17808||Start the second defense with Jaina. Move summoned infernals away from the raid.
+            Rage Winterchill|0.4778|0.5159|17767|access|Speak to Jaina in the Alliance base and defend it through the waves.
+            Anetheron|0.4601|0.5324|17808|access|After Winterchill, speak to Jaina again and clear the next waves.
          ]]},
         {name = "Horde base", west = -2505.374, north = 5722.430, size = 458.194,
          entry = {0.5487, 0.4855},
          encounters = [[
-            Kaz'rogal|0.4771|0.5934|17888||After the Alliance retreat, talk to Thrall. Move away from allies if your mana runs out.
-            Azgalor|0.4422|0.5968|17842||Defend Thrall through the second set of waves. Move away from the group if afflicted by Doom.
+            Kaz'rogal|0.4771|0.5934|17888|access|After Anetheron, speak to Jaina to retreat, then talk to Thrall at the Horde base.
+            Azgalor|0.4422|0.5968|17842|access|After Kaz'rogal, speak to Thrall again and clear the next waves.
          ]]},
         {name = "Nordrassil", west = -3029.193, north = 5813.429, size = 823.125,
          entry = {0.4849, 0.7902},
          encounters = [[
-            Archimonde|0.5067|0.2569|17968||Collect Tears of the Goddess from Tyrande before the pull. Use them to slow your fall after Air Burst.
+            Archimonde|0.5067|0.2569|17968|access|After Azgalor, speak to Thrall to retreat and head toward the World Tree.
          ]]},
     }, variants = {}},
     [540] = {name = "The Shattered Halls", file = "TheShatteredHalls", bounds = {
@@ -723,11 +724,11 @@ AzerothRouteInteriors = {
         {name = "Shattered Halls", west = 467.242, north = 602.608, size = 724.839,
          entry = {0.6719, 0.8878},
          encounters = [[
-            Grand Warlock Nethekurse|0.2451|0.5932|16807||Clear the peons around him. Avoid the purple fissures that open under players.
-            Blood Guard Porung|0.2091|0.1241|20923|heroic|Heroic only. Push through the archers' gauntlet to reach him at the far end.
-            Warbringer O'mrogg|0.5652|0.3138|16809||The two heads can switch targets suddenly. Give the tank time to regain control.
+            Grand Warlock Nethekurse|0.2451|0.5932|16807|access|Bypass the locked door through the sewers, then kill the four Fel Orc Converts.
+            Blood Guard Porung|0.2091|0.1241|20923|heroic,access|Defeat Nethekurse and run the archer gauntlet on Heroic.
+            Warbringer O'mrogg|0.5652|0.3138|16809|access|Defeat Nethekurse to open the way, then pass the archer gauntlet.
             Warchief Kargath Bladefist|0.7600|0.5123|16808||Spread across the arena during Blade Dance and watch for reinforcements.
-            Shattered Hand Executioner|0.7594|0.6205|17301|optional,heroic|Heroic only. Optional timed rescue beyond Kargath. Reach the prisoners before the executions.
+            Shattered Hand Executioner|0.7594|0.6205|17301|optional,heroic,access|Defeat Kargath on Heroic, then hurry past his arena to the prisoners.
          ]]},
     }, variants = {[20568] = 16807, [20585] = 17301, [20596] = 16809, [20597] = 16808, [20993] = 20923}},
     [542] = {name = "The Blood Furnace", file = "TheBloodFurnace", bounds = {
@@ -737,11 +738,11 @@ AzerothRouteInteriors = {
          entry = {0.5634, 0.9112},
          encounters = [[
             The Maker|0.3703|0.3922|17381||Watch for mind control and keep the party clear of his frontal attacks.
-            Broggok|0.5892|0.1913|17380||Pull the lever and defeat four waves of prisoners. Move away from the poison clouds.
+            Broggok|0.5892|0.1913|17380|access|Defeat The Maker, pull the lever in the prison and clear four waves of orcs.
          ]]},
         {name = "Summoning chamber", west = -18.930, north = 392.274, size = 132.887,
          encounters = [[
-            Keli'dan the Breaker|0.5047|0.4949|17377||Defeat the channelers around the circle. Run out when he starts Burning Nova.
+            Keli'dan the Breaker|0.5047|0.4949|17377|access|Defeat Broggok, then kill the Shadowmoon Channelers around Keli'dan.
          ]]},
     }, variants = {[18601] = 17380, [18607] = 17377, [18621] = 17381}},
     [543] = {name = "Hellfire Ramparts", file = "HellfireRamparts", bounds = {
@@ -756,7 +757,7 @@ AzerothRouteInteriors = {
         {name = "Upper ramparts", west = 1917.308, north = -1056.966, size = 418.029,
          encounters = [[
             Omor the Unscarred|0.4758|0.1564|17308||Take the upper path to his platform. Spread out when he curses a party member.
-            Vazruden and Nazan|0.4086|0.8361|17537,17536||Kill the two sentries to start the fight. Face Nazan away from the party when he lands.
+            Vazruden and Nazan|0.4086|0.8361|17537,17536|access|Defeat both Hellfire Sentries on the bridge to bring down Vazruden.
          ]]},
     }, variants = {[18432] = 17536, [18433] = 17308, [18434] = 17537, [18436] = 17306}},
     [544] = {name = "Magtheridon's Lair", file = "MagtheridonsLair", bounds = {
@@ -765,7 +766,7 @@ AzerothRouteInteriors = {
         {name = "The pit", west = 201.062, north = 255.155, size = 371.258,
          entry = {0.4448, 0.1813},
          encounters = [[
-            Magtheridon|0.5355|0.7376|17257||Interrupt the channelers. Coordinate five cube users to stop Blast Nova.
+            Magtheridon|0.5355|0.7376|17257|access|Attack the Hellfire Channelers around Magtheridon to start the release.
          ]]},
     }, variants = {}},
     [545] = {name = "The Steamvault", file = "TheSteamvault", bounds = {
@@ -777,7 +778,7 @@ AzerothRouteInteriors = {
          encounters = [[
             Hydromancer Thespia|0.5573|0.1935|17797||Avoid Lightning Cloud and defeat the water elementals. Activate the nearby control panel after the fight.
             Mekgineer Steamrigger|0.2913|0.7655|17796||Stop the mechanics repairing him. Activate his control panel to help open the final chamber.
-            Warlord Kalithresh|0.8799|0.4448|17798||Both control panels open the chamber. Destroy the distiller he channels to prevent his enrage.
+            Warlord Kalithresh|0.8799|0.4448|17798|access|Defeat Thespia and Steamrigger. Activate the panel behind each boss to open the door.
          ]]},
     }, variants = {[20629] = 17797, [20630] = 17796, [20633] = 17798}},
     [546] = {name = "The Underbog", file = "TheUnderbog", bounds = {
@@ -811,11 +812,11 @@ AzerothRouteInteriors = {
          entry = {0.1357, 0.5767},
          encounters = [[
             Hydross the Unstable|0.4077|0.7566|21216|optional|Optional. Crossing the beam boundary changes his form and resets threat.
-            The Lurker Below|0.4452|0.5486|21217|optional|Optional. Fish in the Strange Pool to summon him. Dive underwater to avoid Spout.
-            Leotheras the Blind|0.4613|0.2991|21215|optional|Optional. Stop attacking briefly after Whirlwind. Kill your own Inner Demon.
+            The Lurker Below|0.4452|0.5486|21217|optional,access|Fish in the Strange Pool until The Lurker Below surfaces.
+            Leotheras the Blind|0.4613|0.2991|21215|optional,access|Kill the three Greyheart Spellbinders to free Leotheras.
             Fathom-Lord Karathress|0.5363|0.2395|21214|optional|Optional. Separate his three advisers and interrupt the healer.
             Morogrim Tidewalker|0.6730|0.3033|21213|optional|Optional. Gather the murlocs after Earthquake and keep them away from healers.
-            Lady Vashj|0.8203|0.5563|21212||Use the bridge console to reach her platform. Pass Tainted Cores to the four shield generators to bring down her barrier.
+            Lady Vashj|0.8203|0.5563|21212|access|Use the bridge console to extend the walkway to Lady Vashj.
          ]]},
     }, variants = {}},
     [550] = {name = "The Eye", file = "TempestKeep", bounds = {
@@ -847,7 +848,7 @@ AzerothRouteInteriors = {
          ]]},
         {name = "Upper containment", west = -124.138, north = 482.217, size = 82.457,
          encounters = [[
-            Harbinger Skyriss|0.8186|0.4421|20912||Defeat the prisoners released by the warden. Focus down Skyriss's mirror images.
+            Harbinger Skyriss|0.8186|0.4421|20912|access|Defeat Dalliah and Soccothrates. Attack Warden Mellichar and clear the prison waves.
          ]]},
     }, variants = {[21590] = 20885, [21601] = 20912, [21624] = 20886, [21626] = 20870}},
     [553] = {name = "The Botanica", file = "TheBotanica", bounds = {
@@ -876,8 +877,8 @@ AzerothRouteInteriors = {
          ]]},
         {name = "Upper level", west = 212.778, north = 358.170, size = 291.379,
          encounters = [[
-            Nethermancer Sepethrea|0.6850|0.1086|19221|optional|Optional. Take the lift up and kite the fire elementals away from other players.
-            Pathaleon the Calculator|0.2178|0.7503|19220||Cross the bridge and defeat the waves. Interrupt the Nether Wraiths' spells.
+            Nethermancer Sepethrea|0.6850|0.1086|19221|optional,access|Defeat both Gatewatchers to unlock the lift to the upper floor.
+            Pathaleon the Calculator|0.2178|0.7503|19220|access|Take the lift after both Gatewatchers fall. Clear the waves on the bridge.
          ]]},
     }, variants = {[21525] = 19218, [21526] = 19710, [21533] = 19219, [21536] = 19221, [21537] = 19220}},
     [555] = {name = "Shadow Labyrinth", file = "ShadowLabyrinth", bounds = {
@@ -886,10 +887,10 @@ AzerothRouteInteriors = {
         {name = "Shadow Labyrinth", west = 110.339, north = 130.450, size = 693.255,
          entry = {0.1595, 0.1875},
          encounters = [[
-            Ambassador Hellmaw|0.1520|0.4142|18731||Defeat the Cabal Ritualists to release him. Clear nearby enemies before his fear.
+            Ambassador Hellmaw|0.1520|0.4142|18731|access|Kill the Cabal Ritualists in the room to release Hellmaw.
             Blackheart the Inciter|0.2155|0.6616|18667||Save major cooldowns until after he forces the party to fight each other.
-            Grandmaster Vorpil|0.5395|0.5539|18732||Keep Void Travelers away from him and leave the fire after he teleports the party.
-            Murmur|0.8765|0.4159|18708||Run out of Sonic Boom, then return to melee range quickly.
+            Grandmaster Vorpil|0.5395|0.5539|18732|access|Defeat Blackheart the Inciter to open the Refectory door.
+            Murmur|0.8765|0.4159|18708|access|Defeat Grandmaster Vorpil to open the door to the Screaming Hall.
          ]]},
     }, variants = {[20636] = 18731, [20637] = 18667, [20653] = 18732, [20657] = 18708}},
     [556] = {name = "Sethekk Halls", file = "SethekkHalls", bounds = {
@@ -936,9 +937,9 @@ AzerothRouteInteriors = {
         {name = "Durnholde and Tarren Mill", west = 1564.336, north = 3234.380, size = 1663.872,
          entry = {0.1497, 0.296},
          encounters = [[
-            Lieutenant Drake|0.8503|0.6380|17848||Set fire to all five buildings using incendiary bombs. Drake then patrols Durnholde Keep.
-            Captain Skarloc|0.8020|0.7041|17862||Free Thrall in the keep and escort him toward the gate. Skarloc rides up with two guards.
-            Epoch Hunter|0.5218|0.3569|18096||Follow Thrall to Tarren Mill, find Taretha at the inn and defeat the waves outside.
+            Lieutenant Drake|0.8503|0.6380|17848|access|Get bombs from Erozion and set charges on the five lodge barrels at Durnholde.
+            Captain Skarloc|0.8020|0.7041|17862|access|After burning the lodges, speak to Thrall in the keep's basement and escort him out.
+            Epoch Hunter|0.5218|0.3569|18096|access|Escort Thrall to the inn at Tarren Mill, then speak to Taretha upstairs.
          ]]},
     }, variants = {[20521] = 17862, [20531] = 18096, [20535] = 17848}},
     [564] = {name = "Black Temple", file = "BlackTemple", bounds = {
@@ -958,32 +959,32 @@ AzerothRouteInteriors = {
          ]]},
         {name = "Training Grounds", west = 735.545, north = 793.278, size = 181.490,
          encounters = [[
-            Supremus|0.4674|0.5022|22898||Run from the boss when targeted and stay away from volcanoes.
+            Supremus|0.4674|0.5022|22898|access|Defeat Naj'entus to open the gate to the courtyard.
          ]]},
         {name = "Sanctuary of Shadows", west = 489.464, north = 560.630, size = 179.150,
          encounters = [[
-            Shade of Akama|0.4927|0.6198|22841||Speak to Akama to start. Eliminate the channelers holding the Shade.
+            Shade of Akama|0.4927|0.6198|22841|access|Defeat Supremus, then speak to the hidden Akama at the entrance to the Refectory.
          ]]},
         {name = "Gorefiend's Vigil", west = 449.977, north = 613.911, size = 94.155,
          encounters = [[
-            Teron Gorefiend|0.5077|0.0772|22871||If you get Shadow of Death, move away and prepare to control a ghost.
+            Teron Gorefiend|0.5077|0.0772|22871|access|Defeat Supremus to open the way into the temple.
          ]]},
         {name = "Halls of Anguish", west = 403.761, north = 848.853, size = 432.390,
          encounters = [[
-            Gurtogg Bloodboil|0.2930|0.2418|22948||Rotate groups at long range to share the Bloodboil debuff.
-            Reliquary of Souls|0.4990|0.8114|23420||Defeat the three essences in order. Save defensive abilities for Anger.
+            Gurtogg Bloodboil|0.2930|0.2418|22948|access|Defeat Supremus to open the way into the temple.
+            Reliquary of Souls|0.4990|0.8114|23420|access|Defeat Supremus, then approach the Reliquary to start the encounter.
          ]]},
         {name = "Den of Mortal Delights", west = 239.138, north = 1001.371, size = 154.809,
          encounters = [[
-            Mother Shahraz|0.5817|0.3621|22947||When teleported by Fatal Attraction, run away from the other affected players.
+            Mother Shahraz|0.5817|0.3621|22947|access|Clear the Shade of Akama, Teron Gorefiend, Gurtogg and the Reliquary of Souls.
          ]]},
         {name = "Chamber of Command", west = 396.525, north = 780.868, size = 180.713,
          encounters = [[
-            Illidari Council|0.5065|0.4524|22949,22950,22951,22952||Separate the four council members and interrupt Lady Malande's heals.
+            Illidari Council|0.5065|0.4524|22949,22950,22951,22952|access|Defeat Mother Shahraz to open the way to the council.
          ]]},
         {name = "Temple Summit", west = 393.335, north = 794.424, size = 177.159,
          encounters = [[
-            Illidan Stormrage|0.4987|0.5006|22917||Speak to Akama at the summit. Keep the Flames of Azzinoth near their glaives.
+            Illidan Stormrage|0.4987|0.5006|22917|access|Defeat the Illidari Council, then speak to Akama at the summit.
          ]]},
     }, variants = {}},
     [565] = {name = "Gruul's Lair", file = "GruulsLair", bounds = {
@@ -993,7 +994,7 @@ AzerothRouteInteriors = {
          entry = {0.8378, 0.6634},
          encounters = [[
             High King Maulgar|0.5230|0.4954|18831||Assign tanks to the four council members and interrupt the priest's heals.
-            Gruul the Dragonkiller|0.1827|0.3048|19044||Spread out after Ground Slam to reduce Shatter damage.
+            Gruul the Dragonkiller|0.1827|0.3048|19044|access|Defeat High King Maulgar and his council to open Gruul's gate.
          ]]},
     }, variants = {}},
     [568] = {name = "Zul'Aman", file = "ZulAman", bounds = {
@@ -1002,12 +1003,12 @@ AzerothRouteInteriors = {
         {name = "Amani stronghold", west = 2021.301, north = 964.092, size = 1592.292,
          entry = {0.1541, 0.5297},
          encounters = [[
-            Akil'zon|0.3856|0.3691|23574||Group under the player lifted by Electrical Storm.
-            Nalorakk|0.3810|0.5948|23576||Swap tanks when he changes between troll and bear forms.
-            Jan'alai|0.5469|0.6172|23578||Control how many eggs hatch at once and find a gap between the bombs.
-            Halazzi|0.5562|0.3729|23577||Destroy Lightning Totems and dispel Flame Shock.
-            Hex Lord Malacrass|0.6894|0.5318|24239||Control his companions and watch for abilities he steals from your group.
-            Zul'jin|0.8460|0.5301|23863||Adjust to each animal form. Avoid tornadoes during the eagle phase.
+            Akil'zon|0.3856|0.3691|23574|access|Speak to Harrison Jones and help strike the gong to open the main gate.
+            Nalorakk|0.3810|0.5948|23576|access|Help Harrison strike the gong, then defeat each wave Nalorakk sends down the steps.
+            Jan'alai|0.5469|0.6172|23578|access|Speak to Harrison Jones and help strike the gong to open the main gate.
+            Halazzi|0.5562|0.3729|23577|access|Speak to Harrison Jones and help strike the gong to open the main gate.
+            Hex Lord Malacrass|0.6894|0.5318|24239|access|Defeat the four animal bosses to open the Hex Lord's gate.
+            Zul'jin|0.8460|0.5301|23863|access|Defeat Hex Lord Malacrass to open the gate to Zul'jin.
          ]]},
     }, variants = {}},
     [580] = {name = "Sunwell Plateau", file = "SunwellPlateau", bounds = {
@@ -1019,16 +1020,16 @@ AzerothRouteInteriors = {
          encounters = [[
             Kalecgos|0.3031|0.3956|24892||Use the portal to enter the spectral realm. Defeat Sathrovarr to free Kalecgos.
             Brutallus|0.7290|0.7220|24882||Split into two groups to share Meteor Slash. Move out with Burn.
-            Felmyst|0.7257|0.6728|25038||After Brutallus falls, avoid the green fog while Felmyst flies over the battlefield.
+            Felmyst|0.7257|0.6728|25038|access|Defeat Brutallus and wait for Felmyst to rise from Madrigosa's body.
          ]]},
         {name = "The Shrine of the Eclipse", west = 797.599, north = 2044.165, size = 349.664,
          encounters = [[
-            Eredar Twins|0.4915|0.6509|25165,25166||Keep Alythess and Sacrolash separated. Move away from the raid with Conflagration.
+            Eredar Twins|0.4915|0.6509|25165,25166|access|Defeat Felmyst and wait for the fire barrier to clear.
          ]]},
         {name = "The Sunwell", west = 856.728, north = 1973.961, size = 459.723,
          encounters = [[
             M'uru|0.5041|0.3436|25840||Control the adds through the first phase and defeat Entropius in the second.
-            Kil'jaeden|0.4959|0.5984|25315||Defeat the three Hands of the Deceiver. Use the dragon shield during Darkness of a Thousand Souls.
+            Kil'jaeden|0.4959|0.5984|25315|access|Defeat M'uru, then kill the three Hands of the Deceiver at the Sunwell.
          ]]},
     }, variants = {}},
     [585] = {name = "Magisters' Terrace", file = "MagistersTerrace", bounds = {
@@ -1040,12 +1041,12 @@ AzerothRouteInteriors = {
          entry = {0.1386, 0.881},
          encounters = [[
             Selin Fireheart|0.1364|0.1876|24723||Destroy the fel crystal he drains to cut off his mana supply.
-            Vexallus|0.7698|0.2192|24744||Rotate who kills the Pure Energy sparks to spread the feedback damage.
+            Vexallus|0.7698|0.2192|24744|access|Defeat Selin Fireheart to open the way to Vexallus.
          ]]},
         {name = "Lower terrace", west = 224.796, north = 266.219, size = 280.349,
          encounters = [[
-            Priestess Delrissa|0.7335|0.4969|24560||Control her companions and interrupt her heals. Her party changes between runs.
-            Kael'thas Sunstrider|0.1349|0.4197|24664||Destroy the phoenix egg. During Gravity Lapse, swim away from the arcane spheres.
+            Priestess Delrissa|0.7335|0.4969|24560|access|Defeat Vexallus to open the way to Delrissa.
+            Kael'thas Sunstrider|0.1349|0.4197|24664|access|Defeat Delrissa and her companions to open the final door.
          ]]},
     }, variants = {[24857] = 24664, [25560] = 24560, [25562] = 24723, [25573] = 24744}},
 }
@@ -1059,6 +1060,106 @@ for _, group in ipairs({
     for _, npc in ipairs(group) do alternatives[npc] = group end
 end
 
+-- Boss levels generated by tools/trace-boss-levels.py. Positive node IDs mean boss above.
+local levels = [[
+@639|144
+@643|-2,-36,-38
+@645|162
+@646|-151,-152,175,176,177
+@1763|-58,-59,-60,-61
+@1853|-9,-10,-11,-18,-23,-25,-45,-46,-49,-99,-101,-104,-105,-106,-123,-131,-134,-140,-141,-142,-207,-208,-216,-228
+@3653|-280
+@3872|83,84,85,86,87,88,89,90,91,92,93,94
+@3886|-15,-192
+@3887|-1,-2,-3,-4,-31,-32,-33,-34,-37,-38,-42,-43,-44
+@3914|-5,-8,-49,-50,-54,-56,-69,-191
+@3927|21,23,24,134,135,136,137,138,147,148,150,151,152,153,164,165,166,167,171,172,173,174,178,179,180,195
+@3975|-186
+@4274|-22,23,134,-144,-145,-146,-147,-148,-150,-151,-152,-153,-159,-160,-161,-162,-163,171,172,173,174,175,176,177,178,179,180,-196
+@4275|167,168
+@4278|11,17,18,100,101,102,107,108,109,194
+@4279|9,26,57,58,73,74,75,76,78,79,80,81,82,198
+@4424|-225,-226,-227
+@4543|-18,-20,-120,-121,-122,-123,-124,-125,-126,-127,-128,-129,-135
+@4832|274
+@4842|1,37,39,40
+@5708|-1,-3,-4,-89,-98,-99,-103,-115,-116,-117,-118,-127,-128,-129,-373,-374,-375,-376,-379,-380,-381,-403
+@5712|10,12,133,134,135,150,151,156,157,158,165,-399,-400
+@5713|5,6,88,90,110,111,112,127,130,131,132,138,139,-402,-403,406,407,408,409
+@5714|15,-100,-101,107,114,142,143,173,174,198,199,200,201
+@5716|17,20,154,155,181,182,183,-258
+@5717|28,29,39,238,244,249,250,291,292
+@5721|154,155
+@6228|165
+@6906|110
+@7354|-104
+@7356|-34,-249,-250,-251,-252
+@7357|16,177,178
+@8127|-290
+@8567|-153,-154
+@8580|-14,-19,-176,-177,-178,-180
+@8923|-136,-137,-138,-139,-140
+@9024|112,325,403,404,405,406
+@9025|-351,-352,-366,-370,-371,-422,-423,-424
+@9217|86,-342,404,405,406,407,408
+@9218|78,84,336,-384,401,402,403,425,-430
+@9219|78,83,84,335,336,378,379,380,381,382,389,425,429
+@9236|54,60,61,62,297,298,299,301,302,303,304,311,327
+@9237|-75,-76,-77,-389,-390,-391,-424
+@9319|-47,-48,-63,-367,-413
+@9502|449,450,451
+@9596|-77,-79,-392,-424,-426
+@9718|69,368
+@9816|-28,-30,-234,-235,-236,-247,-248,-413
+@10268|290
+@10363|5,128,129,130,131
+@10376|309,-313,-314
+@10502|-36,-139
+@10503|-37,-40,-175,-176,-177,-178,-179,-186,-188,-189,-192
+@10504|-48,-212,-230
+@10505|43,198,199,227
+@10507|-42,-193,-194,-226
+@10584|392,393,402,403,404,405,406,407,426
+@10899|27,29,224,238,239,412
+@11261|47,209,229
+@11486|-198,-199
+@11517|-25,-26,-28,-121,-164,-165,-166,-177,-178,-179,-180,-190
+@11518|-62,-63
+@11983|-18,19,111,112,113,114,-118,-119,-120,122,123,124,125,126,131,132,133,134,-173
+@12017|16,99,103,104,109,110,111
+@12236|228,229
+@12876|-204,-254,-255,-256
+@13020|-116,-117
+@13280|-102,-445,-446,-456,-599
+@14020|17,19,94,112,113,114,115,116,122,123,124,125,126,133,134,172
+@14327|62,103,382,383,384,385,430,438,440,441,445,446,579,589
+@14515|35,333,335,338,339,341,345,346
+@14517|96,359,360,361
+@14861|9,10,18,19,20,44,45,49,50,99,100,101,123,124,125,126,127,128,142,195,196,197,203,204,205,206,207,208,217,231
+@15263|-143
+@15690|68,70,330,331,332,348,349,350,381,385,387,388,537
+@15691|6,-11,17,-158,-159,-160,180,181,182,187,188,-529
+@16152|-20,-25,-180,-184,-185,-186,-201
+@16179|-64,-73,-80,-353,-354,-355,-356,-357,-358,-390
+@16180|-69,-70,-330,-331,-332,-387,-538
+@16181|-373,-374,-375,-376,-377,-422,-423,-424,-425
+@16524|12,17,18,133,141,142,143,144,166,167,180,181,182,187,188,197,202,530
+@17225|-56,-301
+@17770|212,213
+@17830|-5
+@17975|34
+@18105|-95,-96
+@18168|489,490
+@19219|-50
+@22917|10,89,90,315
+@22948|-12,-18,-19,-80,-81,-82,-120,-121,-122,-127
+@22949|-13,-316
+@23576|87
+@24560|-52,-54,-55
+@25840|221,222
+]]
+-- End boss levels
+
 -- Entrance lookup needs only the directory. A live visit examines all
 -- encounters, while a preview reads only the floors the player opens.
 local function readFloor(floor, key)
@@ -1071,6 +1172,7 @@ local function readFloor(floor, key)
         for npc in ids:gmatch("%d+") do npcs[#npcs+1] = tonumber(npc) end
         local boss = {name, hint, tonumber(x), tonumber(y), npcs}
         boss.alternatives = alternatives[npcs[1]]
+        boss.levels = levels:match("@" .. npcs[1] .. "|([%d,%-]+)")
         for flag in flags:gmatch("%a+") do boss[flag] = true end
         if summon ~= "" then boss.summon = summon end
         bosses[#bosses+1] = boss

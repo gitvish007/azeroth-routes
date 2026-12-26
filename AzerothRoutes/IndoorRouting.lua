@@ -66,9 +66,16 @@ end
 
 -- Dijkstra with a small priority queue. A shorter distance can supersede
 -- an existing queue entry, so only the first pop of each node expands it.
-local function targetTree(g, target)
-    if g.target == target then return end
-    g.target = target
+local function targetTree(g, target, levels)
+    if g.target == target and g.levelData == levels then return end
+    g.target, g.levelData, g.levels = target, levels, nil
+    if levels then
+        g.levels = {}
+        for entry in levels:gmatch("%-?%d+") do
+            local i = tonumber(entry)
+            g.levels[g.nodes[math.abs(i)]] = i > 0 and "Boss above" or "Boss below"
+        end
+    end
     g.origin = nil
     for _, node in ipairs(g.nodes) do
         node.cost, node.next, node.visited, node.walkable = math.huge, nil, nil, false
@@ -188,6 +195,22 @@ local function projection(g, fi, x, y, a, b, accept)
     return t, ax+t*dx, ay+t*dy
 end
 
+-- The next bend can be much farther away than the last one. Use the
+-- closer endpoint for height even when we are walking away from it.
+local function corridorLevel(g, node, edge, t)
+    if not g.levels then return end
+    if edge then node = t < .5 and edge.a or edge.b end
+    return g.levels[node]
+end
+
+local function joinLimit(g, node, edge, t)
+    -- In a wide hall the player can be farther from the centerline
+    -- than from a path in the basement. Keep the ten-yard map join
+    -- on a known approach, including the edge into its first bend.
+    if g.levels and (g.levels[node] or corridorLevel(g, node, edge, t)) then return 10 end
+    return tolerance
+end
+
 -- Project onto a corridor, including halfway along long edges. If the
 -- local match drifts off course, reacquire from the entire current floor.
 local function join(g, fi, x, y, accept)
@@ -212,7 +235,7 @@ local function join(g, fi, x, y, accept)
         end
     end
     local offset = sqrt(score) * g.map.floors[fi].size
-    if accept and offset > tolerance then return join(g, fi, x, y) end
+    if accept and offset > joinLimit(g, best, edge, fraction) then return join(g, fi, x, y) end
     return best, u, v, offset, edge, fraction, accept ~= nil
 end
 
@@ -304,7 +327,8 @@ local function project(g, fi, x, y, track)
         if fi == g.target.fi and not close(g, fi, x, y, g.target.x, g.target.y) then
             confirmed = g.target
         end
-        g.last = g.offset <= tolerance and g.start and g.start.cost < math.huge and
+        local limit = joinLimit(g, g.start, g.edge, g.t)
+        g.last = g.offset <= limit and g.start and g.start.cost < math.huge and
             {fi = fi, x = x, y = y, node = g.start, edge = g.edge, t = g.t, confirmed = confirmed} or nil
         if g.last and g.stairDistance then g.last.stairs = true end
     end
@@ -319,7 +343,7 @@ local function approach(id, fi, x, y, targetFloor, targetIndex, track, trail)
     if not floor or not g.floors[fi] then return end
     -- Index zero is the portal. Every physical entrance already has a
     -- graph node, including the distinct portals of multi-wing instances.
-    local target, tx, ty
+    local target, tx, ty, levels
     if targetIndex == 0 then
         if not floor.entry then return end
         target = g.nodes[g.entries[targetFloor]]
@@ -329,9 +353,10 @@ local function approach(id, fi, x, y, targetFloor, targetIndex, track, trail)
         if not boss then return end
         target = g.nodes[g.targets[targetFloor][targetIndex]]
         tx, ty = boss[3], boss[4]
+        levels = boss.levels
     end
     if not target then return end
-    targetTree(g, target)
+    targetTree(g, target, levels)
     -- Replay the last few steps once when opening the map mid-corridor.
     if track and not g.started then
         g.started = true
@@ -348,16 +373,40 @@ local function approach(id, fi, x, y, targetFloor, targetIndex, track, trail)
     return g, last, tx, ty
 end
 
+-- The client has no altitude. On a shared plan require a continuous
+-- approach from outside the overlap before trusting a corridor's height.
+-- A lone point directly over the skull is equally plausible downstairs.
+local function levelCue(g, last, tx, ty)
+    local node, fi = g.start, g.origin
+    local level = corridorLevel(g, node, g.edge, g.t)
+    if not level or g.lane or g.stairDistance or node.fi ~= fi or not node.walkable
+       or node.cost < 40 or g.offset > 10 or last > 10 then return end
+    local f, dest = g.map.floors[fi], g.map.floors[g.target.fi]
+    local w, n = f.west-g.x*f.size, f.north-g.y*f.size
+    local dx, dy = w-(dest.west-tx*dest.size), n-(dest.north-ty*dest.size)
+    if dx*dx+dy*dy > nearbyYards^2 then return end
+    if fi == g.target.fi and not (g.last and g.last.confirmed == g.target and g.linked) then
+        return "Check level"
+    end
+    -- Steer along the route past the skull, skipping imminent corners.
+    while node do
+        local u, v = world(g.map, node)
+        if (w-u)^2+(n-v)^2 >= 2^2 then return level, w-u, n-v end
+        node = node.next
+    end
+end
+
 -- The graph's costs are horizontal yards, including between landings.
 -- A gap has an artificial pathfinding penalty, and lift travel is unknown.
 -- Reject both before displaying a distance. No need to allocate route legs.
 function routing.Distance(id, fi, x, y, targetFloor, targetIndex, trail)
-    local g, last = approach(id, fi, x, y, targetFloor, targetIndex, trail ~= nil, trail)
+    local g, last, tx, ty = approach(id, fi, x, y, targetFloor, targetIndex, trail ~= nil, trail)
     if not g or not g.start or not g.start.walkable or g.offset > 10 or last > 10 then return end
     local node = g.start
     local partial = g.edge and (node == g.edge.a and g.t or 1-g.t) * g.edge.cost or 0
+    local level, dx, dy = levelCue(g, last, tx, ty)
     return g.offset + (g.stairDistance or g.walk or partial) + node.cost + last,
-           g.stairDistance and node.fi, g.east, g.south
+           g.stairDistance and node.fi, g.east or dx, g.south or dy, level
 end
 
 -- Without altitude, a cold or lost match can put the player on another
@@ -385,11 +434,12 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail)
         return
     end
     local start, u, v, offset = g.start, g.u, g.v, g.offset
+    local level = levelCue(g, last, tx, ty)
     if not g.lane and targetIndex ~= 0 and fi == targetFloor and offset <= 10 and last <= 10
        and needsBearing(g, fi, x, y, tx, ty) then
-        return {nearby = true, {floor = fi, kind = "nearby", x, y, tx, ty}}
+        return {nearby = true, level = level, {floor = fi, kind = "nearby", x, y, tx, ty}}
     end
-    local result = {stairs = g.stairDistance and start.fi}
+    local result = {stairs = g.stairDistance and start.fi, level = level}
     local leg
     local function add(floor, px, py, kind)
         if not leg or leg.floor ~= floor or leg.kind ~= kind then

@@ -163,9 +163,7 @@ function info.Add(tip, guide, boss)
             or "Optional. You can skip this boss and continue."
         tip:AddLine(message, .84, .76, 1, true)
     end
-    if boss.alternatives then
-        tip:AddLine("Only one of these three beasts appears per run.", 1, .84, .44, true)
-    end
+    if boss.access then tip:AddLine(boss[2], 1, .84, .44, true) end
     local face, liveUnit, variant, reference
     for _, npc in ipairs(boss[5]) do
         local row = info.Lookup(npc)

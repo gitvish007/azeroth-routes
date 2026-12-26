@@ -21,6 +21,10 @@ The renderer shades the original 3D faces in a north-up view. It writes uncompre
 
 For a quick preview of a single floor, use `dist/render-interiors dist/mesh dist/sample 389-1`. Always use a separate output directory for a partial render because its placement file will include only the selected floors.
 
+## Boss elevations
+
+After changing the walking graph, encounter anchors or floor selections, run `python3 tools/trace-boss-levels.py /path/to/mmaps --lua lua5.1` with the pinned terrain tiles. Add `--check` to verify the generated section of `InteriorData.lua` without writing. See the [Scholomance replay](../docs/simulations/scholomance.md) for the confidence rules and tests.
+
 ## Checking memory use
 
 From the repository root, run `lua5.1 tools/measure-memory.lua`. To compare another build under identical simulated conditions, pass its extracted `AzerothRoutes` directory as the argument. The script loads the manifest, browses Kalimdor and Blackfathom Deeps, and repeats visits to Ragefire Chasm and Karazhan with loot open and closed.
