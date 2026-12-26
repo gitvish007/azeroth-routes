@@ -350,6 +350,39 @@ do
     routing.Clear()
     guide:Location(saved, nil)
 end
+-- Snapshot.24 showed "The Reliquary    1yd" from the hatchling room above
+-- Rattlegore. Follow range alone still reaches across both levels.
+do
+    enter('Scholomance')
+    guide:Target(1, 4)
+    local position, routing = AzerothRouteIndoorPosition, AzerothRouteIndoorRouting
+    local get, trail = position.Get, position.Trail
+    local f, b = guide.map.floors[1], guide.boss
+    local w, n = f.west-b[3]*f.size, f.north-b[4]*f.size
+    position.Get = function() return w-1, n, 1 end
+    position.Trail = function() return {floor=1} end
+    local close
+    function UnitGUID(unit) assert(unit == 'target'); return ('0xF130%06XABCDEF'):format(11622) end
+    function UnitIsDead() return nil end
+    function CheckInteractDistance(unit, index)
+        assert(unit == 'target')
+        return index == 4 or (index == 3 and close)
+    end
+    routing.Clear()
+    assert(detail() == 'Check level. Walkways overlap here.' and not guide:Distance(1,4))
+    position.Trail = function() return {floor=1, {w-17,n+30}, {w-17,n+19}, {w-11,n+12}, {w-6,n+6}} end
+    routing.Clear()
+    local arrow, text = guide:Direction()
+    assert(arrow and text:match('^Boss below    %d+yd$') and guide:Distance(1,4) > 150)
+    close = true
+    assert(not guide:Direction() and detail() == 'The Reliquary    1yd')
+    assert(guide:CanReset())
+    target(11622)
+    UnitGUID, UnitIsDead, CheckInteractDistance = nil, nil, nil
+    position.Get, position.Trail = get, trail
+    routing.Clear()
+    guide:Location(saved, nil)
+end
 -- The Reliquary contains two independent optional encounters. Walking
 -- over the basement, killing an illusion or seeing the same death twice
 -- must never add a second X. Also replay a room clear before Jandice.

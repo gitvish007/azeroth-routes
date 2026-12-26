@@ -3871,6 +3871,10 @@ local function numbers(text)
     return values
 end
 
+function AzerothRouteRegisterIndoorPaths(extra)
+    for id, data in pairs(extra) do paths[id] = data end
+end
+
 function AzerothRouteLoadIndoorPaths(id)
     local data = paths[id]
     if not data then return end

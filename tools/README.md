@@ -4,7 +4,7 @@ All game textures are already packaged in `AzerothRoutes/`. Players can install 
 
 For route calibration, see [staircases and floor transitions](../docs/simulations/staircases.md). The [simulation handbook](../docs/simulations/README.md) lists other offline checks and the process for recording a new case.
 
-## Terrain
+## Classic and Burning Crusade terrain
 
 Use Python 3.9 or later, Lua 5.1, a C++17 compiler on a little-endian system and the [navigation tiles used for the map data](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/mmaps).
 
@@ -21,7 +21,25 @@ The renderer shades the original 3D faces in a north-up view. It writes uncompre
 
 For a quick preview of a single floor, use `dist/render-interiors dist/mesh dist/sample 389-1`. Always use a separate output directory for a partial render because its placement file will include only the selected floors.
 
-## Boss elevations
+## Wrath terrain
+
+[build-wrath.py](build-wrath.py) creates the additional 24 maps. Use the navigation tiles above and the same revision’s [WorldMapArea.dbc and DungeonMap.dbc](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/dbc), plus [creature_template.sql](https://github.com/azerothcore/azerothcore-wotlk/blob/7c830e60a03ba65eb13b4cf6542f3de476f7d049/data/sql/base/db_world/creature_template.sql). The build uses Python 3.12 with NumPy, SciPy and Pillow. These dependencies run offline and stay out of the ZIP.
+
+```sh
+mkdir -p dist/wrath
+c++ -O3 -std=c++17 -DCOMPACT_ATLAS tools/render-interiors.cpp -o dist/wrath/render
+python3 tools/build-wrath.py /path/to/mmaps /path/to/dbc /path/to/creature_template.sql dist/wrath dist/wrath/render
+cp dist/wrath/WrathData.lua AzerothRoutes/
+cp dist/wrath/art/Interiors/*.tga AzerothRoutes/Interiors/
+lua5.1 tests/test-wrath-paths.lua
+lua5.1 tests/test-wrath-events.lua
+```
+
+Keep the output directory separate from the addon. The generator embeds the Wrath art projections in `WrathData.lua`. Only the two copy commands above install the results. The renderer samples the same grid at 512 × 256 for these textures.
+
+[Dungeon locations](wrath_dungeons.py) and [raid locations](wrath_raids.py) use north, west and elevation in yards. The first encounter ID must match [wrath_loot.py](wrath_loot.py). Update the native client level sequence when reordering plans. The builder matches the pinned tile digest, draws each plan from its assigned polygons and retains both nodes at every plan boundary. It flags disconnected components as gaps or explicit transfers. The Eye of Eternity, the upper Trial arena and the Frozen Throne use approximate open platforms where static tiles omit the scripted floor. See the [simulation report](../docs/simulations/wrath-interiors.md) for verification.
+
+## Classic and Burning Crusade boss elevations
 
 After changing the walking graph, encounter anchors or floor selections, run `python3 tools/trace-boss-levels.py /path/to/mmaps --lua lua5.1` with the pinned terrain tiles. Add `--check` to verify the generated section of `InteriorData.lua` without writing. See the [Scholomance replay](../docs/simulations/scholomance.md) for the confidence rules and tests.
 

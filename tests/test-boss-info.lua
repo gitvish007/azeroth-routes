@@ -1,6 +1,7 @@
 -- Exercise both the stock portrait texture and the delayed creature cache.
 local root = arg[1] or 'AzerothRoutes/'
-for _, name in ipairs({'Data', 'DungeonRuns', 'InteriorData', 'BossStats', 'BossInfo'}) do
+for _, name in ipairs({'Data', 'DungeonRuns', 'InteriorData', 'IndoorTerrain', 'IndoorPaths',
+                       'FloorArt', 'TransitionData', 'WrathData', 'BossStats', 'BossInfo'}) do
     dofile(root..name..'.lua')
 end
 local methods, created = {}, {}
@@ -169,4 +170,20 @@ assert(not box.visible and not box.icon.texture, 'event leaked a previous portra
 local text, ordinary = hover(543, 1, omor)
 assert(not ordinary.access and text:find('Health') and not text:find(ordinary[2], 1, true))
 assert(not text:find(action, 1, true))
+-- A single raid pin has four difficulty templates. A two-template
+-- encounter in the same raid still follows raid size on Heroic.
+for mode, hpText in ipairs({'17.4m', '61m', '29.5m', '103.2m'}) do
+    assert(hover(631, mode, 'The Lich King'):find('Health  '..hpText, 1, true), mode)
+    fallback('achievement_boss_lichking')
+end
+tick(.01)
+tick(.4)
+assert(model.npc == 39168, 'retry the correct 25 Heroic model')
+assert(hover(631, 3, 'Sister Svalna'):find('Health  1.6m',1,true))
+assert(hover(631, 4, 'Sister Svalna'):find('Health  4.7m',1,true))
+assert(hover(631, 1, 'Gunship Battle'):find('690k') and not model.visible and not box.scripts.OnUpdate)
+fallback('achievement_dungeon_hordeairship')
+id, hp = 39168, 88888888
+assert(hover(631, 4, 'The Lich King'):find('Health  88.9m',1,true) and box.icon.texture == 'focus')
+assert(not hover(599, 1, 'Tribunal of the Ages'):find('Health') and not box.visible)
 print('Passed cached and live portraits, missing models, Heroic variants and paired encounters.')

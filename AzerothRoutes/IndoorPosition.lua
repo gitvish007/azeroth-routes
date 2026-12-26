@@ -185,7 +185,7 @@ local function sample(s, dt)
     end
     s.dead = false
     local p, facing = s.saved, face()
-    local w, n = s.native()
+    local w, n, nativeFloor = s.native()
     local speed = GetUnitSpeed and GetUnitSpeed("player") or 0
     if not finite(speed) or speed < 0 then speed = 0 end
     local travel = speed * math.min(dt, .25)
@@ -219,7 +219,26 @@ local function sample(s, dt)
             centerPing(s)
         end
     end
-    updateFloor(s)
+    -- Lifts and portals can move between overlapping floors without
+    -- changing X/Y. Use an unambiguous client floor on its own footprint.
+    if type(nativeFloor) == "table" then
+        -- The Upper Spire and Frostwing Halls share Icecrown's level 5.
+        -- An overlap still needs the normal movement-based resolver.
+        local match
+        for _, fi in ipairs(nativeFloor) do
+            if floors.Walkable(s.id, fi, w, n) then
+                if match then match = nil; break end
+                match = fi
+            end
+        end
+        nativeFloor = match
+    end
+    if nativeFloor and floors.Walkable(s.id, nativeFloor, w, n) then
+        if nativeFloor ~= p.floor then transitions.Reset() end
+        p.floor = nativeFloor
+    else
+        updateFloor(s)
+    end
     remember(s)
 end
 

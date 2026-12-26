@@ -44,8 +44,8 @@ Middle-click an instance pin on either map to look inside. This works with
 Internal maps off and keeps your current route and progress. In a preview,
 choose a floor, hover over bosses and right-click for loot. Right-click the
 background to step back one floor or select World map to return directly.
-Wrath instances with native maps use the client's floor controls
-where available. Click Boss loot at the lower left to choose a boss.
+Shift-middle-click a Wrath entrance to use the built-in map where
+available. Click Boss loot at the lower left to choose a boss.
 Onyxia's Lair uses the Azeroth Routes preview.
 
 Click the tracker or type /aroute next to see its pin. This destination stays
@@ -152,9 +152,10 @@ instance type. Leaving refreshes your credit and resumes your outdoor route.
 
 Internal maps
 Open /aroute options and check Internal maps on any tab. This optional
-feature covers Classic and Burning Crusade dungeons and raids as they
-appear in WoW 3.3.5a, including Onyxia's Lair. Boss pins appear on the
-instance map, keeping the minimap clear.
+feature covers 74 instances across 163 floors and wings, including all
+16 Wrath dungeons and nine raids. Onyxia's Lair shares one map. Follow
+the instructions below the map for lifts, portals and drake flights.
+One-way drops can require a separate exit.
 
 Previews read encounters as you open each floor. Live navigation loads
 paths and terrain as needed. Leaving the instance or turning off Internal
@@ -187,8 +188,9 @@ maps releases the navigation data.
   Sanctum. Check both for 25-player Heroic. Ulduar hard-mode drops are
   listed under their raid size. Faction-specific gear carries a label.
 • Wrath and Burning Crusade dungeons open on Normal. Check Heroic to
-  switch. Changing the boss in the menu keeps the selected mode. Opening
-  a new window resets the checkboxes. Browsing leaves your run untouched.
+  switch. Your filters stay selected when you change bosses, change floors
+  or reopen loot in this instance. Return to World map, zoom out or choose
+  another instance to reset them. Browsing leaves your run untouched.
 • Scroll for more items. Hover for the full tooltip. The server may need
   a moment to send item details. Estimated drop rates show the chance of
   at least one copy from an eligible source at default AzerothCore rates.
@@ -228,7 +230,8 @@ maps releases the navigation data.
   Cyan dots follow mapped corridors. Amber dots indicate direction when
   the path is uncertain. Boss above or Boss below means you should follow
   the route to the next bend even if your marker covers the skull.
-  Check level means your recent steps could fit either walkway.
+  Check level replaces yardage when your steps fit either walkway. Move
+  along the corridor or target the living boss to help confirm the level.
   Targeting a nearby living boss can replace a long detour with a short
   amber bearing when the map shows a clear path.
 • The top right shows Main Floor on single-floor maps. On larger maps,

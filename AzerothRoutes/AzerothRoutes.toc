@@ -20,12 +20,14 @@ IndoorTravel.lua
 IndoorPosition.lua
 IndoorPaths.lua
 IndoorRouting.lua
+FloorArt.lua
+WrathData.lua
+WrathEvents.lua
 Instances.lua
 IndoorLockouts.lua
 BossStats.lua
 BossInfo.lua
 LootData.lua
 Loot.lua
-FloorArt.lua
 InstanceMap.lua
 Map.lua

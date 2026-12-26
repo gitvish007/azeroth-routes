@@ -44,9 +44,42 @@ for _, offset in ipairs({4, 6, 7, 9}) do
     end
     assert(not approach(-23,offset).level, 'lingering level cue away from the boss')
 end
--- A jump into the basement loses the old match. Arrival is normal again.
-local arrived, yards = approach(0,0)
+-- A jump loses the old match. Only a nearby target confirms arrival.
+assert(approach(0,0).level == 'Check level')
+local arrived, yards = approach(0,0,true)
 assert(not arrived.level and not arrived.nearby and yards < 1)
+
+-- Rattlegore and the hatchlings share a footprint. The route along the
+-- upper room runs about 12 yards east of the skull, then south to the stairs.
+do
+    local rattlegore = f.bosses[4]
+    assert(rattlegore[5][1] == 11622 and rattlegore.levels)
+    local function step(dx, dy, nearby)
+        local x, y = rattlegore[3]+dx/f.size, rattlegore[4]+dy/f.size
+        local p = routing.Path(289,1,x,y,1,4,nil,nearby)
+        local d, _, east, south, level = routing.Distance(289,1,x,y,1,4,nil,nearby)
+        assert(p.level == level)
+        return p, d, east, south
+    end
+    routing.Clear()
+    assert(step(1,0).level == 'Check level')
+    assert(step(1,0,false).level == 'Check level')
+    assert(not step(1,0,true).level)
+    routing.Clear()
+    step(17,-30)
+    step(17,-19)
+    step(11,-12)
+    step(6,-6)
+    for dx = 1, -1, -1 do
+        local p, d, _, south = step(dx,0,false)
+        assert(p.level == 'Boss below' and not p.gap and not p.nearby)
+        assert(d > 150 and south > 20, 'keep guiding toward the stairs above Rattlegore')
+    end
+    routing.Clear()
+    for dy=30,0,-10 do step(-10,dy) end
+    local p, d = step(-1,0)
+    assert(not p.level and d < 2, 'the lower corridor reaches Rattlegore normally')
+end
 
 -- Facing the other level of the study. The plan scales and origins differ.
 local function study(fi, target, index, dy, expected)
@@ -64,8 +97,8 @@ end
 study(3,4,1,0,'Boss below')
 study(4,3,2,3,'Boss above')
 
--- Check every signed reference after the graph is repacked. Walking onto
--- the real target from a fresh match must not produce a spurious warning.
+-- Check every signed reference after the graph is repacked. A fresh match
+-- with a live boss in short range must not produce a spurious warning.
 local maps, bosses, stacked, locations, actions, summons, accessMaps = 0,0,0,0,0,0,0
 for id, map in pairs(atlas) do
     local data = AzerothRouteLoadIndoorPaths(id)
@@ -96,7 +129,7 @@ for id, map in pairs(atlas) do
                     assert(dx*dx + dy*dy <= 30.01^2, b[1])
                 end
                 routing.Clear()
-                local p = routing.Path(id,fi,b[3],b[4],fi,bi)
+                local p = routing.Path(id,fi,b[3],b[4],fi,bi,nil,true)
                 assert(next(seen) and not p.level, b[1])
                 stacked, hasLevels = stacked+1, true
             end

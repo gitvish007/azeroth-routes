@@ -110,6 +110,13 @@ do
     function guide:Direction() return 4, long end
     panel.scripts.OnUpdate(panel, .25)
     assert(detail.text == long and detail.width >= #long * 7 and detail.width + 45 <= panel.width)
+    guide.boss = AzerothRouteInteriors[289].floors[1].bosses[4]
+    function guide:Direction() return 7, 'Boss below    197yd' end
+    pointer:Instance(guide, true)
+    assert(title.text == 'Rattlegore' and detail.text == 'Boss below    197yd' and arrow.visible)
+    function guide:Direction() return nil, 'Check level. Walkways overlap here.' end
+    panel.scripts.OnUpdate(panel, .25)
+    assert(not arrow.visible and detail.text == 'Check level. Walkways overlap here.')
     pointer:Instance(nil, false)
     assert(panel.width == outdoorWidth and detail.width == outdoorWidth - 45 and detail.height == outdoorHeight)
     assert(detail.font == GameFontHighlightSmall and detail.color[1] == 1, 'restore outdoor tracker style')

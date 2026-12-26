@@ -51,7 +51,7 @@ python3 tools/trace-boss-levels.py /path/to/mmaps --lua lua5.1
 python3 tools/trace-boss-levels.py /path/to/mmaps --lua lua5.1 --check
 ```
 
-The [generator](../../tools/trace-boss-levels.py) matches junctions and bends to polygon centers and edge midpoints. It rejects conflicting heights. A short single connection can supply a height for a boss pin just off the mesh. It keeps nodes within 30 horizontal yards of the target and at least eight vertical yards apart. A positive node ID means the boss is higher. A negative one means the boss is lower. The resulting text in [InteriorData.lua](../../AzerothRoutes/InteriorData.lua) covers 95 bosses on 28 of the 50 maps reviewed. Only the active target needs a decoded lookup.
+The [generator](../../tools/trace-boss-levels.py) matches junctions and bends to polygon centers and edge midpoints. It checks adjoining corridors when heights conflict. A short single connection can supply a height for a boss pin just off the mesh. It keeps nodes within 30 horizontal yards of the target and at least eight vertical yards apart. A positive node ID means the boss is higher. A negative one means the boss is lower. The resulting text in [InteriorData.lua](../../AzerothRoutes/InteriorData.lua) covers 99 bosses on 28 of the 50 maps reviewed. Only the active target needs a decoded lookup.
 
 The client supplies horizontal position. Within 20 yards of a boss, [routing](../../AzerothRoutes/IndoorRouting.lua) checks the corridor, walking distance, gaps and transfers. Two levels on a shared plan need an approach from outside that radius before the guide claims a direction. A roof, wall or long route alone cannot establish one. Lifts and known staircase guidance keep priority.
 
@@ -60,3 +60,11 @@ The client supplies horizontal position. Within 20 yards of a boss, [routing](..
 All 45 Python tests and 22 Lua suites passed. The Lua suites ran on source and the extracted ZIP, including 248 directed crossings, 1,205 route replays and 113 ledge walks. Compared with snapshot.22, the local ZIP grew by 2,032 bytes and still contained 154 files. The [Lua benchmark](../../tools/measure-memory.lua) measured 7.8 KiB more after loading and after ten further visit cycles, and 8.8 KiB more inside Karazhan. The simulated UI object count stayed the same.
 
 Live testing remains useful for the exact rug approach, server-specific door conditions and how quickly the client reports motion on a return trip. If a mark appears unexpectedly, capture the counter before the first library pull and the combat events through the first change.
+
+## Rattlegore in the Great Ossuary
+
+In snapshot.24 the player marker covered Rattlegore’s skull and the tracker showed one yard from the upper hatchling room. The two walkways share horizontal coordinates on The Reliquary plan. The old height lookup discarded ambiguous polygon centers.
+
+The [height generator](../../tools/trace-boss-levels.py) now checks adjoining corridors before accepting a height. The [visit replay](../../tests/test-instances.lua) projects a living target one yard from the marker. With no trail, both surfaces show **Check level. Walkways overlap here.** and omit yardage. An approach from the upper room shows **Boss below** and more than 150 yards along the stairs. A short-range target on the lower level allows the ordinary one-yard arrival. The [level tests](../../tests/test-boss-levels.lua) also check a lower approach without a target.
+
+To verify in game, open the map over the skull before and after descending. Target Rattlegore on both levels. The client has no direct altitude reading, and a realm’s interaction range can differ from the simulated return values.

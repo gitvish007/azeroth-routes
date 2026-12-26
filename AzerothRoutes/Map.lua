@@ -150,8 +150,8 @@ local function mapped(key, point)
     if point.floor and SetDungeonMapLevel and GetMapInfo() == point[2] then SetDungeonMapLevel(point.floor) end
 end
 
--- Wrath interiors already have client maps. WorldMapArea.dbc (12340) uses
--- different IDs from the instance IDs in the Classic and BC atlas.
+-- Shift-middle-click keeps the Wrath client maps accessible alongside
+-- atlas previews. WorldMapArea.dbc uses different IDs from Map.dbc.
 local nativeMaps = {
     ["The Nexus"] = {520, "TheNexus"},
     ["The Culling of Stratholme"] = {521, "CoTStratholme"},
@@ -186,7 +186,10 @@ local function updateNativeLoot(file)
     local map = nativeMaps[nativeName]
     if not map or map[2] ~= file or not WorldMapFrame:IsShown() or instanceMap:Previewing() then
         if nativeLoot then nativeLoot:Hide() end
-        if not suspended and map and map[2] ~= file then nativeName = nil end
+        if map and map[2] ~= file and not WorldMapFrame.blockWorldMapUpdate then
+            AzerothRouteLoot:ResetFilters(WorldMapButton)
+            if not suspended then nativeName = nil end
+        end
         return
     end
     if not nativeLoot then
@@ -510,7 +513,10 @@ local function showTip(self)
         if override then tip:AddLine('Shift-right-click to use achievement credit again.', 0.81, 0.79, 0.74) end
     end
     if self.previewID then tip:AddLine('Middle-click to preview the instance map.', .53, .9, 1) end
-    if self.nativeMap then tip:AddLine('Middle-click for the built-in map and boss loot.', .53, .9, 1) end
+    if self.nativeMap then
+        tip:AddLine((self.previewID and 'Shift-middle-click' or 'Middle-click') ..
+            ' for the built-in map and boss loot.', .53, .9, 1)
+    end
     tip:Show()
 end
 
@@ -522,7 +528,7 @@ local function clickPin(self, mouseButton)
     local p = self.point
     if not p then return end
     if mouseButton == "MiddleButton" then
-        if self.previewID then
+        if self.previewID and not (self.nativeMap and IsShiftKeyDown and IsShiftKeyDown()) then
             hideTip()
             instanceMap:Preview(self.previewID, self.previewFloor, render)
         elseif self.nativeMap then
@@ -997,7 +1003,10 @@ local function changeLocation()
         render()
         return
     end
-    if previousMode then nativeName = nil end
+    if previousMode then
+        AzerothRouteLoot:ResetFilters(WorldMapButton)
+        nativeName = nil
+    end
     entrance = nil
     updateInterior()
 

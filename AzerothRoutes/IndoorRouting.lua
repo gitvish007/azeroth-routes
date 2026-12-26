@@ -5,6 +5,9 @@ AzerothRouteIndoorRouting = routing
 local active
 local travel = AzerothRouteIndoorTravel
 local sqrt, max = math.sqrt, math.max
+local nearbyYards = 20
+routing.skullRadius = 5
+routing.levelWarning = "Check level. Walkways overlap here."
 
 local function world(map, node)
     local f = map.floors[node.fi]
@@ -13,6 +16,10 @@ end
 
 local function neighbor(edge, node)
     return edge.a == node and edge.b or edge.a
+end
+
+local function close(g, fi, x, y, tx, ty)
+    return ((tx-x)^2 + (ty-y)^2) * g.map.floors[fi].size^2 <= nearbyYards^2
 end
 
 local function graph(id, track)
@@ -68,12 +75,16 @@ end
 -- an existing queue entry, so only the first pop of each node expands it.
 local function targetTree(g, target, levels)
     if g.target == target and g.levelData == levels then return end
-    g.target, g.levelData, g.levels = target, levels, nil
+    g.target, g.levelData, g.levels, g.overlap = target, levels, nil, nil
     if levels then
         g.levels = {}
         for entry in levels:gmatch("%-?%d+") do
             local i = tonumber(entry)
-            g.levels[g.nodes[math.abs(i)]] = i > 0 and "Boss above" or "Boss below"
+            local node = g.nodes[math.abs(i)]
+            g.levels[node] = i > 0 and "Boss above" or "Boss below"
+            if node.fi == target.fi and close(g, node.fi, node.x, node.y, target.x, target.y) then
+                g.overlap = true
+            end
         end
     end
     g.origin = nil
@@ -204,11 +215,16 @@ local function corridorLevel(g, node, edge, t)
 end
 
 local function joinLimit(g, node, edge, t)
-    -- In a wide hall the player can be farther from the centerline
-    -- than from a path in the basement. Keep the ten-yard map join
-    -- on a known approach, including the edge into its first bend.
-    if g.levels and (g.levels[node] or corridorLevel(g, node, edge, t)) then return 10 end
+    -- The upper corridor through the Great Ossuary runs almost 12 yards
+    -- to one side of the skull. Only extend an already matched approach.
+    if g.levels and (g.levels[node] or corridorLevel(g, node, edge, t)) then
+        return g.last and g.last.confirmed == g.target and 14 or 10
+    end
     return tolerance
+end
+
+local function offRoute(g)
+    return g.offset > 10 and not g.linked
 end
 
 -- Project onto a corridor, including halfway along long edges. If the
@@ -235,13 +251,11 @@ local function join(g, fi, x, y, accept)
         end
     end
     local offset = sqrt(score) * g.map.floors[fi].size
-    if accept and offset > joinLimit(g, best, edge, fraction) then return join(g, fi, x, y) end
+    if accept and (offset > joinLimit(g, best, edge, fraction)
+       or (offset > 10 and not AzerothRouteIndoorFloors.ClearBearing(g.id, fi, x, y, u, v))) then
+        return join(g, fi, x, y)
+    end
     return best, u, v, offset, edge, fraction, accept ~= nil
-end
-
-local nearbyYards = 20
-local function close(g, fi, x, y, tx, ty)
-    return ((tx-x)^2 + (ty-y)^2) * g.map.floors[fi].size^2 <= nearbyYards^2
 end
 
 function routing.AtGatehouse(id, fi, west, north)
@@ -376,21 +390,38 @@ end
 -- The client has no altitude. On a shared plan require a continuous
 -- approach from outside the overlap before trusting a corridor's height.
 -- A lone point directly over the skull is equally plausible downstairs.
-local function levelCue(g, last, tx, ty, inRange)
+local function levelCue(g, last, tx, ty, inRange, targetIndex)
     local node, fi = g.start, g.origin
-    local level = corridorLevel(g, node, g.edge, g.t)
-    if not level or g.lane or g.stairDistance or node.fi ~= fi or not node.walkable
-       or node.cost < 40 or g.offset > 10 or last > 10 then return end
+    if targetIndex == 0 or g.lane or g.stairDistance then return end
     local f, dest = g.map.floors[fi], g.map.floors[g.target.fi]
     local w, n = f.west-g.x*f.size, f.north-g.y*f.size
     local dx, dy = w-(dest.west-tx*dest.size), n-(dest.north-ty*dest.size)
     if dx*dx+dy*dy > nearbyYards^2 then return end
+    local level = corridorLevel(g, node, g.edge, g.t)
+    -- Remote wings can share coordinates even across a lift or portal.
+    -- Floor numbers alone don't tell us which one is higher.
+    if g.target.fi ~= fi and dx*dx+dy*dy <= routing.skullRadius^2 then
+        if not node or node.fi ~= fi or offRoute(g) or not level then return "Boss on another floor" end
+        -- Keep the upcoming corner for known walks. A transfer has no
+        -- measured distance or walking bearing through the gap.
+        if not node.walkable or last > 10 or node.cost < 40 then return level end
+    end
+    if not g.levels or not node or node.fi ~= fi or not node.walkable
+       or offRoute(g) or last > 10 then return end
+    local confirmed = g.last and g.last.confirmed == g.target and g.linked
+    if not level or node.cost < 40 then
+        -- A fresh projection can land right on the boss node even when
+        -- we are standing on the walkway above it. Don't claim arrival.
+        if g.overlap and fi == g.target.fi and dx*dx+dy*dy <= routing.skullRadius^2
+           and (inRange == false or (inRange == nil and not confirmed)) then return "Check level" end
+        return
+    end
     -- A living target within interaction range can contradict the inferred
     -- ledge. Offer a short bearing without rewriting the corridor history.
     if inRange and fi == g.target.fi and AzerothRouteIndoorFloors.ClearBearing(g.id, fi, g.x, g.y, tx, ty) then
         return nil, nil, nil, sqrt(dx*dx+dy*dy)
     end
-    if fi == g.target.fi and not (g.last and g.last.confirmed == g.target and g.linked) then
+    if fi == g.target.fi and not confirmed then
         return "Check level"
     end
     -- Steer along the route past the skull, skipping imminent corners.
@@ -406,10 +437,13 @@ end
 -- Reject both before displaying a distance. No need to allocate route legs.
 function routing.Distance(id, fi, x, y, targetFloor, targetIndex, trail, inRange)
     local g, last, tx, ty = approach(id, fi, x, y, targetFloor, targetIndex, trail ~= nil, trail)
-    if not g or not g.start or not g.start.walkable or g.offset > 10 or last > 10 then return end
+    if not g then return end
+    local level, dx, dy, direct = levelCue(g, last, tx, ty, inRange, targetIndex)
+    if not g.start or not g.start.walkable or offRoute(g) or last > 10 then
+        return nil, nil, nil, nil, level
+    end
     local node = g.start
     local partial = g.edge and (node == g.edge.a and g.t or 1-g.t) * g.edge.cost or 0
-    local level, dx, dy, direct = levelCue(g, last, tx, ty, inRange)
     if direct then return direct end
     return g.offset + (g.stairDistance or g.walk or partial) + node.cost + last,
            g.stairDistance and node.fi, g.east or dx, g.south or dy, level
@@ -440,7 +474,7 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail, inRange)
         return
     end
     local start, u, v, offset = g.start, g.u, g.v, g.offset
-    local level, _, _, direct = levelCue(g, last, tx, ty, inRange)
+    local level, _, _, direct = levelCue(g, last, tx, ty, inRange, targetIndex)
     if direct or (not g.lane and targetIndex ~= 0 and fi == targetFloor and offset <= 10 and last <= 10
        and needsBearing(g, fi, x, y, tx, ty)) then
         return {nearby = true, level = level, {floor = fi, kind = "nearby", x, y, tx, ty}}
@@ -453,7 +487,7 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail, inRange)
             leg = {floor = floor, kind = kind}
             result[#result+1] = leg
             if previous and previous.floor ~= floor then
-                previous.exit = floor
+                previous.exit, previous.exitKind = floor, kind
             elseif previous then
                 leg[1], leg[2] = previous[#previous-1], previous[#previous]
             end
@@ -469,7 +503,7 @@ function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail, inRange)
         add(targetFloor, tx, ty, "gap")
         return result
     end
-    add(fi, u, v, offset > 10 and "gap" or nil)
+    add(fi, u, v, offRoute(g) and "gap" or nil)
     if g.lane then
         local f = g.map.floors[fi]
         result.crossing = start.fi

@@ -53,7 +53,7 @@ def atlas(lua):
     return nodes, bosses, links
 
 
-def heights(tiles, selection, nodes):
+def heights(tiles, selection, nodes, links):
     # Junctions use polygon centers. Intermediate bends use edge midpoints.
     # Reject a rounded coordinate if nearby matches disagree in height.
     centers = defaultdict(list)
@@ -69,7 +69,7 @@ def heights(tiles, selection, nodes):
             for a, b in zip(vertices, vertices[1:]+vertices[:1]):
                 x, y, h = ((u+v)/2 for u, v in zip(a, b))
                 centers[fi, round(x), round(y)].append((x, y, h))
-    result = {}
+    result, stacked = {}, {}
     for node, (fi, w, n) in nodes.items():
         matches = [z for x in range(round(w)-1, round(w)+2)
                    for y in range(round(n)-1, round(n)+2)
@@ -77,6 +77,25 @@ def heights(tiles, selection, nodes):
                    if math.hypot(u-w, v-n) <= .2]
         if matches and max(matches)-min(matches) < 1:
             result[node] = sum(matches)/len(matches)
+        elif matches:
+            stacked[node] = matches
+    # The Great Ossuary has two walks with identical polygon centers.
+    # Resolve a shared point only when a single layer continues all known
+    # adjoining corridors at nearly the same height. Leave ramps uncertain.
+    while stacked:
+        resolved = {}
+        for node, matches in stacked.items():
+            neighbors = [result[i] for i in links[node]
+                         if i in result and nodes[i][0] == nodes[node][0]]
+            if neighbors:
+                layer = [h for h in matches if all(abs(h-z) <= 1 for z in neighbors)]
+                if layer and max(layer)-min(layer) < 1:
+                    resolved[node] = sum(layer)/len(layer)
+        if not resolved:
+            break
+        result.update(resolved)
+        for node in resolved:
+            del stacked[node]
     return result
 
 
@@ -89,7 +108,7 @@ def generate(directory, lua):
     for mid, points in sorted(nodes.items()):
         selection = selections[str(mid)]
         tiles = TILES['read_tiles'](directory, mid, selection)
-        z = heights(tiles, selection, points)
+        z = heights(tiles, selection, points, links[mid])
         # Boss pins can sit just off the mesh. Use the adjoining corridor
         # only for a short, unambiguous connection on the same plan.
         anchors = {}

@@ -1614,10 +1614,28 @@ do
             layouts = layouts + 1
         end
     end
-    assert(layouts == 113)
+    assert(layouts == 163)
     difficulty = 1
     setLocation('Ulduar77', 'Halls of Stone', 'party', 'Halls of Stone')
     fire('PLAYER_ENTERING_WORLD')
+    assert(guide.id == 599 and guide:Active() and panel:IsShown())
+    assert(guide.boss[1] == 'Tribunal of the Ages')
+    local function filter(name)
+        for _, obj in ipairs(objects) do
+            if obj.widgetName == 'AzerothRoutesLoot' .. name then return obj end
+        end
+        error('Missing filter '..name)
+    end
+    local heroic, large = filter('Heroic'), filter('LargeRaid')
+    click(pin('Krystallus'), 'RightButton')
+    assert(heroic:IsVisible() and not large:IsVisible() and not heroic:GetChecked())
+    heroic:SetChecked(true)
+    click(heroic)
+    click(pin('Maiden of Grief'), 'RightButton')
+    assert(heroic:GetChecked())
+    click(switch)
+    assert(not heroic:GetChecked(), 'live return to the world map resets Heroic')
+    controls.setInternalMaps(false)
     assert(not guide:Active() and not switch:IsShown() and not panel:IsShown() and not tracker:IsShown())
     assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.MINIMAP_PING)
     SetMapToCurrentZone()
@@ -1629,6 +1647,7 @@ do
     WorldMapFrame:Hide()
     setLocation('Ogrimmar', 'Orgrimmar')
     fire('PLAYER_ENTERING_WORLD')
+    controls.setInternalMaps(true)
     assert(handlers.WORLD_MAP_UPDATE and tracker:IsShown() and widgetHeading() == outdoor)
     ShowUIPanel(WorldMapFrame)
     assert(not panel:IsShown() and not switch:IsShown() and not AzerothRoutesSettings.instanceRun)
@@ -1636,7 +1655,7 @@ do
     -- progress controls out of the preview, even on fullscreen transitions.
     command('filter all')
     command('expansion all')
-    -- Every atlas map is reachable. The Wrath entrances use client maps.
+    -- Every atlas map is reachable. Shift still opens the stock Wrath map.
     -- Several exploration pins have the same name as an instance.
     do
         local atlas, native, found = 0, 0, {}
@@ -1650,7 +1669,8 @@ do
                     assert(AzerothRouteInteriors[id].floors[fi].entry, p[3])
                 end
                 if p[4] == 'portal' or p[4] == 'raid' or p[4] == 'alternate' then
-                    if not id then
+                    assert(id, p[3])
+                    if AzerothRouteInteriors[id].wrath then
                         native = native + 1
                         local marker = outdoorPin(key, p[1])
                         assert(marker.nativeMap and marker.clicks[3] == 'MiddleButtonUp', p[3])
@@ -1660,21 +1680,40 @@ do
                             mapFile = marker.nativeMap[2]
                         end
                         click(marker, 'MiddleButton')
+                        assert(AzerothRouteInstanceMap:Previewing() and not guide:Active())
+                        if id == 631 then
+                            click(pin('Lord Marrowgar'), 'RightButton')
+                            assert(large:IsVisible() and heroic:IsVisible())
+                            large:SetChecked(true)
+                            heroic:SetChecked(true)
+                            click(heroic)
+                            AzerothRouteLoot:Close()
+                            click(pin('Lady Deathwhisper'), 'RightButton')
+                            assert(large:GetChecked() and heroic:GetChecked())
+                        end
+                        click(switch)
+                        assert(not large:GetChecked() and not heroic:GetChecked())
+                        beforeLoads = loads
+                        function IsShiftKeyDown() return true end
+                        click(marker, 'MiddleButton')
+                        IsShiftKeyDown = nil
                         SetMapByID = old
                         local lootButton = button('Boss loot')
                         assert(loads == beforeLoads and lootButton:GetFrameLevel() > WorldMapButton:GetFrameLevel())
                         click(lootButton)
                         assert(loads == beforeLoads + 1 and loot:IsVisible() and lootMenu:IsVisible(), p[3])
                         assert(AzerothRouteLootData.wrath[p[3]]:find('\n'..lootMenu.textValue..'|', 1, true), p[3])
+                        if heroic:IsVisible() then heroic:SetChecked(true); click(heroic) end
                         AzerothRouteLoot:Close()
                         openContinent(key)
                         assert(not lootButton:IsShown())
+                        assert(not heroic:GetChecked(), 'native zoom-out must reset Heroic')
                     end
                 else assert(not id) end
             end
         end
         for id in pairs(AzerothRouteInteriors) do assert(found[id], id) end
-        assert(atlas == 63 and native == 24)
+        assert(atlas == 87 and native == 24)
         command('ek')
         click(outdoorPin('Azeroth',75),'MiddleButton')
         local jandice = pin('Jandice Barov')
@@ -1713,6 +1752,7 @@ do
             else old(id) end
         end
         function GetNumDungeonMapLevels() return 2 end
+        function IsShiftKeyDown() return true end
         click(outdoorPin('Northrend',141),'MiddleButton')
         assert(mapFile == 'TheArgentColiseum' and selected == 544 and floor == 1)
         checkBossLoot(button('Boss loot'), 'Trial of the Crusader')
@@ -1727,6 +1767,7 @@ do
         command('northrend 146')
         click(outdoorPin('Northrend',146),'MiddleButton')
         assert(mapFile == 'Dalaran' and floor == 1 and DEFAULT_CHAT_FRAME.lastMessage:find('Violet Hold'))
+        IsShiftKeyDown = nil
         assert(before == AzerothRoutesSettings.currentObjective and not AzerothRoutesSettings.instanceRun)
     end
     command('ek')

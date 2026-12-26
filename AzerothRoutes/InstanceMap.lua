@@ -290,14 +290,39 @@ local function dot(n, x, y, kind)
     return n
 end
 
+-- A later transfer can be several plans away. Describe the crossing
+-- the player actually reaches on this plan, in the direction of travel.
+local function crossingHint(id, from, to)
+    if id == 578 then return "Fly your drake to the next ring." end
+    if id == 601 then
+        return from == 3 and "One-way drop. Use the dungeon exit." or "Drop down into the Brood Pit."
+    end
+    if id == 649 then
+        return from == 2 and "Use the exit portal after the fight." or "Wait for the arena floor to collapse."
+    end
+    if id == 603 then
+        if from == 4 or to == 4 then return "Ride the tram." end
+        return "Use the Ulduar teleporter."
+    end
+    if id == 533 then return "Use the portal to change wings." end
+    if id == 631 then
+        if from == 2 and to == 3 then return "Board your faction's gunship." end
+        if from == 3 or to == 8 or from == 8 or to == 3 then return "Use the teleporter." end
+    end
+    return "Take the lift between floors."
+end
+
 local function drawRoute(fi, x, y, inRange)
     lastFloor, lastX, lastY, lastInRange, lastDraw = fi, x, y, inRange, 0
     local path = guide.targetFloor and routing.Path(guide.id, fi, x, y,
         guide.targetFloor, guide.targetIndex, AzerothRouteIndoorPosition.Trail(), inRange)
-    local used, exit = 0
+    local used, exit, exitKind, localGap = 0
     for _, leg in ipairs(path or {}) do
         if leg.floor == guide.floor then
-            if leg.exit then exit = exit or leg.exit end
+            if not exit then
+                if leg.kind == "gap" or leg.exitKind == "gap" then localGap = true end
+                exit, exitKind = leg.exit, leg.exitKind
+            end
             if leg == path[#path] and targetPin then
                 leg[#leg+1], leg[#leg+2] = unproject(targetPin.x, targetPin.y)
             end
@@ -320,11 +345,14 @@ local function drawRoute(fi, x, y, inRange)
     elseif not guide.targetFloor then status:SetText("No required bosses left on this route.")
     elseif path and path.stairs == 2 then status:SetText("Climb the stairs to the Grand Ballroom")
     elseif path and path.stairs == 1 then status:SetText("Go down the stairs to the Gatehouse")
-    elseif path and path.level == "Check level" then status:SetText("Check level. Walkways overlap here.")
+    elseif path and path.level == "Check level" then status:SetText(routing.levelWarning)
+    elseif path and path.level and exitKind == "transfer" then
+        status:SetText(path.level .. ". " .. crossingHint(guide.id, guide.floor, exit))
     elseif path and path.level then status:SetText(path.level .. ". Follow the cyan dots.")
     elseif path and path.nearby then status:SetText("Amber dots point toward the nearby boss.")
-    elseif path and path.gap then status:SetText("Amber dots cross an unmapped gap.")
-    elseif path and path.transfer then status:SetText("Take the lift between floors.")
+    elseif exitKind == "transfer" then status:SetText(crossingHint(guide.id, guide.floor, exit))
+    elseif path and path.gap and (localGap or not guide.map.wrath) then status:SetText("Amber dots cross an unmapped gap.")
+    elseif path and path.transfer and not guide.map.wrath then status:SetText("Take the lift between floors.")
     elseif exit then
         local current, nextFloor = guide.map.floors[guide.floor], guide.map.floors[exit]
         if current.stairsUp == exit then status:SetText("Take the stairs up to " .. nextFloor.name)
@@ -467,7 +495,7 @@ local function updatePlayer(_, elapsed)
     drawPlayer(fi, x, y, facing)
     if fi ~= lastFloor or (fi and lastDraw >= .15) then
         -- Targeting a nearby boss can change the cue while standing still.
-        local inRange = guide:TargetInRange(fi)
+        local inRange = guide:TargetInRange(fi, x, y)
         if fi ~= lastFloor or inRange ~= lastInRange or ((x-lastX)^2 + (y-lastY)^2)*side^2 >= .45^2 then
             drawRoute(fi, x, y, inRange)
         else lastDraw = 0 end
@@ -499,6 +527,7 @@ end
 
 local function endPreview()
     local redraw = preview.redraw
+    AzerothRouteLoot:ResetFilters(panel)
     switch:Hide()
     panel:Hide()
     releasePins()
@@ -509,6 +538,7 @@ local function showWorldMap()
     if preview then
         endPreview()
     else
+        AzerothRouteLoot:ResetFilters(panel)
         panel:Hide()
         switch:SetText("Instance map")
     end
@@ -698,17 +728,19 @@ function view:Refresh()
     end
     if not preview and manualFloor then followButton:Show() else followButton:Hide() end
     title:SetWidth(followButton:IsShown() and 218 or 286)
-    local n, total, done = 0, 0, 0
+    local n, total, done, counted = 0, 0, 0
     targetPin = nil
     for i, encounter in ipairs(floor.bosses) do
         if preview or guide:Available(encounter) then
             n = n + 1
-            -- Before a random spawn is known, count only the first possible
-            -- pin. Afterwards the winner is the sole visible member.
-            local group = encounter.alternatives
-            if not preview and not encounter.questOnly and
-               (not group or group[1] == encounter[5][1] or guide:Done(encounter)) then
-                total = total + 1
+            if not preview and not encounter.questOnly then
+                local group = encounter.alternatives
+                if not group then total = total + 1
+                elseif not counted or not counted[group] then
+                    counted = counted or {}
+                    counted[group] = true
+                    total = total + (group.count or 1)
+                end
                 if guide:Done(encounter) then done = done + 1 end
             end
             local pin = showBoss(n, i, encounter, context, floor)
@@ -741,7 +773,7 @@ function view:Refresh()
     objective:SetWidth(2 * math.max(80, halfWidth))
     objective:SetText(target or "")
     drawPlayer(fi, x, y, facing)
-    drawRoute(fi, x, y, guide:TargetInRange(fi))
+    drawRoute(fi, x, y, guide:TargetInRange(fi, x, y))
     sinceUpdate = 0
     plan:SetScript("OnUpdate", updatePlayer)
     layout()
@@ -767,6 +799,7 @@ end
 function view:Close()
     if not panel then return end
     closeLoot()
+    AzerothRouteLoot:ResetFilters(panel)
     switch:Hide()
     panel:Hide()
     releasePins()

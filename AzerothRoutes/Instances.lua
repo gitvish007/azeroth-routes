@@ -93,14 +93,17 @@ function guide:PlayerPosition()
     return fi, (floor.west - west) / floor.size, (floor.north - north) / floor.size,
            GetPlayerFacing and GetPlayerFacing()
 end
--- Keep all possible spawns visible until the server or a local kill
--- identifies the winner. Only that boss gets a defeat and a loot pin.
+-- Keep possible spawns visible until the run's quota is known.
+-- Only actual kills get defeat markers, including both Violet Hold prisoners.
 function guide:Available(boss)
     if boss.heroic and run.difficulty ~= 2 then return false end
-    if boss.alternatives then
-        for _, npc in ipairs(boss.alternatives) do
-            if run.done[npc] then return npc == boss[5][1] end
+    local group = boss.alternatives
+    if group and not run.done[boss[5][1]] then
+        local remaining = group.count or 1
+        for _, npc in ipairs(group) do
+            if run.done[npc] then remaining = remaining - 1 end
         end
+        return remaining > 0
     end
     return true
 end
@@ -124,7 +127,8 @@ local function nextTarget(defeated)
             for _, boss in ipairs(floor.bosses) do
                 if guide:Available(boss) then
                     local key = boss[5][1]
-                    local required = not boss.optional and not boss.questOnly
+                    -- Do not guess which opponent an event will release.
+                    local required = not boss.optional and not boss.questOnly and not boss.alternatives
                     if required then last = key end
                     if boss.final then final = key end
                     if not guide:Done(boss) then
@@ -382,10 +386,10 @@ function guide:ImportDefeats(killed)
     if next(changed) then refresh(true, changed) end
 end
 
-local function recordDeath(id, info, combat)
+local function recordDeath(id, info, combat, scripted)
     local boss, fi = info.boss, info.floor
     if not guide:Available(boss) then return end
-    if not killedMember(boss, id) then return end
+    if not scripted and not killedMember(boss, id) then return end
     local key = boss[5][1]
     run.done[key] = true
     if combat and position.Encounter(fi, boss) and not guide:Automatic() then
@@ -397,6 +401,11 @@ local function recordDeath(id, info, combat)
 end
 
 local function encounterID(guid)
+    -- Some Wrath bosses use the vehicle GUID prefix, with the same
+    -- creature entry field. Keep this normalization local to visit credit.
+    if type(guid) == "string" and guid:match("^0[xX][fF][15]50") then
+        guid = "0xF130" .. guid:sub(7)
+    end
     local id = runs.CreatureID(guid)
     if not id then return end
     -- Some realms retain Attumen's original entry after mounting.
@@ -414,9 +423,16 @@ function guide:CheckCorpse(unit)
     if info and not self:Done(info.boss) then recordDeath(id, info, false) end
 end
 
-function guide:CombatLog(_, event, _, _, flags, dest)
+function guide:CombatLog(_, event, source, _, flags, dest, _, _, spell)
+    if not run then return end
+    if event == "SPELL_CAST_SUCCESS" and self.map.wrath then
+        local id = AzerothRouteWrathEvents.Victory(run.id, spell, source, encounterID, engaged)
+        local info = encounters[id]
+        if info and not self:Done(info.boss) then recordDeath(id, info, true, true) end
+        return
+    end
     local damage = runs.DamageEvents[event]
-    if not run or (not damage and event ~= "PARTY_KILL" and event ~= "UNIT_DIED") then return end
+    if not damage and event ~= "PARTY_KILL" and event ~= "UNIT_DIED" then return end
     local id = encounterID(dest)
     local info = encounters[id]
     if not info or self:Done(info.boss) then return end
@@ -439,23 +455,27 @@ livePosition = function()
     if not b then return end
     local x, y = GetPlayerMapPosition("player")
     if not x or not y or (x == 0 and y == 0) or not (x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
-    return b[1] - x * b[3], b[2] - y * b[4]
+    return b[1] - x * b[3], b[2] - y * b[4], guide.map.native and guide.map.native[level]
 end
 
 function guide:Origin()
     return run and run.origin
 end
 
--- Wrath's follow range also works on hostile targets. This is only a
--- proximity hint for the tracked encounter, never evidence of a kill.
-function guide:TargetInRange(fi)
+-- A nil result means we have no evidence about the selected boss.
+-- A live target outside the short range can contradict an apparent arrival.
+function guide:TargetInRange(fi, x, y)
     if not run or not self.boss or not self.boss.levels or fi ~= self.targetFloor
-       or not UnitGUID or not UnitIsDead or not CheckInteractDistance then return false end
+       or not UnitGUID or not UnitIsDead or not CheckInteractDistance then return end
     local info = encounters[encounterID(UnitGUID("target"))]
-    if not info or info.boss ~= self.boss then return false end
+    if not info or info.boss ~= self.boss then return end
     local dead = UnitIsDead("target")
-    if dead == true or dead == 1 then return false end
-    local near = CheckInteractDistance("target", 4)
+    if dead == true or dead == 1 then return end
+    -- Follow range spans both levels of the Great Ossuary. Directly over
+    -- a skull use Wrath's shorter duel range, also valid on hostile units.
+    local f = self.map.floors[fi]
+    local onSkull = ((x-self.boss[3])^2 + (y-self.boss[4])^2) * f.size^2 <= AzerothRouteIndoorRouting.skullRadius^2
+    local near = CheckInteractDistance("target", onSkull and 3 or 4)
     return near == true or near == 1
 end
 
@@ -493,10 +513,13 @@ local function measure(targetFloor, index)
         -- guiding along the stair until we actually reach the landing.
         local here = guide.map.floors[fi]
         local tracking = (stairs or stacked) and targetFloor == guide.targetFloor and index == guide.targetIndex
-        local remaining, landing, dx, dy, cue = routing.Distance(run.id, fi,
-            (here.west - west) / here.size, (here.north - north) / here.size, targetFloor, index,
-            tracking and position.Trail() or nil, tracking and guide:TargetInRange(fi))
+        local px, py = (here.west - west) / here.size, (here.north - north) / here.size
+        local inRange
+        if tracking then inRange = guide:TargetInRange(fi, px, py) end
+        local remaining, landing, dx, dy, cue = routing.Distance(run.id, fi, px, py,
+            targetFloor, index, tracking and position.Trail() or nil, inRange)
         level = cue
+        if level == "Check level" and distance <= routing.skullRadius then return nil, nil, nil, nil, level end
         if fi ~= targetFloor or landing or dx then yards = remaining end
         -- A destination above us can be close in XY while the next
         -- bend is still a long walk away.
@@ -513,6 +536,7 @@ end
 function guide:Direction()
     if not run or not self.targetFloor then return nil, "Open the map to review this run." end
     local yards, east, south, distance, level = measure(self.targetFloor, self.targetIndex)
+    if level == "Check level" then return nil, AzerothRouteIndoorRouting.levelWarning end
     local label = level or self:FloorLabel(self.targetFloor)
     if yards then label = label .. "    " .. yards .. "yd" end
     local facing = GetPlayerFacing and GetPlayerFacing()

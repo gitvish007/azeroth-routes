@@ -8,7 +8,7 @@ local bodies, browsers = {}, {}
 local currentLabel, makeCurrent, resetCurrent, bossLoot
 local tabs, trackingButtons, expansionButtons, continentButtons = {}, {}, {}, {}
 local actions, queries = {}, {}
-local selected
+local selected, lootSelection
 local perPage = 14
 local windowWidth, windowHeight = 780, 648
 local listHeight = 24 + perPage * 20 + 24
@@ -63,7 +63,14 @@ local function canBrowseLoot()
     return selected and activeTab ~= 'exploration' and AzerothRouteLoot:CanBrowse(selected.name)
 end
 
+local function leaveLootSelection()
+    if not lootSelection then return end
+    AzerothRouteLoot:ResetFilters(panel)
+    lootSelection = nil
+end
+
 local function setSelection(item)
+    if lootSelection ~= item then leaveLootSelection() end
     selected = item
     if item then
         detail:SetText(status(item) .. ' • ' .. item.info)
@@ -273,7 +280,9 @@ local function buildWidgets()
     actionButton('done', 'Mark done', 258, 92, 'Count the selection as finished for this character.')
     actionButton('auto', 'Use achievement', 356, 125, 'Clear the override and use your character’s achievement credit.')
     bossLoot = button(panel, 'Boss loot', 496, 554, 106, function()
-        if canBrowseLoot() then AzerothRouteLoot:Browse(panel, selected.name) end
+        if canBrowseLoot() and AzerothRouteLoot:Browse(panel, selected.name) then
+            lootSelection = selected
+        end
     end)
     bossLoot:SetScript('OnEnter', function(self)
         tip(self, 'Boss loot', 'Browse drops by boss for the selected dungeon or raid.')
@@ -361,6 +370,7 @@ local function createWindow()
     end)
     panel:SetScript('OnHide', function()
         search:ClearFocus()
+        leaveLootSelection()
         for _, view in pairs(browsers) do view:Clear() end
         selected = nil
     end)

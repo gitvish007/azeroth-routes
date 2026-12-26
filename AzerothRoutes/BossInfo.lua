@@ -10,9 +10,10 @@ function info.Lookup(npc)
     if not block then return end
     local _, start = block:find("@" .. npc .. "|", 1, true)
     if not start then return end
-    local hp, mp, heroic, name, mesh, icon =
-        block:match("(%d+)|(%d+)|(%d*)|([^|]*)|([^|]*)|([^\n]*)", start + 1)
-    return {tonumber(hp), tonumber(mp), tonumber(heroic), name ~= "" and name or nil,
+    local hp, mp, second, third, fourth, name, mesh, icon =
+        block:match("(%d+)|(%d+)|(%d*),?(%d*),?(%d*)|([^|]*)|([^|]*)|([^\n]*)", start + 1)
+    return {tonumber(hp), tonumber(mp), tonumber(second), name ~= "" and name or nil,
+            heroic10 = tonumber(third), heroic25 = tonumber(fourth),
             mesh = mesh ~= "" and mesh or nil, icon = icon ~= "" and icon or nil}
 end
 
@@ -143,6 +144,11 @@ local function portrait(tip, npc, unit, variant, row)
     end
     box:Show()
     box.cover:Show()
+    -- Gunship health belongs to an invisible unit. Keep the airship icon.
+    if row.mesh == "invisiblestalkernoname" then
+        box.icon:SetTexture("Interface\\Icons\\" .. row.icon)
+        return
+    end
     if unit and SetPortraitTexture then
         SetPortraitTexture(box.icon, unit)
         return
@@ -165,15 +171,19 @@ function info.Add(tip, guide, boss)
     end
     if boss.access then tip:AddLine(boss[2], 1, .84, .44, true) end
     local face, liveUnit, variant, reference
+    local mode = guide:Difficulty(boss)
     for _, npc in ipairs(boss[5]) do
         local row = info.Lookup(npc)
         if row then
-            local heroic = guide:Difficulty(boss) == 2 and row[3]
+            -- Mode 2 is Heroic in dungeons and 25 Normal in raids. Some
+            -- raid encounters share one template per size across modes.
+            local alternate = mode == 2 and row[3] or mode == 3 and row.heroic10
+                or mode == 4 and (row.heroic25 or row[3])
             local unit = findUnit(guide.map, npc)
             if not face or (unit and not liveUnit) then
-                face, liveUnit, variant, reference = npc, unit, heroic, row
+                face, liveUnit, variant, reference = npc, unit, alternate, row
             end
-            values(tip, heroic and info.Lookup(heroic) or row, unit)
+            values(tip, alternate and info.Lookup(alternate) or row, unit)
         end
     end
     if face then portrait(tip, face, liveUnit, variant, reference) end

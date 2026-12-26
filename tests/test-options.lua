@@ -295,7 +295,7 @@ end
 local done, redo, auto = button('Mark done'), button('Reset / redo'), button('Use achievement')
 local makeCurrent, resetCurrent = button('Make current'), button('Reset Navigation')
 local bossLoot = button('Boss loot', window)
-local browsed = {}
+local browsed, lootResets = {}, 0
 AzerothRouteLoot = {}
 function AzerothRouteLoot:CanBrowse(name)
     return name ~= 'Halls of Stone' -- simulate a missing entry
@@ -303,6 +303,11 @@ end
 function AzerothRouteLoot:Browse(owner, name)
     assert(owner == window and self:CanBrowse(name))
     browsed[#browsed+1] = name
+    return true
+end
+function AzerothRouteLoot:ResetFilters(owner)
+    assert(owner == window)
+    lootResets = lootResets + 1
 end
 local globalReset = button('Global Reset')
 local maps = button('Internal maps')
@@ -521,7 +526,11 @@ culling:click()
 assert(bossLoot.enabled and #browsed == 0, 'selecting a dungeon should not open its loot')
 bossLoot:click()
 assert(browsed[1] == 'The Culling of Stratholme')
+AzerothRouteOptions.Refresh()
+culling:click()
+assert(lootResets == 0, 'redrawing the same instance must keep loot filters')
 search:SetText('halls of stone')
+assert(lootResets == 1, 'leaving an instance clears loot filters')
 local halls = assert(row(dungeons, 'Halls of Stone'))
 halls:click()
 assert(not bossLoot.enabled and done.enabled, 'loot availability is independent of progress controls')
@@ -629,7 +638,9 @@ assert(currentKey == routeKey and currentNumber == routeNumber, 'browsing drops 
 done:click()
 expectChange('Azeroth', 359, 'done')
 assert(raid.state.text == 'Marked done' and makeCurrent.enabled)
+assert(lootResets == 1, 'changing progress must not change loot filters')
 search:SetText('ragefire')
+assert(lootResets == 2)
 assert(countVisibleRows(raids) == 0, 'dungeon hidden from raid catalog')
 tabs.dungeons:click()
 assert(search:GetText() == 'karazhan', 'each tab keeps its own search')
@@ -657,4 +668,11 @@ SlashCmdList.AZEROTHROUTES('options')
 assert(window:GetWidth() * window:GetEffectiveScale() <= UIParent:GetWidth())
 assert(window:GetHeight() * window:GetEffectiveScale() <= UIParent:GetHeight())
 assert(row(areasColumn, 'Lake Elrendar') and #widgets == builtCount, 'reopen preferences and reuse controls')
+tabs.raids:click()
+search:SetText('molten core')
+row(raids, 'Molten Core'):click()
+bossLoot:click()
+assert(#browsed == 3 and lootResets == 2)
+AzerothRoutesOptionsClose:click()
+assert(lootResets == 3, 'closing settings leaves the selected instance')
 print('Passed the minimap window, scoped activity columns, search, pagination and manual destination controls.')

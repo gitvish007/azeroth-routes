@@ -57,6 +57,8 @@ def package(output_dir, version=None, *, root=ROOT, verify_install=None):
     if not scripts.index('LootData.lua') < scripts.index('Loot.lua') < scripts.index('InstanceMap.lua'):
         raise ValueError('Load the loot index and browser before the instance map')
     floors = floor_textures((addon / 'InteriorData.lua').read_text(encoding='utf-8'))
+    if 'WrathData.lua' in scripts:
+        floors += floor_textures((addon / 'WrathData.lua').read_text(encoding='utf-8'))
     files = [toc_name, *scripts, *sorted(p.name for p in addon.glob('*.tga')), *floors, 'README.txt']
     if len({name.casefold() for name in files}) != len(files):
         raise ValueError('Duplicate add-on filename')

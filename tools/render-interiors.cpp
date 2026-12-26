@@ -17,7 +17,14 @@
 namespace fs = std::filesystem;
 using namespace std;
 
-constexpr int W=1024, H=512, S=2, NX=W*S, NY=H*S;
+// Render on the same grid for both atlas sizes. Average the full set of
+// subpixels into smaller textures on the compact Wrath maps.
+#ifdef COMPACT_ATLAS
+constexpr int W=512, H=256, S=4;
+#else
+constexpr int W=1024, H=512, S=2;
+#endif
+constexpr int NX=W*S, NY=H*S;
 constexpr float VW=990, VH=580, pad=21;
 struct V { float x,y,z; };
 struct Face { V v[6]; float type; };
@@ -35,6 +42,9 @@ const Style grove = {"Grove",{66,99,84},{203,186,112},{239,226,150},{35,72,67}};
 const Style arcane= {"Arcane",{95,80,144},{197,170,205},{255,227,167},{60,48,102}};
 Style style(int id,int fi) {
     switch(id) {
+        case 615: case 724: return ember;
+        case 595: case 601: case 619: return grove;
+        case 576: case 578: case 608: case 616: case 632: return arcane;
         case 389: case 409: case 249: case 229: case 230: case 469:
         case 540: case 542: case 543: case 544: case 565: return ember;
         case 43: case 47: case 48: case 109: case 209: case 269:

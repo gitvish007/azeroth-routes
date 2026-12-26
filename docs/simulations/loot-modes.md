@@ -12,9 +12,9 @@ python3 -m unittest discover -s tests -p test_loot_rates.py
 
 ## What each test checks
 
-- [Catalog](../../tests/test-loot-data.lua) enumerates the route directory and every supported mode. It checks 16 Burning Crusade dungeon menus, Onyxia’s atlas pin and 125 encounters across 24 native Wrath maps. Four dungeon encounters only have Heroic loot. The resulting 290 new lists must have distinct entries, valid odds, names and icons. Each source’s list uses the same ordering for items and rates.
+- [Catalog](../../tests/test-loot-data.lua) enumerates the route directory and every supported mode. It checks 16 Burning Crusade dungeon menus, Onyxia’s atlas pin and 125 encounters shared by the 24 Wrath previews and built-in maps. Four dungeon encounters only have Heroic loot. The resulting 290 new lists must have distinct entries, valid odds, names and icons. Each source’s list uses the same ordering for items and rates.
 - [Loot window](../../tests/test-loot-ui.lua) uses a small synthetic catalog with different drops in each mode. It checks the initial selection even inside a Heroic instance, toggles each checkbox separately, changes bosses, resets pagination, reopens the window and moves between the map and dressing room. Keep the item cache empty for the first hover.
-- [Options](../../tests/test-options.lua) checks that browsing leaves the saved destination and credit alone. [Map events](../../tests/test-route.lua) open the actual loot window on each native preview. Trial of the Champion and Trial of the Crusader share a map filename. Test their adjacent area IDs with the two client offsets. Simulate a login inside the instance with outdoor navigation suspended.
+- [Options](../../tests/test-options.lua) checks that browsing leaves the saved destination and credit alone. [Map events](../../tests/test-route.lua) open the loot window on each built-in map, change pins in Icecrown Citadel, switch bosses in a live Halls of Stone visit and check both zoom-out paths. Trial of the Champion and Trial of the Crusader share a map filename. Test their adjacent area IDs with the two client offsets. Simulate a login inside the instance with outdoor navigation suspended.
 - [Probability estimates](../../tests/test_loot_rates.py) check grouped draws and conditional references. For a new encounter, check a specific item against the pinned sources and assert its presence and absence in the relevant lists. Never infer drop rates from a single recording.
 
 ## In-game checks
@@ -28,7 +28,7 @@ Start with **Boss loot** in `/aroute options` or on a Wrath map. In The Ruby San
 | Off | On | 10 Heroic | 54556 |
 | On | On | 25 Heroic | 54576 |
 
-Switch bosses with both boxes checked. The selected mode should stay visible. Reopen the list to return to 10 Normal. Onyxia should only offer the size checkbox. The Nexus and Sethekk Halls should only offer Heroic. Choose Anzu on Normal to see the Heroic-only message, then check Heroic for the mount. Verify that a fullscreen map, a windowed map and the standalone options window all allow boss selection. The simulator cannot check real frame stacking, texture rendering or a realm’s drop settings.
+Switch bosses with both boxes checked. The selected mode should stay visible. Close loot and right-click another skull in the same instance. Both boxes should stay checked. Switch floors and repeat. Return to **World map**, reopen the preview and check that 10 Normal is selected. Repeat using Shift-middle-click for the built-in map, then zoom out. Onyxia should only offer the size checkbox. The Nexus and Sethekk Halls should only offer Heroic. Choose Anzu on Normal to see the Heroic-only message, then check Heroic for the mount. Verify that a fullscreen map, a windowed map and the standalone options window all allow boss selection. The simulator cannot check real frame stacking, texture rendering or a realm’s drop settings.
 
 ## Snapshot.24 measurements
 

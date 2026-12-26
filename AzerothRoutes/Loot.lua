@@ -7,6 +7,7 @@ local window, title, count, message, pageText, hovered, tip, dragging
 local rows, modes, controls = {}, {}, {}
 local items, page, pages, difficulty, npcs, heroicOnly, tryingOn
 local bosses, kind, picker, body, modeText
+local filterInstance, filterOwner
 local pickerHeight = 34
 
 function loot:HasLoot(encounter)
@@ -34,7 +35,7 @@ function loot:Bosses(name)
         for boss, id, only in packed:gmatch("\n([^|\n]+)|(%d+)(%*?)") do
             list[#list+1] = {boss, [5]={tonumber(id)}, heroic=only == "*" or nil}
         end
-        return list, packed:sub(1, 1)
+        return list, packed:sub(1, 1), name
     end
     local id = AzerothRouteInstances:AtlasFor(name)
     if not id then return end
@@ -48,7 +49,7 @@ function loot:Bosses(name)
         end
         if not cached then floor.bosses = nil end
     end
-    return list, atlasKind(id, map)
+    return list, atlasKind(id, map), map.name or id
 end
 
 -- Shared encounters are already merged and sorted in the generator.
@@ -263,6 +264,17 @@ local function selectMode()
     draw()
 end
 
+-- The loot window can stay open after zooming out. Refresh a filtered
+-- list in place, but leave a dressing-room handoff on its current page.
+function loot:ResetFilters(owner)
+    if not filterInstance or (owner and owner ~= filterOwner) then return end
+    filterInstance, filterOwner = nil, nil
+    if tryingOn or not (modes.large:GetChecked() or modes.heroic:GetChecked()) then return end
+    modes.large:SetChecked(false)
+    modes.heroic:SetChecked(false)
+    if npcs and window:IsVisible() then selectMode() end
+end
+
 local function checkbox(name, x, text, hit)
     local check = CreateFrame("CheckButton", name, window, "UICheckButtonTemplate")
     check:SetPoint("TOPLEFT", body, "TOPLEFT", x, -48)
@@ -468,7 +480,7 @@ function loot:Layout()
     tip:SetFrameLevel(level + 2)
 end
 
-local function open(panel, pin, name, category, encounter, list)
+local function open(panel, pin, name, category, encounter, instance, list)
     if not window then build(panel, pin) end
     hideItem()
     local parent = WorldMapFrame:IsShown() and WorldMapFrame or UIParent
@@ -489,9 +501,13 @@ local function open(panel, pin, name, category, encounter, list)
     elseif picker then
         picker:Hide()
     end
-    -- Browsing loot is independent of the live difficulty and achievement credit.
-    modes.large:SetChecked(false)
-    modes.heroic:SetChecked(false)
+    -- Reuse only the checkboxes across boss clicks and window closes.
+    -- A new instance starts on Normal regardless of live difficulty.
+    if filterInstance ~= instance then
+        modes.large:SetChecked(false)
+        modes.heroic:SetChecked(false)
+    end
+    filterInstance, filterOwner = instance, panel
     if kind == "R" or kind == "H" then modes.large:Show() else modes.large:Hide() end
     if kind == "D" or kind == "H" then modes.heroic:Show() else modes.heroic:Hide() end
     selectBoss(encounter)
@@ -502,17 +518,24 @@ end
 
 function loot:Open(panel, guide, encounter, pin)
     if not self:HasLoot(encounter) then return false end
-    return open(panel, pin, encounter[1], atlasKind(guide.id, guide.map), encounter)
+    local map = guide.map
+    local packed = data.wrath[map.name]
+    local category = packed and packed:sub(1, 1) or atlasKind(guide.id, map)
+    if packed and #encounter[5] > 1 then
+        -- Wrath combines all members under the first NPC in the catalog.
+        encounter = {encounter[1], [5]={encounter[5][1]}, heroic=encounter.heroic}
+    end
+    return open(panel, pin, encounter[1], category, encounter, map.name or guide.id)
 end
 
 function loot:Browse(panel, name)
-    local list, category = self:Bosses(name)
+    local list, category, instance = self:Bosses(name)
     if not list or #list == 0 then return false end
     local first = list[1]
     for _, boss in ipairs(list) do
         if not boss.heroic then first = boss; break end
     end
-    return open(panel, {x=0}, name, category, first, list)
+    return open(panel, {x=0}, name, category, first, instance, list)
 end
 
 function loot:Close()
