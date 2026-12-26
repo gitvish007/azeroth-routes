@@ -285,11 +285,9 @@ def token_ids(folder, items):
     missing = (QUEST_TOKENS | TURN_INS) - required
     if missing:
         raise ValueError(f'Expected dedicated quest turn-ins: {sorted(missing)}')
-    # Include currencies and non-equippable vendor tokens, excluding equipment
-    # upgrades and crafting reagents that also occur in extended costs.
-    currency = {r[1] for r in dbc(folder, 'CurrencyTypes.dbc')}
+    # Exclude equipment upgrades and crafting reagents that also occur in costs.
     costs = {x for r in dbc(folder, 'ItemExtendedCost.dbc') for x in r[4:9] if x}
-    return QUEST_TOKENS | currency | {x for x in costs if x in items
+    return QUEST_TOKENS | {x for x in costs if x in items
         and int(items[x][12]) == 0 and int(items[x][1]) in (10, 12, 15)}
 
 
@@ -308,11 +306,10 @@ def label(item):
 
 # Keep equipment together by armor material or weapon family. Back pieces
 # and accessories have their own slots even when flagged as cloth in the DB.
-# Currencies and exchange tokens can fill a whole page. Pack them last.
 GROUPS = ('Cloth', 'Leather', 'Mail', 'Plate', 'Back', 'Neck',
           'Finger', 'Trinket', 'Shield', 'Held In Off-hand', 'Relic',
-          'Weapon', 'Ammo', 'Bag', 'Mount', 'Companion', 'Recipe',
-          'Quest Item', 'Gem', 'Trade Goods', 'Consumable', 'Miscellaneous', 'Token')
+          'Weapon', 'Ammo', 'Bag', 'Gem', 'Consumable', 'Miscellaneous',
+          'Token', 'Mount', 'Companion', 'Quest Item', 'Recipe', 'Currency', 'Trade Goods')
 
 
 def sort_key(item, category):
@@ -345,6 +342,7 @@ def main():
     items = {int(r[0]): r for r in rows(folder, 'item_template')}
     textures = icons(folder)
     tokens = token_ids(folder, items)
+    currencies = {r[1] for r in dbc(folder, 'CurrencyTypes.dbc')}
     direct, from_chest, used, drops = set(), {}, {}, {}
     rates = defaultdict(list)
     flags = defaultdict(set)
@@ -362,7 +360,10 @@ def main():
         for drop in expand(table, references):
             item = int(drop[1])
             row = items[item]
-            if item in tokens:
+            # An emblem can also appear in a vendor's extended cost.
+            if item in currencies:
+                used[item] = 'Currency'
+            elif item in tokens:
                 used[item] = 'Token'
             elif (int(drop[4]) or int(row[1]) == 12 or int(row[100]) == 4
                   or int(row[105]) or item in TURN_INS):
@@ -488,7 +489,9 @@ def main():
     # Store each item's metadata once. Blocks keep the number of resident
     # strings low and bound each lookup to at most 100 records.
     blocks = defaultdict(list)
-    categories = {name: str(i) for i, name in enumerate(sorted(set(used.values())), 1)}
+    # Append Currency to keep the existing category IDs stable.
+    labels = sorted(set(used.values()), key=lambda name: (name == 'Currency', name))
+    categories = {name: str(i) for i, name in enumerate(labels, 1)}
     for item in sorted(used):
         row = items[item]
         icon = textures.get(int(row[5]), '')

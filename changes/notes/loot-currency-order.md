@@ -1,0 +1,1 @@
+Boss loot lists gear and other items first, followed by tokens, mounts and companions, quest items, recipes, currency and trade goods. Marks of Sanctification stay together under **Token**. Emblems and badges now show **Currency**.

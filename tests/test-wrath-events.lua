@@ -9,6 +9,9 @@ dofile(root..'FloorArt.lua')
 dofile(root..'TransitionData.lua')
 dofile(root..'WrathData.lua')
 dofile(root..'WrathEvents.lua')
+dofile(root..'IndoorFloors.lua')
+dofile(root..'IndoorRouting.lua')
+dofile(root..'IndoorExits.lua')
 
 local function noop() end
 local refreshes = 0

@@ -23,6 +23,7 @@ IndoorRouting.lua
 FloorArt.lua
 WrathData.lua
 WrathEvents.lua
+IndoorExits.lua
 Instances.lua
 IndoorLockouts.lua
 BossStats.lua

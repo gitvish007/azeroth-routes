@@ -384,7 +384,10 @@ function pointer:Initialize(savedSettings, onClick)
         GameTooltip:ClearLines()
         if instance then
             GameTooltip:AddLine(instance.map.name, 1, 0.84, 0.44, true)
-            if instance.boss then
+            if instance.exit then
+                GameTooltip:AddLine(instance.exit.name, 1, .84, .44, true)
+                GameTooltip:AddLine(instance.exit.hint, 1, .87, .58, true)
+            elseif instance.boss then
                 GameTooltip:AddLine(instance.boss[1], 1, .84, .44, true)
                 if instance.boss.summon then GameTooltip:AddLine(instance.boss.summon, .88, .65, 1, true) end
                 AzerothRouteBossInfo.Add(GameTooltip, instance, instance.boss)
@@ -445,7 +448,7 @@ function pointer:Instance(guide, enabled)
     setInstance(guide)
     if not guide or not enabled then frame:Hide(); return end
     if guide:Entrance() then
-        heading:SetText("Entrance")
+        heading:SetText(guide.exit and guide.exit.name or "Entrance")
     elseif guide.boss then
         heading:SetText(guide.boss[1])
     else

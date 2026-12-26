@@ -129,7 +129,17 @@ local function details(art, floor, fi)
         scaleBar:Show()
     else scaleBar:Hide() end
     local x, y
-    if floor.entry then x, y = project(floor.entry[1], floor.entry[2], floor) end
+    -- Reuse the arch for the active exit. An outdoor preview always
+    -- shows the original entry, even while another instance is active.
+    local exit = not preview and guide.exit
+    entrance.exit = exit and exit.floor == fi and exit or nil
+    if entrance.exit then
+        if exit.anchor then
+            x, y = project(exit.x, exit.y, floor)
+            -- Some return tunnels end just beyond the cropped atlas art.
+            x, y = math.max(18, math.min(x, width-18)), math.max(18, math.min(y, height-18))
+        end
+    elseif floor.entry then x, y = project(floor.entry[1], floor.entry[2], floor) end
     if x and (not bounds or (x >= 18 and y >= 18 and x <= width-18 and y <= height-18)) then
         at(entrance, plan, x, y)
         entrance.x, entrance.y = x, y
@@ -139,7 +149,7 @@ local function details(art, floor, fi)
         entrance:Show()
     else entrance:Hide() end
     returnButton.floor = guide:ExitFloor()
-    if not bounds and not floor.entry and returnButton.floor then returnButton:Show() else returnButton:Hide() end
+    if not bounds and not floor.entry and not exit and returnButton.floor then returnButton:Show() else returnButton:Hide() end
 end
 
 local function hideTip()
@@ -155,7 +165,9 @@ local function hover(self)
     tip:SetOwner(self, "ANCHOR_CURSOR")
     tip:ClearLines()
     if not self.boss then
-        tip:AddLine(yards and ("Entrance " .. yards .. "yd") or "Entrance", 1, .86, .48)
+        local name = self.exit and self.exit.name or "Entrance"
+        tip:AddLine(yards and (name .. " " .. yards .. "yd") or name, 1, .86, .48)
+        if self.exit then tip:AddLine(self.exit.hint, .75, .85, .93, true) end
     else
         if yards then
             tip:AddDoubleLine(self.boss[1], yards .. "yd", 1, .83, .36, .5, .94, 1)
@@ -186,7 +198,8 @@ local function updateHover(elapsed)
     local name = tip:GetName()
     local field = name and _G[name .. (hovered.boss and "TextRight1" or "TextLeft1")]
     if field and lastDistance and yards then
-        field:SetText((hovered.boss and "" or "Entrance ") .. yards .. "yd")
+        local label = hovered.exit and hovered.exit.name or "Entrance"
+        field:SetText((hovered.boss and "" or label .. " ") .. yards .. "yd")
         lastDistance = yards
     else hover(hovered) end
 end
@@ -226,7 +239,7 @@ local function goBack(self)
     hideTip()
     closeLoot()
     manualFloor = nil
-    guide:TargetEntrance(self.floor)
+    if not self.exit then guide:TargetEntrance(self.floor) end
     followSelection()
 end
 
@@ -360,8 +373,9 @@ end
 
 local function drawRoute(fi, x, y, inRange)
     lastFloor, lastX, lastY, lastInRange, lastDraw = fi, x, y, inRange, 0
-    local path = guide.targetFloor and routing.Path(guide.id, fi, x, y,
-        guide.targetFloor, guide.targetIndex, AzerothRouteIndoorPosition.Trail(), inRange)
+    local destination = guide.exit
+    local path = guide.targetFloor and (not destination or destination.anchor) and routing.Path(guide.id, fi, x, y,
+        guide.targetFloor, guide.targetIndex, AzerothRouteIndoorPosition.Trail(), inRange, destination)
     local used, exit, exitKind, localGap = 0
     for _, leg in ipairs(path or {}) do
         if visibleFloor(leg.floor) then
@@ -389,7 +403,10 @@ local function drawRoute(fi, x, y, inRange)
     end
     for i = used + 1, #dots do dots[i]:Hide() end
     local status = bounds and nativeHint.text or status
-    if fi and not visibleFloor(fi) then status:SetText("Player on " .. guide:FloorLabel(fi))
+    if destination and not destination.anchor then status:SetText(destination.hint)
+    elseif destination and fi == guide.targetFloor and not visibleFloor(fi) then
+        status:SetText(destination.name .. " on " .. guide:FloorLabel(fi))
+    elseif fi and not visibleFloor(fi) then status:SetText("Player on " .. guide:FloorLabel(fi))
     elseif not guide.targetFloor then status:SetText("No required bosses left on this route.")
     elseif path and path.stairs == 2 then status:SetText("Climb the stairs to the Grand Ballroom")
     elseif path and path.stairs == 1 then status:SetText("Go down the stairs to the Gatehouse")
@@ -407,6 +424,7 @@ local function drawRoute(fi, x, y, inRange)
         elseif nextFloor.stairsUp == guide.floor then status:SetText("Take the stairs down to " .. nextFloor.name)
         else status:SetText("Continue to " .. nextFloor.name) end
     elseif guide.floor ~= guide.targetFloor then status:SetText("Target on " .. guide.map.floors[guide.targetFloor].name)
+    elseif destination then status:SetText(destination.hint)
     elseif not path then status:SetText("Waiting for player position")
     elseif guide:Entrance() then status:SetText("Click a skull to resume boss navigation.")
     else status:SetText("Left-click to route. Right-click for loot.") end
@@ -754,7 +772,9 @@ end
 
 -- The player can preview a map while indoor guidance is disabled.
 local function previewDifficulty(context, boss)
-    return guide:LiveDifficulty(context.map.name) or (boss.heroic and 2 or 1)
+    local live = guide:LiveDifficulty(context.map.name)
+    if live then return live end
+    return AzerothRouteLoot:PreviewDifficulty(context, boss)
 end
 
 function view:Preview(id, fi, redraw, restore)
@@ -929,7 +949,7 @@ function view:Refresh()
     if bounds then reset:Hide() else reset:Show() end
     if guide:CanReset() then reset:Enable() else reset:Disable() end
     heading:SetText(("%d / %d defeated"):format(done, total))
-    local target = guide:Entrance() and "Entrance" or (boss and boss[1])
+    local target = guide.exit and guide.exit.name or guide:Entrance() and "Entrance" or (boss and boss[1])
     local halfWidth = followButton:IsShown() and 140 or 189
     if returnButton:IsShown() then halfWidth = math.min(halfWidth, returnX - panel:GetWidth()/2 - 8) end
     objective:SetWidth(2 * math.max(80, halfWidth))

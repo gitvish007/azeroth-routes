@@ -184,10 +184,9 @@ maps releases the navigation data.
   unavailable. Values like 1.4k mean about 1,400. Before you target a
   boss, the guide estimates health and mana for your difficulty and raid
   size at default server rates. Live values take priority when available.
-• Right-click a skull or an X for tokens, quest items, rares, epics and
-  legendaries. Cloth, leather, mail, plate and other equipment come first.
-  Mounts, companions and recipes follow gear. Emblems, badges and
-  exchange tokens appear last.
+• Right-click a skull or an X for loot. Gear and other items come first,
+  then tokens, mounts and companions, quest items, recipes, currency and
+  trade goods. Marks show Token. Emblems and badges show Currency.
   A red right-click hint means no eligible loot.
 • In Wrath instances and Burning Crusade dungeons, loot opens for
   your current difficulty and raid size. Outdoor previews start on
@@ -198,10 +197,14 @@ maps releases the navigation data.
   Sanctum. Check both for 25-player Heroic. Ulduar hard-mode drops are
   listed under their raid size. Faction-specific gear carries a label.
 • Wrath and Burning Crusade dungeons have just the Heroic checkbox.
-  These filters only change the loot list. Your choices carry across
-  bosses and floors, even if you close and reopen loot. Zooming out,
-  switching instances or changing the actual raid size or difficulty
-  resets the filters.
+  Your choices carry across bosses and floors, even if you close and
+  reopen loot. Zooming out, switching instances or changing the actual
+  raid size or difficulty resets the filters.
+• Outside an instance, change the loot filters and hover over a skull
+  again to compare boss health. The mode appears beside the estimate.
+  In Icecrown, (10n) means 10-player Normal. Ulduar shows just the size,
+  like (10). Dungeons show (n) or (h) for Normal or Heroic where available.
+  Inside, the filters change loot only. Stats follow your actual run.
 • Scroll for more items. Hover for the full tooltip. The server may need
   a moment to send item details. Estimated drop rates show the chance of
   at least one copy from an eligible source at default AzerothCore rates.
@@ -212,11 +215,15 @@ maps releases the navigation data.
 • Ctrl-click gear to try it on. If the dressing room replaces the map,
   the loot list keeps its page and difficulty so you can try more items.
   Closing the dressing room closes the detached list.
-• The guide routes you to the entrance after you defeat the final boss
-  of your route or clear all non-quest bosses. In Ragefire Chasm, killing
-  Taragaman starts the return. Click a living boss to continue the run.
-  To leave early, click the emerald arch or use Entrance at the top on
-  floors without a portal. Hover over the arch to see Entrance 100yd.
+• After the final boss of your route or the last non-quest boss, follow
+  the nearest known usable exit. Hover over the emerald arch or tracker
+  for instructions. Some routes use a teleporter first. Where no shortcut
+  is mapped, the guide leads back to the entrance.
+  In Trial of the Crusader, follow Portal to Dalaran on The Icy Depths
+  after Anub'arak. Wait for Tirion to open the portal.
+  In Ragefire Chasm, Taragaman starts the return. Click a living boss to
+  continue exploring. To leave early, click the emerald arch or use
+  Entrance at the top on floors without a portal.
 • Look for a short gold hint on a skull or the tracker when a boss
   needs a key, an event or a special approach. For Jandice, take the side
   stairs down. Rattlegore's key opens the separate Viewing Room. These

@@ -1,7 +1,7 @@
 -- Run actual lockout and combat handlers without a WoW client or a UI.
 local root = arg[1] or 'AzerothRoutes/'
 for _, file in ipairs({'Data', 'DungeonRuns', 'InteriorData', 'IndoorTerrain', 'IndoorPaths',
-                       'FloorArt', 'TransitionData', 'WrathData', 'WrathEvents'}) do
+                       'FloorArt', 'TransitionData', 'WrathData', 'WrathEvents', 'IndoorFloors', 'IndoorRouting', 'IndoorExits'}) do
     dofile(root..file..'.lua')
 end
 local handlers, updates, positions = {}, 0, 0
@@ -126,14 +126,25 @@ assert(guide:CanReset())
 guide:ImportDefeats({'Eydis Darkbane'})
 target(34564)
 run = visit(649)
+guide:BindLockout('icy', 3600)
+guide:TargetEntrance()
+assert(not guide.exit and guide.targetFloor == 1)
 kill(34564)
 exact(run.done, 34797, 34780, 34781, 34497, 34564)
-assert(guide:Entrance())
+assert(guide:Entrance() and guide.exit.name == 'Portal to Dalaran' and guide.targetFloor == 2)
+run.entrance = 1 -- a visit saved by the previous automatic return
+loadGuide()
+guide:Location(saved, kind)
+assert(guide.targetFloor == 2 and guide.exit and not run.entrance)
+guide:BindLockout('another', 3600)
+assert(not guide.exit and guide:CanReset())
+guide:BindLockout('icy', 3600)
+assert(guide.targetFloor == 2 and guide.exit.name == 'Portal to Dalaran')
 
 -- The two Trials share a map file. The dungeon's random challenger, the
 -- Servants' Quarters and independent wings must stay unresolved.
 run = visit(650)
-assert(not handlers[yell])
+assert(not handlers[yell] and not guide.exit)
 kill(35451)
 exact(run.done, 35451, 34705)
 run = visit(532)

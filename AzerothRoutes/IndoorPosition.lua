@@ -255,7 +255,11 @@ local function onUpdate(_, elapsed)
     if s.elapsed >= .05 then
         local dt = s.elapsed
         s.elapsed = 0
+        local before = s.reliable and s.saved.floor
         sample(s, dt)
+        if before ~= 1 and s.saved.floor == 1 and s.reliable and AzerothRouteInstances and AzerothRouteInstances.exit then
+            AzerothRouteInstances:ReachedHub()
+        end
     end
 end
 

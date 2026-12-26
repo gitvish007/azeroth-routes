@@ -10,6 +10,7 @@ dofile(root..'TransitionData.lua')
 dofile(root..'IndoorTravel.lua')
 dofile(root..'IndoorPosition.lua')
 dofile(root..'IndoorRouting.lua')
+dofile(root..'IndoorExits.lua')
 local handlers = {}
 function CreateFrame()
     return {
@@ -116,7 +117,8 @@ for id, map in pairs(atlas) do
             assert(AzerothRouteDungeonRuns.IsCreditBoss(id, nextBoss), nextBoss[1])
         end
     end
-    assert(guide:Entrance() and guide.targetFloor == 1 and guide:ExitFloor() == 1, map.name)
+    local exitFloor = ({[36]=2, [429]=2, [532]=3, [554]=2, [585]=2})[id] or 1
+    assert(guide:Entrance() and guide.targetFloor == exitFloor and guide:ExitFloor() == 1, map.name)
     guide:Location(saved, nil)
 end
 assert(maps == 50 and floors == 113 and encounters == 364, 'incomplete catalog')
@@ -291,11 +293,12 @@ reload()
 assert(guide:Entrance() and not guide:CanReset())
 
 -- The final kill can be the first one observed after joining a party.
--- Connected wings share the original portal. Separate wings use their own.
+-- Connected exits compete by walking distance. A separate wing keeps
+-- its own portal, and manual return still remembers the entry used.
 for _, case in ipairs({
     {'Blackrock Spire', 'Lower Blackrock Spire', 9568, 1},
     {'Blackrock Spire', 'Upper Blackrock Spire', 10363, 1},
-    {'Maraudon', 'Maraudon Purple', 12201, 2},
+    {'Maraudon', 'Maraudon Purple', 12201, 1},
     {'Stratholme', 'Stratholme Service', 10440, 2},
     {'Scarlet Monastery', 'Scarlet Monastery Library', 6487, 2},
     {'Dire Maul', 'Dire Maul West', 11486, 3},

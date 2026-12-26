@@ -1,0 +1,1 @@
+After the final boss, the guide looks for the nearest usable exit it knows. In Trial of the Crusader, follow **Portal to Dalaran** on **The Icy Depths** and wait for Tirion to open it. Hover over the emerald arch or tracker for instructions. Where no shortcut is mapped, the guide leads back to the entrance. Click a living boss to keep exploring.

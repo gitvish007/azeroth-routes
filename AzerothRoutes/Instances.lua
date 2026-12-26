@@ -107,7 +107,7 @@ end
 -- corrections. A connected interior can also have another usable exit.
 function guide:ExitFloor()
     if not run then return end
-    return run.entrance or run.entryFloor or (self.map.floors[run.wing].entry and run.wing or 1)
+    return run.manualEntrance or run.entryFloor or (self.map.floors[run.wing].entry and run.wing or 1)
 end
 
 function guide:PlayerPosition()
@@ -144,7 +144,6 @@ local function setEntry(wing)
 end
 
 local function nextTarget(defeated)
-    if run.entrance then return run.entrance, 0 end
     local first, selected, final, last, remaining
     for fi, floor in ipairs(guide.map.floors) do
         local wing = wingFor(run.id, fi)
@@ -170,13 +169,23 @@ local function nextTarget(defeated)
     -- The finishing kill supersedes an earlier selection. A skull chosen
     -- afterwards stays selected until killed, even through a UI reload.
     local finishingKill = defeated and (defeated[final] or not remaining)
+    -- Older visits used the same field for an automatic return and a
+    -- manual one. Preserve an early return but recalculate a finished run.
+    if run.entrance then
+        if not run.done[final] then run.manualEntrance = run.entrance end
+        run.entrance = nil
+    end
+    if finishingKill then run.manualEntrance = nil end
+    if run.manualEntrance then return run.manualEntrance, 0 end
     if selected and not finishingKill then
         return selected.floor, selected.index, selected.boss
     end
     run.selected = nil
     if not remaining or run.done[final] then
-        run.entrance = guide:ExitFloor()
-        return run.entrance, 0
+        -- Keep automatic exits separate from an explicit entrance click.
+        -- Re-evaluate from confirmed kills on reload or lockout change.
+        local fi, exit = AzerothRouteChooseExit(run, final, encounters[final], guide:ExitFloor())
+        return fi, 0, nil, exit
     end
     if first then return first.floor, first.index, first.boss end
 end
@@ -255,11 +264,18 @@ local function confirm(key)
 end
 
 local function refresh(focus, defeated)
-    guide.targetFloor, guide.targetIndex, guide.boss = nextTarget(defeated)
+    guide.targetFloor, guide.targetIndex, guide.boss, guide.exit = nextTarget(defeated)
     if focus and guide.targetFloor then guide.floor = guide.targetFloor end
     rememberProgress()
     AzerothRoutePointer:Instance(guide, settings.enabled)
     AzerothRouteInstanceMap:Refresh()
+end
+
+-- Return orbs and teleporters are only the first step out of some raids.
+function guide:ReachedHub()
+    if self.exit and self.exit.hub then
+        refresh(true)
+    end
 end
 
 -- The saved-instance list contains a stable identity even on clients
@@ -273,7 +289,7 @@ function guide:BindLockout(key, reset)
         -- A relog or a reset can replace the save without an outdoor event.
         if expired then cache[run.lockID] = nil end
         run.lockID, run.lockExpires = nil, nil
-        run.done, run.kills, run.selected, run.entrance, engaged = {}, {}, nil, nil, {}
+        run.done, run.kills, run.selected, run.manualEntrance, engaged = {}, {}, nil, nil, {}
         changed = true
     end
     if not key then
@@ -297,7 +313,7 @@ function guide:BindLockout(key, reset)
             changed = true
         end
     end
-    if not run.selected and not run.entrance and encounters[record.selected] and not run.done[record.selected] then
+    if not run.selected and not run.manualEntrance and encounters[record.selected] and not run.done[record.selected] then
         run.selected, changed = record.selected, true
     end
     if changed then refresh(true) else rememberProgress() end
@@ -305,7 +321,7 @@ end
 
 function guide:Reset()
     if not self:CanReset() then return end
-    run.done, run.kills, run.selected, run.entrance, engaged = {}, {}, nil, nil, {}
+    run.done, run.kills, run.selected, run.manualEntrance, engaged = {}, {}, nil, nil, {}
     setEntry(run.wing)
     self.floor = run.wing
     refresh(true)
@@ -329,7 +345,7 @@ function guide:Location(saved, kind, stop)
         AzerothRouteInstanceMap:Close()
         AzerothRoutePointer:Instance(nil, false)
         AzerothRouteReleaseEncounters(self.map)
-        self.id, self.map, self.boss, self.floor, self.targetFloor, self.targetIndex = nil, nil, nil, nil, nil, nil
+        self.id, self.map, self.boss, self.floor, self.targetFloor, self.targetIndex, self.exit = nil, nil, nil, nil, nil, nil, nil
         run, encounters, engaged, settings, lockout = nil, nil, nil, nil, nil
     end
     if not id then
@@ -410,7 +426,7 @@ function guide:Target(fi, bi)
     local boss = floor and floor.bosses[bi]
     if not boss or not self:Available(boss) or self:Done(boss) then return end
     selectWing(fi)
-    run.entrance = nil
+    run.manualEntrance = nil
     run.selected = boss[5][1]
     refresh(true)
 end
@@ -419,7 +435,7 @@ function guide:TargetEntrance(fi)
     fi = fi or self:ExitFloor()
     local floor = run and self.map.floors[fi]
     if not floor or not floor.entry or not AzerothRouteIndoorFloors.Connected(run.id, run.wing, fi) then return end
-    run.selected, run.entrance = nil, fi
+    run.selected, run.manualEntrance = nil, fi
     refresh(true)
 end
 
@@ -598,7 +614,11 @@ local function measure(targetFloor, index)
     local floor = run and guide.map.floors[targetFloor]
     if not floor then return end
     local x, y, levels
-    if index == 0 then
+    local exit = index == 0 and guide.exit and guide.exit.floor == targetFloor and guide.exit or nil
+    if exit then
+        if not exit.anchor then return end
+        x, y = exit.x, exit.y
+    elseif index == 0 then
         if not floor.entry then return end
         x, y = floor.entry[1], floor.entry[2]
     else
@@ -621,19 +641,20 @@ local function measure(targetFloor, index)
     -- Start matching just before entering the 20-yard overlap, even
     -- with the map closed. Ordinary same-floor bearings stay inexpensive.
     local stacked = levels and distance <= 30
-    if fi ~= targetFloor or stairs or crossing or stacked then
+    if exit or fi ~= targetFloor or stairs or crossing or stacked then
         -- Room labels can change halfway up the Gatehouse stairs. Keep
         -- guiding along the stair until we actually reach the landing.
         local here = guide.map.floors[fi]
-        local tracking = (stairs or stacked) and targetFloor == guide.targetFloor and index == guide.targetIndex
+        local tracking = (exit or stairs or stacked) and targetFloor == guide.targetFloor and index == guide.targetIndex
         local px, py = (here.west - west) / here.size, (here.north - north) / here.size
         local inRange
         if tracking then inRange = guide:TargetInRange(fi, px, py) end
         local remaining, landing, dx, dy, cue = routing.Distance(run.id, fi, px, py,
-            targetFloor, index, tracking and position.Trail() or nil, inRange)
+            targetFloor, index, tracking and position.Trail() or nil, inRange, exit)
         level = cue
         if level == "Check level" and distance <= routing.skullRadius then return nil, nil, nil, nil, level end
-        if fi ~= targetFloor or landing or dx then yards = remaining end
+        if exit or fi ~= targetFloor or landing or dx then yards = remaining end
+        if exit and not remaining then return end
         -- A destination above us can be close in XY while the next
         -- bend is still a long walk away.
         if dx and (dx~=0 or dy~=0) then east,south,distance = dx,dy,remaining end
@@ -648,6 +669,7 @@ end
 
 function guide:Direction()
     if not run or not self.targetFloor then return nil, "Open the map to review this run." end
+    if self.exit and not self.exit.anchor then return nil, self.exit.hint end
     local yards, east, south, distance, level = measure(self.targetFloor, self.targetIndex)
     if level == "Check level" then return nil, AzerothRouteIndoorRouting.levelWarning end
     local label = level or self:FloorLabel(self.targetFloor)

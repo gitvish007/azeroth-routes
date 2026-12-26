@@ -202,4 +202,32 @@ fallback('achievement_dungeon_hordeairship')
 id, hp = 39168, 88888888
 assert(hover(631, 4, 'The Lich King'):find('Health  88.9m',1,true) and box.icon.texture == 'focus')
 assert(not hover(599, 1, 'Tribunal of the Ages'):find('Health') and not box.visible)
+
+-- Preview a boss before opening loot. A live unit of the same name/ID
+-- must not replace the health estimate for the labelled preview mode.
+dofile(root..'LootData.lua')
+dofile(root..'Loot.lua')
+function AzerothRouteLoadLootData() error('hovering a skull loaded loot') end
+function guide:Difficulty(boss) return AzerothRouteLoot:PreviewDifficulty(self, boss) end
+id = 38296
+assert(hover(631, 1, 'Lord Marrowgar'):find('Health  7m (10n)', 1, true))
+line = hover(631, 1, 'Lady Deathwhisper')
+assert(line:find('Health  3.3m (10n)', 1, true) and line:find('Mana  3.3m', 1, true))
+local _, labels = hover(649, 1, "Twin Val'kyr"):gsub('%(10n%)', '')
+assert(labels == 2)
+assert(hover(603, 1, 'Flame Leviathan'):find(' (10)', 1, true))
+assert(hover(249, 1, 'Onyxia'):find(' (10)', 1, true))
+assert(hover(543, 1, omor):find('Health  59.8k (n)', 1, true))
+assert(hover(574, 1, 'Prince Keleseth'):find('Health  192.2k (n)', 1, true))
+assert(hover(556, 1, 'Anzu'):find(' (h)', 1, true))
+assert(hover(604, 1, 'Eck the Ferocious'):find(' (h)', 1, true))
+assert(hover(389, 1, 'Jergosh the Invoker'):find('Health  1.4k|r', 1, true))
+local expected = {n=32, ['10']=6, ['10n']=3, fixed=33}
+for mapID, map in pairs(AzerothRouteInteriors) do
+    local mode, label = AzerothRouteLoot:PreviewDifficulty({id=mapID, map=map}, {})
+    assert(mode == 1)
+    label = label or 'fixed'
+    expected[label] = expected[label] - 1
+end
+for label, count in pairs(expected) do assert(count == 0, label) end
 print('Passed cached and live portraits, missing models, Heroic variants and paired encounters.')

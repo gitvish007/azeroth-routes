@@ -3,7 +3,7 @@ local root = arg[1] or "AzerothRoutes/"
 for _, file in ipairs({
     'Data', 'DungeonRuns', 'InteriorData', 'IndoorTerrain', 'IndoorFloors', 'TransitionData',
     'IndoorTravel', 'IndoorPosition', 'IndoorPaths', 'IndoorRouting', 'FloorArt', 'WrathData',
-    'WrathEvents', 'Instances', 'LootData', 'Loot',
+    'WrathEvents', 'IndoorExits', 'Instances', 'LootData', 'Loot',
 }) do
     dofile(root..file..'.lua')
 end
@@ -228,6 +228,24 @@ local function check(id, map)
         end
     end
     assert(not next(keys), 'unmapped loot encounter: '..map.name)
+    -- The last room has a one-way transfer. A real position change,
+    -- rather than browsing another floor, should advance the return.
+    local via = ({[533]="Orb of Naxxramas", [603]="Ulduar Teleporter", [631]="Leave the Frozen Throne"})[id]
+    if via then
+        local first, last = map.floors[1], map.floors[#map.floors]
+        local final = last.bosses[#last.bosses]
+        replay(id, #map.floors, last, final)
+        guide:ImportDefeats({final[1]})
+        assert(guide.exit and guide.exit.name == via, map.name)
+        if id == 631 then assert(not guide:Direction() and not guide.exit.anchor) end
+        -- Return positions of spells 72613, 64014 and 70781.
+        local n, w = unpack(({[533]={3038.98,-3434.47}, [603]={-706.122,-92.602}, [631]={-17.0711,2211.47}})[id])
+        replay(id, 1, first, {"Return", nil, (first.west-w)/first.size, (first.north-n)/first.size, {0}})
+        assert(guide:Entrance() and guide.targetFloor == 1, map.name)
+        if id == 533 then assert(guide.exit and guide.exit.anchor == 634, 'north portal from the orb')
+        elseif id == 603 then assert(guide.exit and guide.exit.name == 'Portal to Dalaran', map.name)
+        else assert(not guide.exit, 'the entrance is closer from this landing') end
+    end
     guide:Location(saved)
     maps = maps + 1
 end

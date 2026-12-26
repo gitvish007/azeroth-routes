@@ -1,0 +1,1 @@
+When you preview an instance from outside, the boss tooltip shows the mode beside health. For example, `(10n)` means 10-player Normal in Icecrown Citadel, `(10)` means 10-player in Ulduar and `(h)` means Heroic in a dungeon. Change the loot filters and hover again to compare estimates. Inside the instance, boss health still follows your actual difficulty.

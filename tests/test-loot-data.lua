@@ -48,8 +48,9 @@ assert(not loot:ItemInfo(1) and not loot:ItemInfo(14140))
 local seen, used, count, pins, modes, active = {}, {}, 0, 0, 0, 0
 local rank = {}
 for index, category in ipairs({'Cloth','Leather','Mail','Plate','Back','Neck',
-    'Finger','Trinket','Shield','Held In Off-hand','Relic','Weapon','Ammo','Bag','Mount',
-    'Companion','Recipe','Quest Item','Gem','Trade Goods','Consumable','Miscellaneous','Token'}) do
+    'Finger','Trinket','Shield','Held In Off-hand','Relic','Weapon','Ammo','Bag',
+    'Gem','Consumable','Miscellaneous','Token','Mount','Companion','Quest Item',
+    'Recipe','Currency','Trade Goods'}) do
     rank[category] = index
 end
 local function checkTable(list)
@@ -63,7 +64,8 @@ local function checkTable(list)
         assert(lo and lo > 0 and lo <= 100 and (not hi or (lo < hi and hi <= 100)), rate)
         local row = assert(items[item], item)
         assert(row[1] ~= '' and row[2] >= 0 and row[2] <= 7 and row[3] ~= '')
-        assert((row[2] >= 3 and row[2] <= 5) or row[3] == 'Token' or row[3] == 'Quest Item', item)
+        assert((row[2] >= 3 and row[2] <= 5) or row[3] == 'Token' or row[3] == 'Currency'
+            or row[3] == 'Quest Item', item)
         local slot, kind = row[3]:match('^([^,]+), (.+)$')
         local current = rank[kind] or rank[slot] or rank[row[3]] or rank.Weapon
         assert(current >= previous, 'out of order: '..item..' '..row[3])
@@ -114,18 +116,19 @@ end
 for npc in pairs(bosses) do assert(seen[npc], npc); count = count + 1 end
 assert(pins == 364 and active == 361 and count == 395 and modes == 61)
 local function inventoryCounts()
-    local inventory, tokens, quests, legendary = 0, 0, 0, 0
+    local inventory, tokens, currencies, quests, legendary = 0, 0, 0, 0, 0
     for id in pairs(used) do
         local row = items[id]
         inventory = inventory + 1
         if row[3] == 'Token' then tokens = tokens + 1 end
+        if row[3] == 'Currency' then currencies = currencies + 1 end
         if row[3] == 'Quest Item' then quests = quests + 1 end
         if row[2] == 5 then legendary = legendary + 1 end
     end
-    return inventory, tokens, quests, legendary
+    return inventory, tokens, currencies, quests, legendary
 end
-local inventory, tokens, quests, legendary = inventoryCounts()
-assert(inventory == 3174 and tokens == 88 and quests == 233 and legendary == 6)
+local inventory, tokens, currencies, quests, legendary = inventoryCounts()
+assert(inventory == 3174 and tokens == 86 and currencies == 2 and quests == 233 and legendary == 6)
 
 -- Native Wrath maps include the Culling in Kalimdor. Onyxia already
 -- has an atlas pin. Ulduar hard modes stay within each raid size.
@@ -178,8 +181,8 @@ assert(next(expected) == nil, next(expected))
 assert(wrathMaps == 24 and wrathBosses == 125 and wrathTables == 290)
 for npc, encoded in pairs(packed.bosses) do assert(seen[npc] and type(encoded) == 'string', npc) end
 for id in pairs(items) do assert(used[id], id) end
-inventory, tokens, quests, legendary = inventoryCounts()
-assert(inventory == 6825 and tokens == 162 and quests == 275 and legendary == 9)
+inventory, tokens, currencies, quests, legendary = inventoryCounts()
+assert(inventory == 6825 and tokens == 157 and currencies == 5 and quests == 275 and legendary == 9)
 -- A single item's odds are scoped to a boss and difficulty. Repeated
 -- equipment rolls, a conditional chest and quest loot carry distinct odds.
 assert(bosses[16152].normal.rates[30480] == '1%')
@@ -244,7 +247,8 @@ assert(has(9039,'normal',11922) and has(12018,'normal',18646))
 assert(has(10184,'normal',49308) and not has(10184,'heroic',49308))
 assert(has(10184,'heroic',49490) and not has(10184,'normal',49490))
 -- Vendor exchanges, currency, raid armor and quest-based exchange tokens.
-for _, id in ipairs({29434,47241,28558,29753,21229}) do assert(items[id][3] == 'Token', id) end
+for _, id in ipairs({28558,29753,21229,52025,52026,52027}) do assert(items[id][3] == 'Token', id) end
+for _, id in ipairs({29434,43228,44990,47241,49426}) do assert(items[id][3] == 'Currency', id) end
 -- Keep both identically named Warglaives together and distinguish the slots.
 assert(has(22917,'normal',32837) and has(22917,'normal',32838))
 assert(items[32837][2] == 5 and items[32837][3] == 'Main Hand, Sword')
@@ -253,26 +257,37 @@ assert(table.concat(bosses[22917].normal,' '):find('32837 32838'))
 assert(has(25315,'normal',34334) and has(11502,'normal',17204))
 for _, id in ipairs({18563,18564}) do assert(items[id][3] == 'Quest Item', id) end
 for _, id in ipairs({2589,1179}) do assert(not items[id], id) end
--- Lady Vashj keeps armor order, with the badge and helmets at the end.
+-- Lady Vashj's helmets precede her vial, recipes, badge and Nether Vortex.
 local vashj = bosses[21212].normal
-assert(#vashj == 35 and table.concat(vashj,' ',32) == '29434 30242 30243 30244')
+assert(#vashj == 35 and table.concat(vashj,' ',13,17) == '30242 30243 30244 29906 30280')
+assert(table.concat(vashj,' ',33) == '23884 29434 30183')
 assert(items[vashj[1]][3] == 'Chest, Cloth' and items[vashj[5]][3] == 'Hands, Plate')
 -- These encounters used to fill the entire eight-row first page with tokens.
 local twins = AzerothRouteLoadLootData({25165,25166}, 'normal')
 local gluth = bosses[15932]['25']
 for _, list in ipairs({bosses[11380].normal, twins, bosses[15932].normal, gluth}) do
-    for i = 1, 8 do
-        assert(items[list[i]][3] ~= 'Token' and items[list[#list-i+1]][3] == 'Token')
+    local count = 0
+    for i, id in ipairs(list) do
+        if items[id][3] == 'Token' then assert(i > 8); count = count + 1 end
     end
+    assert(count >= 8)
 end
 -- Rates stay with their item, including shared loot, tier tokens and emblems.
 assert(twins[1] == 34210 and twins.rates[34210] == '22.22%v' and twins.rates[29434] == '100%v')
 assert(gluth[1] == 40198 and gluth.rates[40198] == '1.22%')
 assert(gluth.rates[40625] == '20.99%' and gluth.rates[47241] == '100%')
 local lichKing = bosses[36597]['25H']
-assert(table.concat(lichKing,' ',#lichKing-6) == '52027 52030 49426 52026 52029 52025 52028')
+assert(table.concat(lichKing,' ',10) == '52027 52030 52026 52029 52025 52028 50818 50274 51315 49426 49908')
+assert(items[50818][3] == 'Mount' and items[49908][3] == 'Trade Goods')
 assert(lichKing.rates[49426] == '100%' and lichKing.rates[52030] == '33.33%')
+-- Deathbringer Saurfang, 25 Normal. All three marks fit on page one.
+-- Page two shows the quest shard, Emblem of Frost and Primordial Saronite.
+local saurfang = bosses[37813]['25']
+assert(table.concat(saurfang,' ',6) == '52027 52026 52025 50274 49426 49908')
+assert(saurfang.rates[52026] == '55.56%c' and saurfang.rates[50274] == '38%cq')
+assert(saurfang.rates[49426] == '100%c' and saurfang.rates[49908] == '20%c')
 assert(items[32458][3] == 'Mount' and has(19622,'normal',32458) and has(19622,'normal',30280))
 print(('Verified %d/%d loot markers, %d NPCs, %d alternate or Heroic tables.'):format(active,pins,count,modes))
 print(('Verified %d Wrath maps, %d encounters and %d loot tables.'):format(wrathMaps,wrathBosses,wrathTables))
-print(('Catalog has %d items (%d tokens, %d quest items, %d legendary).'):format(inventory,tokens,quests,legendary))
+print(('Catalog has %d items (%d tokens, %d currencies, %d quest items, %d legendary).'):format(
+    inventory,tokens,currencies,quests,legendary))

@@ -18,9 +18,27 @@ function loot:HasLoot(encounter)
 end
 
 local function atlasKind(id, map)
+    local packed = data.wrath[map.name]
+    if packed then return packed:sub(1, 1) end
     if id == 249 then return "R" end -- Onyxia has two sizes, no Heroic toggle.
     if next(map.variants) then return "D" end
     return "fixed"
+end
+
+-- Use the preview's last loot choice without opening a list or reading
+-- item data. The second result labels the matching creature template.
+function loot:PreviewDifficulty(context, boss)
+    local category = atlasKind(context.id, context.map)
+    if category == "fixed" then return 1 end
+    local selected = filterInstance == (context.map.name or context.id) and not filterDifficulty and difficulty
+    if category == "D" then
+        if boss.heroic or selected == "heroic" then return 2, "h" end
+        return 1, "n"
+    end
+    if selected == "25H" then return 4, "25h" end
+    if selected == "10H" then return 3, "10h" end
+    if selected == "25" then return 2, category == "H" and "25n" or "25" end
+    return 1, category == "H" and "10n" or "10"
 end
 
 function loot:CanBrowse(name)
@@ -531,9 +549,8 @@ end
 function loot:Open(panel, guide, encounter, pin)
     if not self:HasLoot(encounter) then return false end
     local map = guide.map
-    local packed = data.wrath[map.name]
-    local category = packed and packed:sub(1, 1) or atlasKind(guide.id, map)
-    if packed and #encounter[5] > 1 then
+    local category = atlasKind(guide.id, map)
+    if data.wrath[map.name] and #encounter[5] > 1 then
         -- Wrath combines all members under the first NPC in the catalog.
         encounter = {encounter[1], [5]={encounter[5][1]}, heroic=encounter.heroic}
     end

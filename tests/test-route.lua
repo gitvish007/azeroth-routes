@@ -1726,6 +1726,44 @@ do
                 for level, displayed in pairs(map.native) do checkOverlay(id, map, level, displayed) end
                 if id == 533 then checkOverlay(id, map, 5, {1,2,3,4}) end
                 if id == 595 then checkOverlay(id, map, 0, 1) end
+                if id == 649 then
+                    floor = 2
+                    local getPosition, b = GetPlayerMapPosition, map.bounds[2]
+                    function GetPlayerMapPosition() return (b[1]-133.42)/b[3], (b[2]-785.91)/b[4] end
+                    sampler.scripts.OnUpdate(sampler, .1)
+                    fire('WORLD_MAP_UPDATE')
+                    assert(not portal:IsVisible() and guide.boss[1] == "Anub'arak")
+                    kill(34564)
+                    pointerIs('Portal to Dalaran')
+                    assert(guide.targetFloor == 2 and portal:IsVisible() and portal.selected:IsVisible())
+                    assert(math.abs(guide:Distance(2, 0) - 120) < 2)
+                    assert(math.abs(portal.x-(b[1]-134.57)*1002/b[3]) < .1)
+                    assert(math.abs(portal.y-(b[2]-668.15)*668/b[4]) < .1)
+                    portal.scripts.OnEnter(portal)
+                    assert(table.concat(GameTooltip.lines):find('Portal to Dalaran', 1, true))
+                    click(portal)
+                    assert(guide.targetFloor == 2 and not guide.boss)
+                    assert(pin("Anub'arak").icon.raidIcon == 7)
+                    -- The arena is still browsable after the floor collapses.
+                    -- Its entrance must not be highlighted as the way out.
+                    floor = 1
+                    function GetPlayerMapPosition() return 0, 0 end
+                    fire('WORLD_MAP_UPDATE')
+                    pointerIs('Portal to Dalaran')
+                    assert(guide.targetFloor == 2 and not portal.selected:IsVisible())
+                    local hint
+                    for _, o in ipairs(objects) do
+                        if o.textValue == 'Portal to Dalaran on The Icy Depths' then hint = o end
+                        assert(o.parent ~= plan or o.layer ~= 'ARTWORK' or not o:IsVisible(), 'route on the wrong floor')
+                    end
+                    assert(hint and hint:IsVisible(), 'missing lower-floor portal hint')
+                    floor = 2
+                    function GetPlayerMapPosition() return (b[1]-134.57)/b[3], (b[2]-668.15)/b[4] end
+                    sampler.scripts.OnUpdate(sampler, .1)
+                    fire('WORLD_MAP_UPDATE')
+                    assert(guide:Distance(2, 0) == 0, 'no detour at the web door')
+                    GetPlayerMapPosition = getPosition
+                end
                 local before = guide.boss
                 floor = 99
                 fire('WORLD_MAP_UPDATE')
@@ -1886,12 +1924,18 @@ do
                         if id == 631 then
                             assert(math.abs(pin('Lord Marrowgar').x/1002-.390) < .002)
                             assert(math.abs(pin('Lord Marrowgar').y/668-.598) < .002)
+                            local marrowgar = pin('Lord Marrowgar')
+                            marrowgar.scripts.OnEnter(marrowgar)
+                            assert(table.concat(GameTooltip.lines):find('Health  7m (10n)', 1, true))
                             click(pin('Lord Marrowgar'), 'RightButton')
                             assert(large:IsVisible() and heroic:IsVisible())
                             large:SetChecked(true)
                             heroic:SetChecked(true)
                             click(heroic)
                             AzerothRouteLoot:Close()
+                            local lady = pin('Lady Deathwhisper')
+                            lady.scripts.OnEnter(lady)
+                            assert(table.concat(GameTooltip.lines):find('Health  26.8m (25h)', 1, true))
                             click(pin('Lady Deathwhisper'), 'RightButton')
                             assert(large:GetChecked() and heroic:GetChecked())
                             floor = 8

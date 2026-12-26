@@ -32,7 +32,7 @@ local function amount(n)
     return ("%.1f"):format(math.floor(n * 10 / scale + .5) / 10):gsub("%.0$", "") .. unit
 end
 
-local function values(tip, row, unit)
+local function values(tip, row, unit, label)
     -- Some servers return a percentage for unseen units. Never substitute
     -- a normalized maximum of 100 for a boss's actual pool.
     local hp = unit and UnitHealthMax and UnitHealthMax(unit)
@@ -45,7 +45,8 @@ local function values(tip, row, unit)
         if mana and mana <= 100 then mana = nil end
     end
     if row[4] then tip:AddLine(row[4], 1, .86, .58, true) end
-    local line = "|cff80ed98Health  " .. amount(hp or row[1]) .. "|r"
+    local suffix = label and (" (" .. label .. ")") or ""
+    local line = "|cff80ed98Health  " .. amount(hp or row[1]) .. suffix .. "|r"
     if mana or hasMana then
         line = line .. "    |cff81caffMana  " .. amount(mana or row[2]) .. "|r"
     end
@@ -171,7 +172,7 @@ function info.Add(tip, guide, boss)
     end
     if boss.access then tip:AddLine(boss[2], 1, .84, .44, true) end
     local face, liveUnit, variant, reference
-    local mode = guide:Difficulty(boss)
+    local mode, label = guide:Difficulty(boss)
     for _, npc in ipairs(boss[5]) do
         local row = info.Lookup(npc)
         if row then
@@ -179,11 +180,12 @@ function info.Add(tip, guide, boss)
             -- raid encounters share one template per size across modes.
             local alternate = mode == 2 and row[3] or mode == 3 and row.heroic10
                 or mode == 4 and (row.heroic25 or row[3])
-            local unit = findUnit(guide.map, npc)
+            local unit
+            if not label then unit = findUnit(guide.map, npc) end
             if not face or (unit and not liveUnit) then
                 face, liveUnit, variant, reference = npc, unit, alternate, row
             end
-            values(tip, alternate and info.Lookup(alternate) or row, unit)
+            values(tip, alternate and info.Lookup(alternate) or row, unit, label)
         end
     end
     if face then portrait(tip, face, liveUnit, variant, reference) end

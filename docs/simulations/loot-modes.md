@@ -20,6 +20,10 @@ python3 -m unittest discover -s tests -p test_loot_rates.py
 - [Options](../../tests/test-options.lua) checks that browsing leaves the saved destination and credit alone. [Map events](../../tests/test-route.lua) open the loot window on each built-in map, change pins in Icecrown Citadel, switch bosses in a live Halls of Stone visit and check both zoom-out paths. Trial of the Champion and Trial of the Crusader share a map filename. Test their adjacent area IDs with the two client offsets. Simulate a login inside the instance with outdoor navigation suspended.
 - [Probability estimates](../../tests/test_loot_rates.py) check grouped draws and conditional references. For a new encounter, check a specific item against the pinned sources and assert its presence and absence in the relevant lists. Never infer drop rates from a single recording.
 
+## Outdoor health previews
+
+Open Icecrown Citadel from outside. Lord Marrowgar starts at `7m (10n)`. Check **25-player** and **Heroic**, close loot and hover over Lady Deathwhisper. Her health should read `26.8m (25h)`. Zoom out and reopen the preview to check the reset. Ulduar shows only the raid size. Hellfire Ramparts shows `(n)` or `(h)`. Fixed-mode instances have no suffix. Repeat inside an instance and confirm that changing loot leaves the live stats alone.
+
 ## Live difficulty
 
 Follow the [3.3.5 minimap's difficulty indicator](https://github.com/tekkub/wow-ui-source/blob/3.3.5/FrameXML/Minimap.lua#L458-L488). The [catalog replay](../../tests/test-wrath-paths.lua) checks the active mode for each of 32 dungeons and 9 raids with no active route. The simulated Icecrown visit starts with a 10-player save at difficulty 1. The separate dynamic mode is 1 for Heroic. [Map events](../../tests/test-route.lua) exercises the real tooltip and loot window before a target exists.
@@ -48,9 +52,13 @@ Start with **Boss loot** in `/aroute options` or on a Wrath map. In The Ruby San
 
 Switch bosses with both boxes checked. The selected mode should stay visible. Close loot and right-click another skull in the same instance. Both boxes should stay checked. Switch floors and repeat. Return to **World map**, reopen the preview and check that 10 Normal is selected. Repeat using Shift-middle-click for the built-in map, then zoom out. Onyxia should only offer the size checkbox. The Nexus and Sethekk Halls should only offer Heroic. Choose Anzu on Normal to see the Heroic-only message, then check Heroic for the mount. Verify that a fullscreen map, a windowed map and the standalone options window all allow boss selection. The simulator cannot check real frame stacking, texture rendering or a realm’s drop settings.
 
-## Token ordering
+## Loot order and currency labels
 
-The [generator](../../tools/build-loot.py) places emblems, badges and exchange tokens at the end before it packs the items and chances. [Catalog tests](../../tests/test-loot-data.lua) check the first eight items for Gluth and the Eredar Twins, along with token rates for the Lich King. When comparing the new catalog with snapshot.25, all 11,383 item and rate pairs across 758 nonempty lists matched. Only the order of rewards changed in 450 lists.
+The [generator](../../tools/build-loot.py) checks `CurrencyTypes.dbc` before vendor costs. That keeps emblems and badges separate from exchange tokens even when a vendor accepts both. It packs items and their drop rates in the same order so an empty client cache cannot change the pages.
+
+Open Deathbringer Saurfang in Icecrown Citadel on 25-player Normal. The first page should show five pieces of gear and all three Marks of Sanctification labeled **Token**. The second page should show Shadowfrost Shard, Emblem of Frost labeled **Currency** and Primordial Saronite labeled **Trade Goods**, in that order.
+
+The [catalog replay](../../tests/test-loot-data.lua) checks that case, the mount and quest items after the Lich King’s marks, and Lady Vashj’s recipes before the Badge of Justice. Compared with snapshot.28, 296 of 758 nonempty lists changed order. All 11,383 item and rate pairs matched within their original encounter and mode.
 
 ## Snapshot.24 measurements
 

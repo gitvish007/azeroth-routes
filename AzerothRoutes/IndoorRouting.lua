@@ -22,8 +22,8 @@ local function close(g, fi, x, y, tx, ty)
     return ((tx-x)^2 + (ty-y)^2) * g.map.floors[fi].size^2 <= nearbyYards^2
 end
 
-local function graph(id, track)
-    if active and active.id == id then return active end
+local function graph(id, track, exit)
+    if active and active.id == id and (active.exit == exit or (not track and not exit)) then return active end
     local map, data = AzerothRouteInteriors[id], AzerothRouteLoadIndoorPaths(id)
     -- Once the graph is linked it needs only target and stair indices. Do not
     -- retain a second copy of the node coordinates and connection lists.
@@ -63,11 +63,40 @@ local function graph(id, track)
             end
         end
     end
+    -- Extend just the active return route. Keep the original entrance,
+    -- boss targets and generated node numbers intact. Adding the bends
+    -- as walkable links lets the player join midway along an exit tunnel.
+    if exit then
+        local fi, last = exit.floor, exit.anchor
+        local f, list = map.floors[fi], g.floors[fi]
+        if not list or not g.nodes[last] or g.nodes[last].fi ~= fi then return end
+        -- The loader returns fresh scratch arrays. Split a corridor at
+        -- its exit so approaching from either end uses the nearer half.
+        local links = data.links
+        if exit.through then
+            for i = 1, #links, 2 do
+                local a, b = links[i], links[i+1]
+                if (a == last and b == exit.through) or (b == last and a == exit.through) then
+                    table.remove(links, i+1)
+                    table.remove(links, i)
+                    break
+                end
+            end
+        end
+        for i = 1, #exit, 2 do
+            local node = {fi=fi, x=(f.west-exit[i+1])/f.size, y=(f.north-exit[i])/f.size, cost=math.huge}
+            g.nodes[#g.nodes+1], list[#list+1] = node, node
+            links[#links+1], links[#links+2] = last, #g.nodes
+            last = #g.nodes
+        end
+        if exit.through then links[#links+1], links[#links+2] = last, exit.through end
+        g.exit, g.exitNode = exit, g.nodes[last]
+    end
     connect(data.links)
     connect(data.transfers, "transfer")
     connect(data.gaps, "gap")
     -- An unrelated distance lookup must not evict the visible route.
-    if track or not active or not active.last then active = g end
+    if exit or track or not active or not active.last then active = g end
     return g
 end
 
@@ -350,15 +379,19 @@ end
 
 -- The map and the tracker use the same projection onto the graph. Cache the
 -- join so turning in place never has to rescan every segment on this floor.
-local function approach(id, fi, x, y, targetFloor, targetIndex, track, trail)
+local function approach(id, fi, x, y, targetFloor, targetIndex, track, trail, exit)
     if not fi or not x or not y or not targetFloor or not targetIndex then return end
-    local g = graph(id, track)
+    local g = graph(id, track, exit)
+    if not g then return end
     local floor = g.map.floors[targetFloor]
     if not floor or not g.floors[fi] then return end
     -- Index zero is the portal. Every physical entrance already has a
     -- graph node, including the distinct portals of multi-wing instances.
     local target, tx, ty, levels
-    if targetIndex == 0 then
+    if exit then
+        target = g.exitNode
+        tx, ty = target.x, target.y
+    elseif targetIndex == 0 then
         if not floor.entry then return end
         target = g.nodes[g.entries[targetFloor]]
         tx, ty = floor.entry[1], floor.entry[2]
@@ -435,8 +468,8 @@ end
 -- The graph's costs are horizontal yards, including between landings.
 -- A gap has an artificial pathfinding penalty, and lift travel is unknown.
 -- Reject both before displaying a distance. No need to allocate route legs.
-function routing.Distance(id, fi, x, y, targetFloor, targetIndex, trail, inRange)
-    local g, last, tx, ty = approach(id, fi, x, y, targetFloor, targetIndex, trail ~= nil, trail)
+function routing.Distance(id, fi, x, y, targetFloor, targetIndex, trail, inRange, exit)
+    local g, last, tx, ty = approach(id, fi, x, y, targetFloor, targetIndex, trail ~= nil, trail, exit)
     if not g then return end
     local level, dx, dy, direct = levelCue(g, last, tx, ty, inRange, targetIndex)
     if not g.start or not g.start.walkable or offRoute(g) or last > 10 then
@@ -445,6 +478,16 @@ function routing.Distance(id, fi, x, y, targetFloor, targetIndex, trail, inRange
     local node = g.start
     local partial = g.edge and (node == g.edge.a and g.t or 1-g.t) * g.edge.cost or 0
     if direct then return direct end
+    -- Follow turns in the exit tunnel even when the door and the player
+    -- are on the same floor. Skip corners within a couple of steps.
+    if exit and not g.stairDistance and not g.lane then
+        local aim, scale = node, g.map.floors[fi].size
+        while aim and aim.fi == fi do
+            dx, dy = (aim.x-x)*scale, (aim.y-y)*scale
+            if dx*dx+dy*dy >= 4 or not aim.next then break end
+            aim = aim.next
+        end
+    end
     return g.offset + (g.stairDistance or g.walk or partial) + node.cost + last,
            g.stairDistance and node.fi, g.east or dx, g.south or dy, level
 end
@@ -467,8 +510,8 @@ end
 
 -- Legs use floor-local coordinates. Never draw a straight line from a
 -- point on one floor to a point in a different coordinate system.
-function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail, inRange)
-    local g, last, tx, ty = approach(id, fi, x, y, targetFloor, targetIndex, true, trail)
+function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail, inRange, exit)
+    local g, last, tx, ty = approach(id, fi, x, y, targetFloor, targetIndex, true, trail, exit)
     if not g then
         if active and active.id == id then active.last, active.origin, active.started = nil, nil, nil end
         return
