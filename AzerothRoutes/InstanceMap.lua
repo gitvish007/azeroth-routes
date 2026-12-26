@@ -6,22 +6,51 @@ local guide, routing = AzerothRouteInstances, AzerothRouteIndoorRouting
 -- Outdoor previews share the artwork and pin pool only. The live guide
 -- owns position, boss selection, and all progress for an actual visit.
 local preview
-local panel, switch, plan, terrain, title, menu, heading, objective, status
+local panel, switch, plan, terrain, title, scroll, menu, heading, objective, status
 local mainFloor, player, followButton, manualFloor, reset
 local floorMeasure, sizedMap, returnX
 local pins, dots = {}, {}
 local width, height = 990, 580
 local left, top, side, scene
+local bounds, plans, nativeHint, atlasOnly, forceAtlas
 local scaleBar, entrance, returnButton
 local hovered, lastDistance, hoverAge
 local entranceTexture = "Interface\\AddOns\\AzerothRoutes\\Entrance"
 
-local function project(x, y)
+-- WorldMapButton's art fills 1002 x 668. Convert the original plan back
+-- to west/north yards before projecting into the visible Blizzard tile set.
+local function project(x, y, floor)
+    if bounds then
+        return (bounds[1]-floor.west+x*floor.size)*width/bounds[3],
+               (bounds[2]-floor.north+y*floor.size)*height/bounds[4]
+    end
     return left + x * side, top + y * side
 end
 
-local function unproject(px, py)
+local function unproject(px, py, floor)
+    if bounds then
+        return (floor.west-bounds[1]+px*bounds[3]/width)/floor.size,
+               (floor.north-bounds[2]+py*bounds[4]/height)/floor.size
+    end
     return (px - left) / side, (py - top) / side
+end
+
+local necropolis = {1, 2, 3, 4}
+local function nativeFloor(context)
+    local map = context.map
+    if not map.native or (GetMapInfo() or ""):lower() ~= map.file:lower() then return end
+    local level = guide.NativeLevel()
+    local floors = map.native[level]
+    if context.id == 533 and level == 5 then floors = necropolis end
+    if context.id == 595 and level == 0 then floors = 1 end
+    if floors and map.bounds[level] then return map.bounds[level], floors end
+end
+
+local function visibleFloor(fi)
+    if not bounds then return fi == (preview or guide).floor end
+    if type(plans) == "number" then return fi == plans end
+    for _, index in ipairs(plans) do if fi == index then return true end end
+    return false
 end
 
 local gold, ivory, cyan = {1, .8, .26}, {.96, .94, .85}, {.38, .94, 1}
@@ -83,7 +112,7 @@ local function at(obj, parent, x, y)
 end
 
 local function details(art, floor, fi)
-    if art[5] then
+    if not bounds and art[5] then
         local unit = side / floor.size
         local yards = 1
         for _, step in ipairs({2, 5, 10, 20, 25, 50, 75, 100, 150, 200, 250, 500}) do
@@ -98,15 +127,18 @@ local function details(art, floor, fi)
         at(scaleBar.right, scaleBar, 65+half, 29)
         scaleBar:Show()
     else scaleBar:Hide() end
-    if floor.entry then
-        at(entrance, plan, project(unpack(floor.entry)))
+    local x, y
+    if floor.entry then x, y = project(floor.entry[1], floor.entry[2], floor) end
+    if x and (not bounds or (x >= 18 and y >= 18 and x <= width-18 and y <= height-18)) then
+        at(entrance, plan, x, y)
+        entrance.x, entrance.y = x, y
         entrance.floor = fi
         if not preview and guide:Entrance() and guide.targetFloor == fi then entrance.selected:Show()
         else entrance.selected:Hide() end
         entrance:Show()
     else entrance:Hide() end
     returnButton.floor = guide:ExitFloor()
-    if not floor.entry and returnButton.floor then returnButton:Show() else returnButton:Hide() end
+    if not bounds and not floor.entry and returnButton.floor then returnButton:Show() else returnButton:Hide() end
 end
 
 local function hideTip()
@@ -160,6 +192,15 @@ end
 
 local function closeLoot() AzerothRouteLoot:Close() end
 
+local function followSelection()
+    -- Selecting a boss on a browsed floor should reveal the start of
+    -- the walk. Looking at loot alone never changes the client's map.
+    if bounds and not visibleFloor(guide.floor) and SetMapToCurrentZone then
+        SetMapToCurrentZone()
+        view:MapChanged(GetMapInfo())
+    end
+end
+
 local function choose(self, button)
     if button == "RightButton" then
         if not self.hasLoot then return end
@@ -170,7 +211,8 @@ local function choose(self, button)
         closeLoot()
         if guide:Done(self.boss) then return end
         manualFloor = nil
-        guide:Target(guide.floor, self.index)
+        guide:Target(self.floor, self.index)
+        followSelection()
     end
 end
 
@@ -180,6 +222,7 @@ local function goBack(self)
     closeLoot()
     manualFloor = nil
     guide:TargetEntrance(self.floor)
+    followSelection()
 end
 
 -- Use the client's skull and cross from its built-in raid marker sheet.
@@ -209,7 +252,7 @@ local function glow(pin, layer, r, g, b)
     return tex
 end
 
-local function showBoss(n, index, boss, context, floor)
+local function showBoss(n, index, boss, context, fi, px, py)
     local pin = pins[n]
     if not pin then
         pin = box(plan, 30, 30, 0, 0, "Button")
@@ -224,7 +267,7 @@ local function showBoss(n, index, boss, context, floor)
         pins[n] = pin
     end
     local done = not preview and guide:Done(boss)
-    pin.boss, pin.index, pin.floor = boss, index, context.floor
+    pin.boss, pin.index, pin.floor = boss, index, fi
     -- Pins are recycled between floors. Only register right clicks for
     -- encounters with a matching reward in at least one difficulty.
     pin.hasLoot = AzerothRouteLoot:HasLoot(boss)
@@ -248,13 +291,11 @@ local function showBoss(n, index, boss, context, floor)
     elseif pin.quest then pin.quest:Hide() end
     -- Separate crowded hit areas while keeping the true encounter location
     -- in the graph. The final dots connect to the displayed icon.
-    local px, py = project(boss[3], boss[4])
     local x, y = px, py
     for step = 1, 64 do
         local free = x >= 16 and y >= 16 and x <= width - 16 and y <= height - 16
         if entrance:IsShown() then
-            local ax, ay = project(unpack(floor.entry))
-            if math.abs(x-ax) < 34 and math.abs(y-ay) < 34 then free = false end
+            if math.abs(x-entrance.x) < 34 and math.abs(y-entrance.y) < 34 then free = false end
         end
         for other = 1, n - 1 do
             if math.abs(pins[other].x - x) < 31 and math.abs(pins[other].y - y) < 31 then free = false end
@@ -318,18 +359,19 @@ local function drawRoute(fi, x, y, inRange)
         guide.targetFloor, guide.targetIndex, AzerothRouteIndoorPosition.Trail(), inRange)
     local used, exit, exitKind, localGap = 0
     for _, leg in ipairs(path or {}) do
-        if leg.floor == guide.floor then
+        if visibleFloor(leg.floor) then
+            local floor = guide.map.floors[leg.floor]
             if not exit then
                 if leg.kind == "gap" or leg.exitKind == "gap" then localGap = true end
                 exit, exitKind = leg.exit, leg.exitKind
             end
             if leg == path[#path] and targetPin then
-                leg[#leg+1], leg[#leg+2] = unproject(targetPin.x, targetPin.y)
+                leg[#leg+1], leg[#leg+2] = unproject(targetPin.x, targetPin.y, floor)
             end
             local gap = 0
             for i = 3, #leg, 2 do
-                local ax, ay = project(leg[i-2], leg[i-1])
-                local bx, by = project(leg[i], leg[i+1])
+                local ax, ay = project(leg[i-2], leg[i-1], floor)
+                local bx, by = project(leg[i], leg[i+1], floor)
                 local dx, dy = bx - ax, by - ay
                 local length = math.sqrt(dx*dx + dy*dy)
                 while gap < length do
@@ -341,7 +383,8 @@ local function drawRoute(fi, x, y, inRange)
         end
     end
     for i = used + 1, #dots do dots[i]:Hide() end
-    if manualFloor and fi and fi ~= guide.floor then status:SetText("Player on " .. guide:FloorLabel(fi))
+    local status = bounds and nativeHint.text or status
+    if fi and not visibleFloor(fi) then status:SetText("Player on " .. guide:FloorLabel(fi))
     elseif not guide.targetFloor then status:SetText("No required bosses left on this route.")
     elseif path and path.stairs == 2 then status:SetText("Climb the stairs to the Grand Ballroom")
     elseif path and path.stairs == 1 then status:SetText("Go down the stairs to the Gatehouse")
@@ -425,6 +468,7 @@ local function layout()
     setLevel(followButton, content)
     setLevel(returnButton, content)
     setLevel(reset, content)
+    setLevel(nativeHint, content)
     for _, pin in ipairs(pins) do
         setLevel(pin, content + (pin.boss == guide.boss and 2 or 1))
     end
@@ -452,6 +496,11 @@ end
 -- Keep the player above boss pins without intercepting clicks. The atlas is
 -- north-up even if the player's minimap rotates. The sprite sheet runs clockwise.
 local function drawPlayer(fi, x, y, facing)
+    -- The stock map already maintains its own arrow and group markers.
+    if bounds then
+        if player then player:Hide() end
+        return
+    end
     local px, py = playerPoint(fi, x, y)
     if not px or not facing then
         if player then player:Hide() end
@@ -503,6 +552,7 @@ local function updatePlayer(_, elapsed)
 end
 
 function view:ManualFloor(fi)
+    forceAtlas = true
     manualFloor = fi
 end
 
@@ -525,18 +575,25 @@ local function releasePins()
     end
 end
 
-local function endPreview()
-    local redraw = preview.redraw
+local function endPreview(restoreMap)
+    local redraw, restore = preview.redraw, preview.restore
     AzerothRouteLoot:ResetFilters(panel)
     switch:Hide()
     panel:Hide()
     releasePins()
+    if restoreMap and restore then restore() end
     redraw()
 end
 
 local function showWorldMap()
     if preview then
-        endPreview()
+        endPreview(true)
+    elseif bounds then
+        -- Keep the full atlas and its controls available from the stock map.
+        forceAtlas = true
+        view:Refresh()
+    elseif forceAtlas and guide.map.native and nativeFloor(guide) then
+        view:Open()
     else
         AzerothRouteLoot:ResetFilters(panel)
         panel:Hide()
@@ -557,6 +614,24 @@ local function previousFloor()
     view:Refresh()
 end
 
+-- In 3.3.5a a size toggle hides the map *before* setting the update block.
+-- Wait until the stock handler has restored the saved zone and floor.
+local deferred
+local function finishMapChange(self)
+    self:SetScript("OnUpdate", nil)
+    if not WorldMapFrame:IsShown() then
+        if preview then endPreview() end
+    elseif panel:IsShown() then
+        view:MapChanged(GetMapInfo())
+        view:Refresh()
+    end
+end
+
+local function afterMapChange()
+    if not deferred then deferred = CreateFrame("Frame") end
+    deferred:SetScript("OnUpdate", finishMapChange)
+end
+
 local function build()
     panel = CreateFrame("Frame", "AzerothRoutesInstancePanel", WorldMapButton)
     panel:SetWidth(1002)
@@ -568,7 +643,15 @@ local function build()
     end)
     panel:Hide()
     fill(panel, "BACKGROUND", .08, .066, .06, 1)
-    title = text(panel, 18, 3, 302, 38, "GameFontNormalLarge", gold)
+    scroll = panel:CreateTexture(nil, "ARTWORK")
+    scroll:SetTexture("Interface\\AddOns\\AzerothRoutes\\Scroll")
+    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 5, 0)
+    scroll:SetHeight(42)
+    title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("CENTER", scroll, "CENTER", 0, 2.5)
+    title:SetTextColor(1, .85, .32)
+    title:SetShadowColor(.16, .06, .01, 1)
+    title:SetShadowOffset(1, -1)
     plan = box(panel, width, height, 6, 43, "Button")
     scene = panel:CreateTexture(nil, "BORDER")
     scene:SetAllPoints(plan)
@@ -639,12 +722,17 @@ local function build()
         manualFloor = nil
         guide:Reset()
     end)
+    -- Only the frame's own regions make up the atlas background, title
+    -- and legend. Child buttons and route dots remain independently usable.
+    atlasOnly = {panel:GetRegions()}
     switch = CreateFrame("Button", nil, WorldMapButton, "UIPanelButtonTemplate")
     switch:SetWidth(118)
     switch:SetHeight(24)
     switch:SetPoint("BOTTOMLEFT", WorldMapButton, "BOTTOMLEFT", 18, 12)
     switch:SetScript("OnClick", function()
-        if panel:IsShown() then showWorldMap() else view:Open() end
+        if panel:IsShown() then showWorldMap(); return end
+        if guide.map and guide.map.native and SetMapToCurrentZone then SetMapToCurrentZone() end
+        view:Open()
     end)
     panel:SetScript("OnHide", function()
         if hovered then hideTip() end
@@ -654,16 +742,17 @@ local function build()
         terrain:SetTexture(nil)
         routing.Clear()
     end)
-    -- The loot window hides with its parent WorldMapFrame. The stock size
-    -- toggle briefly hides and reopens that frame with updates blocked.
-    -- Preserve the open view and item selection during that transition.
     WorldMapFrame:HookScript("OnHide", function()
-        if preview and not WorldMapFrame.blockWorldMapUpdate then endPreview() end
+        if preview and not WorldMapFrame.blockWorldMapUpdate then
+            if WorldMapFrame_ToggleWindowSize then afterMapChange() else endPreview() end
+        end
     end)
     WorldMapFrame:HookScript("OnShow", function()
         if WorldMapFrame.blockWorldMapUpdate then
-            if panel:IsShown() then view:Refresh() else layout() end
+            layout()
+            if panel:IsShown() then afterMapChange() end
         else
+            if preview then endPreview() end
             closeLoot()
             if guide:Active() then view:Open() end
         end
@@ -679,18 +768,113 @@ local function previewDifficulty(_, boss)
     return boss.heroic and 2 or 1
 end
 
-function view:Preview(id, fi, redraw)
+function view:Preview(id, fi, redraw, restore)
     local map = AzerothRouteInteriors[id]
     if guide:Active() or not WorldMapFrame:IsShown() or not map or not map.floors[fi] then return end
     if not panel then build() end
     closeLoot()
-    preview = {id = id, map = map, floor = fi, redraw = redraw,
+    forceAtlas = not restore
+    preview = {id = id, map = map, floor = fi, redraw = redraw, restore = restore,
                FloorLabel = guide.FloorLabel, Difficulty = previewDifficulty}
     redraw()
     switch:Show()
     switch:SetText("World map")
     panel:Show()
     self:Refresh()
+end
+
+-- The same buttons, tooltips and path pool serve both displays. A transparent
+-- plan lets the stock map handle its own dropdown, zoom and player arrow.
+local function setProjection(context)
+    local b, floors
+    if not forceAtlas then b, floors = nativeFloor(context) end
+    if (b == nil) ~= (bounds == nil) then
+        panel:EnableMouse(not b)
+        plan:EnableMouse(not b)
+        for _, region in ipairs(atlasOnly) do
+            if b then region:Hide() else region:Show() end
+        end
+        width, height = b and 1002 or 990, b and 668 or 580
+        plan:SetWidth(width)
+        plan:SetHeight(height)
+        plan:ClearAllPoints()
+        plan:SetPoint("TOPLEFT", panel, "TOPLEFT", b and 0 or 6, b and 0 or -43)
+        if b then
+            scene:SetTexture(nil)
+            terrain:SetTexture(nil)
+        end
+    end
+    bounds, plans = b, floors
+    switch:SetText(b and not preview and "Instance map" or "World map")
+    if b and not preview then
+        if not nativeHint then
+            nativeHint = box(panel, 354, 36, 324, 623)
+            nativeHint:EnableMouse(false)
+            fill(nativeHint, "BACKGROUND", .045, .032, .03, .84)
+            nativeHint.text = text(nativeHint, 4, 0, 346, 36, "GameFontHighlight", cyan, "CENTER")
+            nativeHint.text:SetFont(STANDARD_TEXT_FONT, 14)
+        end
+        nativeHint:Show()
+    elseif nativeHint then nativeHint:Hide() end
+end
+
+-- Never repaint a different zone or leave skulls behind after zooming out.
+function view:MapChanged(file)
+    if not panel or not panel:IsShown() or not WorldMapFrame:IsShown() or
+       WorldMapFrame.blockWorldMapUpdate or forceAtlas then return end
+    local context = preview or guide
+    if not context.map or not context.map.native then return end
+    if (file or ""):lower() ~= context.map.file:lower() then
+        if preview then endPreview()
+        elseif bounds then
+            AzerothRouteLoot:ResetFilters(panel)
+            panel:Hide()
+            switch:SetText("Instance map")
+        end
+    elseif nativeFloor(context) ~= bounds then self:Refresh() end
+end
+
+local function paintTitle(name)
+    -- Reserve the top strip, outside the entire route rectangle.
+    local span = followButton:IsShown() and 235 or 302
+    scroll:SetWidth(span)
+    title:SetText(name:upper())
+    title:SetFont(STANDARD_TEXT_FONT, 17)
+    local measured = title:GetStringWidth() or 0
+    if measured > span * .76 then
+        title:SetFont(STANDARD_TEXT_FONT, math.max(10, math.floor(17 * span * .76 / measured)))
+    end
+end
+
+local function visiblePins(context)
+    local n, total, done, counted = 0, 0, 0
+    targetPin = nil
+    -- A single native floor can show several wings, notably Icecrown 5.
+    for fi, floor in ipairs(context.map.floors) do
+        if visibleFloor(fi) then
+            for i, encounter in ipairs(floor.bosses) do
+                local px, py = project(encounter[3], encounter[4], floor)
+                if (not bounds or (px >= 0 and py >= 0 and px <= width and py <= height))
+                   and (preview or guide:Available(encounter)) then
+                    n = n + 1
+                    if not bounds and not preview and not encounter.questOnly then
+                        local group = encounter.alternatives
+                        if not group then total = total + 1
+                        elseif not counted or not counted[group] then
+                            counted = counted or {}
+                            counted[group] = true
+                            total = total + (group.count or 1)
+                        end
+                        if guide:Done(encounter) then done = done + 1 end
+                    end
+                    local pin = showBoss(n, i, encounter, context, fi, px, py)
+                    if encounter == context.boss then targetPin = pin end
+                end
+            end
+        end
+    end
+    for i = n + 1, #pins do pins[i]:Hide() end
+    return done, total
 end
 
 function view:Refresh()
@@ -710,14 +894,21 @@ function view:Refresh()
     local previous = hovered and tip:IsOwned(hovered) and hovered
     local previousBoss = previous and previous.boss
     if previous then hideTip() else hovered = nil end
-    local floor, boss = context.map.floors[context.floor], context.boss
-    title:SetText(context.map.name)
-    local art = AzerothRouteFloorArt[context.id][context.floor]
+    setProjection(context)
+    local boss = context.boss
+    local first = type(plans) == "table" and plans[1] or plans or context.floor
+    local floor = context.map.floors[first]
+    local art = AzerothRouteFloorArt[context.id][first]
     left, top, side = art[1], art[2], art[3]
-    scene:SetTexture("Interface\\AddOns\\AzerothRoutes\\Scene" .. art[4])
-    terrain:SetTexture(("Interface\\AddOns\\AzerothRoutes\\Interiors\\%d-%d.tga"):format(context.id, context.floor))
-    details(art, floor, context.floor)
-    if #context.map.floors > 1 then
+    if not bounds then
+        scene:SetTexture("Interface\\AddOns\\AzerothRoutes\\Scene" .. art[4])
+        terrain:SetTexture(("Interface\\AddOns\\AzerothRoutes\\Interiors\\%d-%d.tga"):format(context.id, first))
+    end
+    details(art, floor, first)
+    if bounds then
+        mainFloor:Hide()
+        menu:Hide()
+    elseif #context.map.floors > 1 then
         mainFloor:Hide()
         menu:Show()
         sizeMenu(context)
@@ -726,28 +917,9 @@ function view:Refresh()
         menu:Hide()
         mainFloor:Show()
     end
-    if not preview and manualFloor then followButton:Show() else followButton:Hide() end
-    title:SetWidth(followButton:IsShown() and 218 or 286)
-    local n, total, done, counted = 0, 0, 0
-    targetPin = nil
-    for i, encounter in ipairs(floor.bosses) do
-        if preview or guide:Available(encounter) then
-            n = n + 1
-            if not preview and not encounter.questOnly then
-                local group = encounter.alternatives
-                if not group then total = total + 1
-                elseif not counted or not counted[group] then
-                    counted = counted or {}
-                    counted[group] = true
-                    total = total + (group.count or 1)
-                end
-                if guide:Done(encounter) then done = done + 1 end
-            end
-            local pin = showBoss(n, i, encounter, context, floor)
-            if encounter == boss then targetPin = pin end
-        end
-    end
-    for i = n + 1, #pins do pins[i]:Hide() end
+    if not bounds and not preview and manualFloor then followButton:Show() else followButton:Hide() end
+    if not bounds then paintTitle(context.map.name) end
+    local done, total = visiblePins(context)
     if previousBoss and previous:IsShown() and previous.boss == previousBoss then
         -- Progress can change without moving the cursor. A recycled pin
         -- on a different floor must not inherit this boss's portrait.
@@ -764,7 +936,7 @@ function view:Refresh()
         layout()
         return
     end
-    reset:Show()
+    if bounds then reset:Hide() else reset:Show() end
     if guide:CanReset() then reset:Enable() else reset:Disable() end
     heading:SetText(("%d / %d defeated"):format(done, total))
     local target = guide:Entrance() and "Entrance" or (boss and boss[1])
@@ -781,7 +953,7 @@ end
 
 function view:Open()
     if not guide:Active() then return end
-    manualFloor = nil
+    forceAtlas, manualFloor = nil, nil
     if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame); return end
     panel:Show()
     switch:SetText("World map")

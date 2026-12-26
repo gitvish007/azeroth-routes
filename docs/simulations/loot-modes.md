@@ -30,6 +30,10 @@ Start with **Boss loot** in `/aroute options` or on a Wrath map. In The Ruby San
 
 Switch bosses with both boxes checked. The selected mode should stay visible. Close loot and right-click another skull in the same instance. Both boxes should stay checked. Switch floors and repeat. Return to **World map**, reopen the preview and check that 10 Normal is selected. Repeat using Shift-middle-click for the built-in map, then zoom out. Onyxia should only offer the size checkbox. The Nexus and Sethekk Halls should only offer Heroic. Choose Anzu on Normal to see the Heroic-only message, then check Heroic for the mount. Verify that a fullscreen map, a windowed map and the standalone options window all allow boss selection. The simulator cannot check real frame stacking, texture rendering or a realm’s drop settings.
 
+## Token ordering
+
+The [generator](../../tools/build-loot.py) places emblems, badges and exchange tokens at the end before it packs the items and chances. [Catalog tests](../../tests/test-loot-data.lua) check the first eight items for Gluth and the Eredar Twins, along with token rates for the Lich King. When comparing the new catalog with snapshot.25, all 11,383 item and rate pairs across 758 nonempty lists matched. Only the order of rewards changed in 450 lists.
+
 ## Snapshot.24 measurements
 
 All 45 Python tests passed. The 22 Lua suites passed against source and the extracted ZIP. Comparing the two ZIPs with Lua 5.1 preserved all 392 prior NPC lists, 18 group lists, 410 rate records and the seven original metadata fields on all 3,174 earlier items.

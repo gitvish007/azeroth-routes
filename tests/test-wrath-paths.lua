@@ -36,6 +36,9 @@ local function replay(id, fi, floor, boss)
     u = (b[1] - floor.west + floor.size*boss[3]) / b[3]
     v = (b[2] - floor.north + floor.size*boss[4]) / b[4]
     assert(u >= 0 and u <= 1 and v >= 0 and v <= 1, 'outside native map: '..boss[1])
+    -- Match the client's terrain entry before the indoor floors.
+    function DungeonUsesTerrainMap() return id == 603 or id == 595 end
+    if DungeonUsesTerrainMap() then level = level + 1 end
     frame:OnUpdate(.1)
     assert(select(4, AzerothRouteIndoorPosition.Get()), 'missing live position: '..boss[1])
     local plan, x, y = guide:PlayerPosition()

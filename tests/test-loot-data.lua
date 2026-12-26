@@ -47,9 +47,9 @@ end
 assert(not loot:ItemInfo(1) and not loot:ItemInfo(14140))
 local seen, used, count, pins, modes, active = {}, {}, 0, 0, 0, 0
 local rank = {}
-for index, category in ipairs({'Token','Cloth','Leather','Mail','Plate','Back','Neck',
+for index, category in ipairs({'Cloth','Leather','Mail','Plate','Back','Neck',
     'Finger','Trinket','Shield','Held In Off-hand','Relic','Weapon','Ammo','Bag','Mount',
-    'Companion','Recipe','Quest Item','Gem','Trade Goods','Consumable','Miscellaneous'}) do
+    'Companion','Recipe','Quest Item','Gem','Trade Goods','Consumable','Miscellaneous','Token'}) do
     rank[category] = index
 end
 local function checkTable(list)
@@ -253,10 +253,25 @@ assert(table.concat(bosses[22917].normal,' '):find('32837 32838'))
 assert(has(25315,'normal',34334) and has(11502,'normal',17204))
 for _, id in ipairs({18563,18564}) do assert(items[id][3] == 'Quest Item', id) end
 for _, id in ipairs({2589,1179}) do assert(not items[id], id) end
--- All four of Lady Vashj's tokens precede her cloth, leather, mail and plate.
+-- Lady Vashj keeps armor order, with the badge and helmets at the end.
 local vashj = bosses[21212].normal
-assert(#vashj == 35 and table.concat(vashj,' ',1,4) == '29434 30242 30243 30244')
-assert(items[vashj[5]][3] == 'Chest, Cloth' and items[vashj[9]][3] == 'Hands, Plate')
+assert(#vashj == 35 and table.concat(vashj,' ',32) == '29434 30242 30243 30244')
+assert(items[vashj[1]][3] == 'Chest, Cloth' and items[vashj[5]][3] == 'Hands, Plate')
+-- These encounters used to fill the entire eight-row first page with tokens.
+local twins = AzerothRouteLoadLootData({25165,25166}, 'normal')
+local gluth = bosses[15932]['25']
+for _, list in ipairs({bosses[11380].normal, twins, bosses[15932].normal, gluth}) do
+    for i = 1, 8 do
+        assert(items[list[i]][3] ~= 'Token' and items[list[#list-i+1]][3] == 'Token')
+    end
+end
+-- Rates stay with their item, including shared loot, tier tokens and emblems.
+assert(twins[1] == 34210 and twins.rates[34210] == '22.22%v' and twins.rates[29434] == '100%v')
+assert(gluth[1] == 40198 and gluth.rates[40198] == '1.22%')
+assert(gluth.rates[40625] == '20.99%' and gluth.rates[47241] == '100%')
+local lichKing = bosses[36597]['25H']
+assert(table.concat(lichKing,' ',#lichKing-6) == '52027 52030 49426 52026 52029 52025 52028')
+assert(lichKing.rates[49426] == '100%' and lichKing.rates[52030] == '33.33%')
 assert(items[32458][3] == 'Mount' and has(19622,'normal',32458) and has(19622,'normal',30280))
 print(('Verified %d/%d loot markers, %d NPCs, %d alternate or Heroic tables.'):format(active,pins,count,modes))
 print(('Verified %d Wrath maps, %d encounters and %d loot tables.'):format(wrathMaps,wrathBosses,wrathTables))

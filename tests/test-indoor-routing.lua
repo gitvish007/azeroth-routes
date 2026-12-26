@@ -189,6 +189,35 @@ local second = rfc.bosses[2]
 ragefire(second[3], second[4], 1)
 local back = ragefire(midX, midY, 0)
 assert(back[3] == full[k] and back[4] == full[k+1], 'route back must reverse the corridor')
+
+-- From the east bridge Taragaman was visible 22 yards ahead, but the
+-- route doubled back and circled the lava via the south bridge.
+do
+    local function bridge(east, south)
+        local px, py = second[3]+east/rfc.size, second[4]+south/rfc.size
+        local p = path(389, 1, px, py, 1, 2)
+        assert(#p == 1 and not p.nearby and not p.gap, 'missing eastern bridge to Taragaman')
+        local length = yards(389, 1, px, py, 1, 2)
+        assert(length <= math.sqrt(east^2+south^2)+2, 'detour around Taragaman')
+        assert(AzerothRouteIndoorFloors.ClearBearing(389, 1, px, py, second[3], second[4]))
+        return length
+    end
+    AzerothRouteIndoorRouting.Clear()
+    assert(bridge(21, 7) < 24) -- open the map halfway along the bridge
+    AzerothRouteIndoorRouting.Clear()
+    local previous = bridge(31.55, 11.3)
+    for step = 32, 0, -2 do
+        local length = bridge(21*step/22, 7*step/22)
+        assert(length < previous, 'backtracked towards the east bank')
+        previous = length
+    end
+    assert(previous < .01)
+    -- Turning around on the same bridge should lead back towards the bank.
+    local px, py = second[3]+21/rfc.size, second[4]+7/rfc.size
+    local p = path(389, 1, px, py, 1, 0)
+    assert(not p.gap and p[1][5] > px, 'return routed back across the boss platform')
+end
+
 assert(not route(389, 1, x, y, 2, 0), 'nonexistent entrance floor')
 assert(not route(543, 1, x, y, 2, 0), 'floor has no entrance')
 local sx, sy = unpack(atlas[189].floors[1].entry)

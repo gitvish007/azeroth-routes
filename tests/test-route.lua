@@ -47,6 +47,15 @@ function methods:CreateFontString(_, _, template)
     font.template = template
     return font
 end
+function methods:GetRegions()
+    local regions = {}
+    for _, o in ipairs(objects) do
+        if o.parent == self and (o.kind == 'Font' or o.kind == 'Texture') then
+            regions[#regions+1] = o
+        end
+    end
+    return unpack(regions)
+end
 function methods:RegisterForClicks(...) self.clicks = {...} end
 function methods:SetChecked(checked) self.checked = checked end
 function methods:GetChecked() return self.checked end
@@ -966,6 +975,13 @@ do
     assert(single.lastAnchor[4] >= 840 and single.lastAnchor[5] >= -10)
     local switch = button('World map')
     local plan = pin('Oggleflint').parent
+    local scroll, caption
+    for _, o in ipairs(objects) do
+        if o.textureFile == [[Interface\AddOns\AzerothRoutes\Scroll]] then scroll = o end
+        if o.textValue == 'RAGEFIRE CHASM' then caption = o end
+    end
+    assert(scroll and caption and caption.lastAnchor[2] == scroll)
+    assert(scroll:GetHeight() - scroll.lastAnchor[5] <= -plan.lastAnchor[5], 'title crosses the plan')
     assert(plan.clicks[1] == 'LeftButtonUp' and plan.clicks[2] == 'RightButtonUp')
     local scaleBar
     for _, o in ipairs(objects) do
@@ -1569,6 +1585,7 @@ do
         fire('PLAYER_ENTERING_WORLD')
         for fi, floor in ipairs(map.floors) do
             guide:Browse(fi)
+            assert(caption:IsVisible() and scroll:IsVisible() and caption.textValue == map.name:upper())
             assert(menu:IsShown() == (#map.floors > 1) and single:IsShown() == (#map.floors == 1))
             if menu:IsShown() then
                 assert(menu.textValue == floor.name and menu.textValue == guide:FloorLabel(fi))
@@ -1615,6 +1632,87 @@ do
         end
     end
     assert(layouts == 163)
+    -- Run the actual map frame with client floors distinct from atlas order.
+    -- Bosses on shared Blizzard art need their own floor for click handling.
+    do
+        local seen, count, views = {}, 0, 0
+        local function checkOverlay(id, map, level, displayed)
+            function DungeonUsesTerrainMap() return id == 603 or id == 595 end
+            floor = level + (DungeonUsesTerrainMap() and 1 or 0)
+            fire('WORLD_MAP_UPDATE')
+            assert(guide.NativeLevel() == level)
+            assert(panel:IsVisible() and plan:GetWidth() == 1002 and plan:GetHeight() == 668, map.name)
+            assert(panel.mouse == false and plan.mouse == false and not menu:IsShown())
+            assert(not player:IsShown() and not terrain:IsShown() and not scroll:IsShown() and not caption:IsShown())
+            local b, active = map.bounds[level], 0
+            if type(displayed) == 'number' then displayed = {displayed} end
+            for _, fi in ipairs(displayed) do
+                local f = map.floors[fi]
+                for _, boss in ipairs(f.bosses) do
+                    local px = (b[1]-f.west+boss[3]*f.size)/b[3]*1002
+                    local py = (b[2]-f.north+boss[4]*f.size)/b[4]*668
+                    if px >= 0 and px <= 1002 and py >= 0 and py <= 668 then
+                        local p = pin(boss[1])
+                        assert(p:IsVisible() and p.floor == fi and p.boss == boss, boss[1])
+                        assert(math.abs(p.x-px)<.1 and math.abs(p.y-py)<.1, 'wrong projection '..boss[1])
+                        active = active + 1
+                        if not seen[boss] then seen[boss], count = true, count + 1 end
+                    end
+                end
+            end
+            for _, o in ipairs(objects) do
+                if o.parent == plan and o.boss and o:IsVisible() then active = active - 1 end
+            end
+            assert(active == 0, 'stale skull on '..map.name)
+            if id == 631 and level == 1 then
+                click(pin('Lady Deathwhisper'))
+                assert(guide.boss[1] == 'Lady Deathwhisper')
+                local n = 0
+                for _, o in ipairs(objects) do
+                    if o.parent == plan and o.layer == 'ARTWORK' and o:IsVisible() then
+                        local x, y = o.lastAnchor[4], -o.lastAnchor[5]
+                        assert(x >= 0 and x <= 1002 and y >= 0 and y <= 668)
+                        n = n + 1
+                    end
+                end
+                assert(n > 10, 'missing Icecrown route dots')
+                click(switch)
+                assert(terrain:IsVisible() and caption:IsVisible() and plan.mouse and menu:IsVisible())
+                click(switch)
+                assert(not terrain:IsVisible() and not scroll:IsVisible() and not plan.mouse)
+                assert(pin('Lady Deathwhisper').selected:IsVisible())
+                kill(36612)
+                assert(pin('Lord Marrowgar').icon.raidIcon == 7, 'missing native kill marker')
+            elseif id == 631 and level == 5 then
+                local stock = SetMapToCurrentZone
+                function SetMapToCurrentZone() floor = 1 end
+                click(pin('Sister Svalna'))
+                SetMapToCurrentZone = stock
+                assert(guide.targetFloor == 6 and guide.boss[1] == 'Sister Svalna')
+                assert(floor == 1 and pin('Lord Marrowgar'):IsVisible(), 'show the start of the route')
+            end
+            views = views + 1
+        end
+        for id, map in pairs(AzerothRouteInteriors) do
+            if map.wrath then
+                mapFile, floor = map.file, 0
+                setLocation(map.file, map.name, 'party', map.name)
+                fire('PLAYER_ENTERING_WORLD')
+                for level, displayed in pairs(map.native) do checkOverlay(id, map, level, displayed) end
+                if id == 533 then checkOverlay(id, map, 5, {1,2,3,4}) end
+                if id == 595 then checkOverlay(id, map, 0, 1) end
+                local before = guide.boss
+                floor = 99
+                fire('WORLD_MAP_UPDATE')
+                assert(terrain:IsVisible() and scroll:IsVisible() and panel.mouse and plan.mouse, map.name)
+                assert(guide.boss == before and plan:GetWidth() == 990)
+            end
+        end
+        assert(count == 125 and views == 51)
+        print('Checked 125 projected skulls, native floor changes and atlas fallback.')
+        DungeonUsesTerrainMap = nil
+        mapFile, floor = 'Ogrimmar', 0
+    end
     difficulty = 1
     setLocation('Ulduar77', 'Halls of Stone', 'party', 'Halls of Stone')
     fire('PLAYER_ENTERING_WORLD')
@@ -1635,6 +1733,20 @@ do
     assert(heroic:GetChecked())
     click(switch)
     assert(not heroic:GetChecked(), 'live return to the world map resets Heroic')
+    mapFile, floor = 'Ulduar77', 1
+    click(switch)
+    assert(not terrain:IsVisible() and not plan.mouse)
+    click(pin('Krystallus'), 'RightButton')
+    heroic:SetChecked(true)
+    click(heroic)
+    click(pin('Maiden of Grief'), 'RightButton')
+    assert(heroic:GetChecked())
+    mapFile = 'Northrend'
+    fire('WORLD_MAP_UPDATE')
+    assert(not heroic:GetChecked() and not panel:IsShown() and guide:Active())
+    assert(guide.boss[1] == 'Tribunal of the Ages')
+    click(switch)
+    assert(mapFile == 'Ulduar77' and panel:IsShown() and not terrain:IsShown())
     controls.setInternalMaps(false)
     assert(not guide:Active() and not switch:IsShown() and not panel:IsShown() and not tracker:IsShown())
     assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.MINIMAP_PING)
@@ -1675,13 +1787,21 @@ do
                         local marker = outdoorPin(key, p[1])
                         assert(marker.nativeMap and marker.clicks[3] == 'MiddleButtonUp', p[3])
                         local old, beforeLoads = SetMapByID, loads
+                        function DungeonUsesTerrainMap() return id == 603 or id == 595 end
+                        function GetNumDungeonMapLevels() return 8 end
                         function SetMapByID(area)
                             assert(area == marker.nativeMap[1])
                             mapFile = marker.nativeMap[2]
+                            floor = 0
                         end
                         click(marker, 'MiddleButton')
                         assert(AzerothRouteInstanceMap:Previewing() and not guide:Active())
+                        assert(not panel.mouse and not plan.mouse and not scroll:IsShown(), p[3])
+                        assert(AzerothRouteInteriors[id].native[guide.NativeLevel()] == fi, 'wrong preview '..p[3])
+                        assert(not plan.scripts.OnUpdate and loads == beforeLoads)
                         if id == 631 then
+                            assert(math.abs(pin('Lord Marrowgar').x/1002-.390) < .002)
+                            assert(math.abs(pin('Lord Marrowgar').y/668-.598) < .002)
                             click(pin('Lord Marrowgar'), 'RightButton')
                             assert(large:IsVisible() and heroic:IsVisible())
                             large:SetChecked(true)
@@ -1690,8 +1810,36 @@ do
                             AzerothRouteLoot:Close()
                             click(pin('Lady Deathwhisper'), 'RightButton')
                             assert(large:GetChecked() and heroic:GetChecked())
+                            floor = 5
+                            fire('WORLD_MAP_UPDATE')
+                            click(pin('Sister Svalna'), 'RightButton')
+                            assert(large:GetChecked() and heroic:GetChecked())
+                            assert(not guide:Active() and not AzerothRoutesSettings.instanceRun)
+                            -- The stock resize hides first, blocks while opening
+                            -- the player's zone, then restores the previous map.
+                            function WorldMapFrame_ToggleWindowSize()
+                                WorldMapFrame:Hide()
+                                panel.scripts.OnHide(panel)
+                                WorldMapFrame.scripts.OnHide(WorldMapFrame)
+                                WorldMapFrame.blockWorldMapUpdate = true
+                                mapFile, floor = 'Ogrimmar', 0
+                                ShowUIPanel(WorldMapFrame)
+                                mapFile, floor = 'IcecrownCitadel', 5
+                                WorldMapFrame.blockWorldMapUpdate = nil
+                            end
+                            WorldMapFrame_ToggleWindowSize()
+                            WorldMapFrame_ToggleWindowSize = nil
+                            local timer = objects[#objects]
+                            timer.scripts.OnUpdate(timer, .05)
+                            assert(not timer.scripts.OnUpdate and pin('Sister Svalna'):IsVisible())
+                            assert(not scroll:IsShown() and large:GetChecked() and heroic:GetChecked())
+                            openContinent(key)
+                            assert(not AzerothRouteInstanceMap:Previewing() and not panel:IsShown())
+                        else
+                            click(switch)
                         end
-                        click(switch)
+                        assert(mapFile == key)
+                        DungeonUsesTerrainMap, GetNumDungeonMapLevels = nil, nil
                         assert(not large:GetChecked() and not heroic:GetChecked())
                         beforeLoads = loads
                         function IsShiftKeyDown() return true end
@@ -1751,7 +1899,7 @@ do
             elseif id == 527 then mapFile = 'Ulduar77'
             else old(id) end
         end
-        function GetNumDungeonMapLevels() return 2 end
+        function GetNumDungeonMapLevels() return selected == 543 and 1 or 2 end
         function IsShiftKeyDown() return true end
         click(outdoorPin('Northrend',141),'MiddleButton')
         assert(mapFile == 'TheArgentColiseum' and selected == 544 and floor == 1)
@@ -1760,6 +1908,11 @@ do
         click(outdoorPin('Northrend',140),'MiddleButton')
         assert(mapFile == 'TheArgentColiseum' and selected == 543 and floor == 1)
         checkBossLoot(button('Boss loot'), 'Trial of the Champion')
+        command('northrend')
+        function GetCurrentMapAreaID() return 485 end
+        click(outdoorPin('Northrend',141),'MiddleButton')
+        assert(selected == 544, 'Trials share artwork, verify floor count before accepting')
+        function GetCurrentMapAreaID() return 486 end
         command('northrend 137')
         click(outdoorPin('Northrend',137),'MiddleButton')
         assert(mapFile == 'Ulduar77' and not guide:Active() and not AzerothRouteInstanceMap:Previewing())
@@ -1768,6 +1921,12 @@ do
         click(outdoorPin('Northrend',146),'MiddleButton')
         assert(mapFile == 'Dalaran' and floor == 1 and DEFAULT_CHAT_FRAME.lastMessage:find('Violet Hold'))
         IsShiftKeyDown = nil
+        -- With no matching client map the ordinary preview still works.
+        click(outdoorPin('Northrend',146),'MiddleButton')
+        assert(AzerothRouteInstanceMap:Previewing() and terrain:IsVisible() and scroll:IsVisible())
+        assert(pin('Cyanigosa'):IsVisible() and not guide:Active())
+        click(switch)
+        assert(mapFile == 'Dalaran' and floor == 1)
         assert(before == AzerothRoutesSettings.currentObjective and not AzerothRoutesSettings.instanceRun)
     end
     command('ek')

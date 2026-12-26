@@ -43,10 +43,10 @@ area, dungeon or raid in the route window and click Make current.
 Middle-click an instance pin on either map to look inside. This works with
 Internal maps off and keeps your current route and progress. In a preview,
 choose a floor, hover over bosses and right-click for loot. Right-click the
-background to step back one floor or select World map to return directly.
-Shift-middle-click a Wrath entrance to use the built-in map where
-available. Click Boss loot at the lower left to choose a boss.
-Onyxia's Lair uses the Azeroth Routes preview.
+background on an add-on plan to step back one floor. World map returns
+to the previous zone or continent. Wrath previews use the built-in map
+with clickable skulls where available. Shift-middle-click for the plain
+map and the Boss loot menu. Onyxia's Lair uses the add-on preview.
 
 Click the tracker or type /aroute next to see its pin. This destination stays
 selected across logins and takes priority over your tracking filters. If it is on
@@ -162,7 +162,11 @@ paths and terrain as needed. Leaving the instance or turning off Internal
 maps releases the navigation data.
 
 • Enable Internal maps before entering the portal. Press M inside to see
-  the floor plan. World map and Instance map switch views.
+  the floor plan. On matching Wrath floors the skulls and dots appear
+  on the built-in map. Use the game's floor menu to browse. Instance map
+  opens the add-on plan with its counter and reset controls. World map
+  switches back. Unmatched floors use the add-on plan automatically.
+  The add-on plan shows the instance name on parchment above the route.
 • The plan stays north-up. The emerald arch marks the entrance. A yard
   scale appears where space permits. Raised edges and shadows show depth.
   Lava is orange and water is blue. The surrounding scenery is decorative.
@@ -180,8 +184,9 @@ maps releases the navigation data.
   unavailable. Values like 1.4k mean about 1,400. When live stats are
   unavailable, the guide uses reference values at default server rates.
 • Right-click a skull or an X for tokens, quest items, rares, epics and
-  legendaries. Tokens come first, then cloth, leather, mail, plate and
-  other equipment. Mounts, companions and recipes follow gear.
+  legendaries. Cloth, leather, mail, plate and other equipment come first.
+  Mounts, companions and recipes follow gear. Emblems, badges and
+  exchange tokens appear last.
   A red right-click hint means no eligible loot.
 • Wrath raids open on 10-player Normal. Check 25-player to change size.
   Check Heroic for Trial of the Crusader, Icecrown Citadel or The Ruby
@@ -241,7 +246,7 @@ maps releases the navigation data.
   the displayed floor, select your floor, click Follow player or reopen
   the map.
   For separate entrances, choose the wing you entered.
-• Right-click empty map space to step back one floor in the dropdown.
+• On the add-on plan, right-click empty space to step back one floor.
   From the first floor or Main Floor, this returns to the world map.
   Your route and boss progress stay the same.
 • Reset run restarts guidance until the first confirmed or restored boss

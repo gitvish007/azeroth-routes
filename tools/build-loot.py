@@ -308,10 +308,11 @@ def label(item):
 
 # Keep equipment together by armor material or weapon family. Back pieces
 # and accessories have their own slots even when flagged as cloth in the DB.
-GROUPS = ('Token', 'Cloth', 'Leather', 'Mail', 'Plate', 'Back', 'Neck',
+# Currencies and exchange tokens can fill a whole page. Pack them last.
+GROUPS = ('Cloth', 'Leather', 'Mail', 'Plate', 'Back', 'Neck',
           'Finger', 'Trinket', 'Shield', 'Held In Off-hand', 'Relic',
           'Weapon', 'Ammo', 'Bag', 'Mount', 'Companion', 'Recipe',
-          'Quest Item', 'Gem', 'Trade Goods', 'Consumable', 'Miscellaneous')
+          'Quest Item', 'Gem', 'Trade Goods', 'Consumable', 'Miscellaneous', 'Token')
 
 
 def sort_key(item, category):
@@ -462,7 +463,7 @@ def main():
         wrath.append(']],')
 
     # Sort after quest and token labels are final. Pre-merge shared pins
-    # so later members' tokens precede the first member's equipment.
+    # so all members' equipment comes before any exchange tokens.
     packed_rates = []
 
     def pack(npcs, key):

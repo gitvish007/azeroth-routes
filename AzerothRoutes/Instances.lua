@@ -446,11 +446,19 @@ function guide:CombatLog(_, event, source, _, flags, dest, _, _, spell)
     if credit then recordDeath(id, info, true) end
 end
 
+-- Use the same level as the stock map tiles. On terrain maps the first
+-- dropdown entry is the outdoor map (bounds[0]), ahead of the indoor floors.
+function guide.NativeLevel()
+    local level = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0
+    if level > 0 and DungeonUsesTerrainMap and DungeonUsesTerrainMap() then return level - 1 end
+    return level
+end
+
 -- The world axes in the client data are west and north. Only use live
 -- coordinates if the displayed map and floor have a known projection.
 livePosition = function()
     if not GetPlayerMapPosition or not GetMapInfo or (GetMapInfo() or ""):lower() ~= guide.map.file:lower() then return end
-    local level = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0
+    local level = guide.NativeLevel()
     local b = guide.map.bounds[level]
     if not b then return end
     local x, y = GetPlayerMapPosition("player")

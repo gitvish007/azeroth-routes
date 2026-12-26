@@ -51,13 +51,13 @@ The readings show Lua memory retained after garbage collection and a count of si
 
 ## Scenes and symbols
 
-The four illustrations in [atlas-scenes.png](atlas-scenes.png) are decorative backgrounds. Their edges are independent of the walkable surface. The built-in image generation tool created the original sheet. The trail and entrance portal use vector shapes defined in `pack-scenes.cjs`. To pack these assets, use Node.js with the `sharp` module available.
+The four illustrations in [atlas-scenes.png](atlas-scenes.png) are decorative backgrounds. Their edges are independent of the walkable surface. The built-in image generation tool created the original sheet. The trail, entrance portal and parchment title use vector shapes defined in `pack-scenes.cjs`. To pack these assets, use Node.js with the `sharp` module available.
 
 ```sh
 node tools/pack-scenes.cjs tools/atlas-scenes.png
 ```
 
-This writes `SceneEmber.tga`, `SceneKeep.tga`, `SceneGrove.tga`, `SceneArcane.tga`, `Trail.tga`, `Entrance.tga` and `Jergosh.tga` in `AzerothRoutes/`. Only the scene for the current floor is assigned to the displayed map. The game uses the regular boss and player markers.
+This writes `SceneEmber.tga`, `SceneKeep.tga`, `SceneGrove.tga`, `SceneArcane.tga`, `Trail.tga`, `Entrance.tga`, `Jergosh.tga` and `Scroll.tga` in `AzerothRoutes/`. Use `node tools/pack-scenes.cjs --scroll-only` to rebuild just the title background. Only the scene for the current floor is assigned to the displayed map. The game uses the regular boss and player markers.
 
 ### Original art prompt
 

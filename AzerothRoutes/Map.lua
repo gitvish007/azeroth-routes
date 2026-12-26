@@ -150,8 +150,7 @@ local function mapped(key, point)
     if point.floor and SetDungeonMapLevel and GetMapInfo() == point[2] then SetDungeonMapLevel(point.floor) end
 end
 
--- Shift-middle-click keeps the Wrath client maps accessible alongside
--- atlas previews. WorldMapArea.dbc uses different IDs from Map.dbc.
+-- WorldMapArea.dbc uses different IDs from Map.dbc.
 local nativeMaps = {
     ["The Nexus"] = {520, "TheNexus"},
     ["The Culling of Stratholme"] = {521, "CoTStratholme"},
@@ -184,7 +183,8 @@ local nativeMaps = {
 local nativeName, nativeLoot
 local function updateNativeLoot(file)
     local map = nativeMaps[nativeName]
-    if not map or map[2] ~= file or not WorldMapFrame:IsShown() or instanceMap:Previewing() then
+    if not map or map[2] ~= file or not WorldMapFrame:IsShown()
+       or instanceMap:Previewing() or instances:Active() then
         if nativeLoot then nativeLoot:Hide() end
         if map and map[2] ~= file and not WorldMapFrame.blockWorldMapUpdate then
             AzerothRouteLoot:ResetFilters(WorldMapButton)
@@ -206,8 +206,20 @@ local function updateNativeLoot(file)
     nativeLoot:Show()
 end
 
-local function openNativeMap(pin)
+-- The first atlas plan need not be the first dropdown entry. Naxxramas
+-- opens at the Arachnid Quarter and Azjol-Nerub starts on level three.
+local function previewLevel(map, fi)
+    for level, plan in pairs(map.native) do
+        if plan == fi then
+            if DungeonUsesTerrainMap and DungeonUsesTerrainMap() then return level + 1 end
+            return level
+        end
+    end
+end
+
+local function openNativeMap(pin, overlay)
     local key, point, target = pin.routeKey, pin.point, pin.nativeMap
+    local id, fi = pin.previewID, pin.previewFloor
     local zone = routes[key].zones[GetMapInfo()]
     local level = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel()
     -- The two Trials share a filename. Resolve the client's offset using
@@ -216,18 +228,47 @@ local function openNativeMap(pin)
     local current = GetCurrentMapAreaID and GetCurrentMapAreaID()
     local offset = current == previous + 1 and 1 or 0
     local function open(adjust)
-        return pcall(SetMapByID, target[1] + adjust) and GetMapInfo() == target[2]
-    end
-    if open(offset) or open(1 - offset) then
-        nativeName = point[3]
-        if GetNumDungeonMapLevels and GetNumDungeonMapLevels() > 0 and SetDungeonMapLevel then
-            SetDungeonMapLevel(1)
+        if not pcall(SetMapByID, target[1] + adjust) or GetMapInfo() ~= target[2] then return false end
+        -- Trial of the Champion has no lower arena. Reject its adjacent
+        -- raid ID (or vice versa) even though their file names match.
+        if (id == 649 or id == 650) and GetNumDungeonMapLevels then
+            local count = GetNumDungeonMapLevels()
+            if count == 1 or count == 2 then return count == #AzerothRouteInteriors[id].floors end
         end
-    else
+        return true
+    end
+    local function restore()
+        nativeName = nil
         if zone then
             mapped(key, point)
             if level and level > 0 and SetDungeonMapLevel then SetDungeonMapLevel(level) end
         else SetMapZoom(continents[key]) end
+    end
+    if open(offset) or open(1 - offset) then
+        local desired = overlay and previewLevel(AzerothRouteInteriors[id], fi) or 1
+        if desired > 0 and SetDungeonMapLevel and GetNumDungeonMapLevels and (GetNumDungeonMapLevels() or 0) >= desired then
+            pcall(SetDungeonMapLevel, desired)
+        end
+        if overlay then
+            -- A client can accept the area ID but refuse the requested
+            -- floor. Keep the requested entrance on the add-on plan.
+            local map = AzerothRouteInteriors[id]
+            if map.native[instances.NativeLevel()] ~= fi then
+                restore()
+                instanceMap:Preview(id, fi, render)
+                return
+            end
+            nativeName = nil
+            instanceMap:Preview(id, fi, render, restore)
+            return
+        end
+        nativeName = point[3]
+    else
+        restore()
+        if overlay then
+            instanceMap:Preview(id, fi, render)
+            return
+        end
         DEFAULT_CHAT_FRAME:AddMessage("Azeroth Routes couldn't open the client map for " .. point[3] .. ".")
     end
     render()
@@ -515,7 +556,7 @@ local function showTip(self)
     if self.previewID then tip:AddLine('Middle-click to preview the instance map.', .53, .9, 1) end
     if self.nativeMap then
         tip:AddLine((self.previewID and 'Shift-middle-click' or 'Middle-click') ..
-            ' for the built-in map and boss loot.', .53, .9, 1)
+            ' for the plain map and boss loot list.', .53, .9, 1)
     end
     tip:Show()
 end
@@ -528,12 +569,12 @@ local function clickPin(self, mouseButton)
     local p = self.point
     if not p then return end
     if mouseButton == "MiddleButton" then
-        if self.previewID and not (self.nativeMap and IsShiftKeyDown and IsShiftKeyDown()) then
+        if self.nativeMap then
+            hideTip()
+            openNativeMap(self, self.previewID and not (IsShiftKeyDown and IsShiftKeyDown()))
+        elseif self.previewID then
             hideTip()
             instanceMap:Preview(self.previewID, self.previewFloor, render)
-        elseif self.nativeMap then
-            hideTip()
-            openNativeMap(self)
         end
         return
     end
@@ -669,6 +710,7 @@ end
 
 render = function()
     local file = GetMapInfo()
+    instanceMap:MapChanged(file)
     updateNativeLoot(file)
     if suspended or not canvas then return end
     if instanceMap:Previewing() then
@@ -878,7 +920,7 @@ local function bindControls()
         getInternalMaps = function() return settings.internalMaps == true end,
         setInternalMaps = function(value)
             settings.internalMaps = value
-            if suspended then updateInterior() end
+            if suspended then updateInterior(); render() end
             AzerothRouteOptions.Refresh()
         end,
         getFilter = function() return settings.filter end,

@@ -1,1 +1,1 @@
-Boss loot now shows legendary drops such as both Warglaives of Azzinoth, Thori’dal and the Eye of Sulfuras. Tokens appear first, followed by cloth, leather, mail, plate and other gear. Mounts, companions and recipes follow equipment.
+Boss loot now shows legendary drops such as both Warglaives of Azzinoth, Thori’dal and the Eye of Sulfuras. Cloth, leather, mail, plate and other gear appear first. Mounts, companions and recipes follow equipment. Emblems, badges and exchange tokens come last.

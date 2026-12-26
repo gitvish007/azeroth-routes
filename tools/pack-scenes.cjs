@@ -65,6 +65,65 @@ const portal=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="64" hei
   <path d="M20 48H44L56 59H8Z" fill="#573419"/>
   <path d="M20 49H44M15 54H49M6 59H58" stroke="#ffeaac" stroke-width="3"/>
 </svg>`)
-const markers = [symbol("Entrance",portal,64), symbol("Jergosh","tools/jergosh.png",128)]
-if (process.argv[2]) markers.push(pack(process.argv[2]), symbol("Trail",Buffer.from(bead),16))
+// Leave the middle 76% clear for the live title. A fixed seed keeps the
+// worn fibres in the same places when the texture is rebuilt.
+function scroll(){
+  let seed=1847, grain=""
+  const random = n => (seed = seed * 16807 % 2147483647) % n
+  for (const ink of ["#ffda86","#250f05"]) {
+    let marks=""
+    for (let i=0;i<680;i++) {
+      const x=48+random(416), y=6+random(45), r=1+random(5)
+      marks += `M${x} ${y}l${r} -1 2 1 -${r} ${random(3)}Z`
+    }
+    grain += `<path d="${marks}" fill="${ink}" opacity=".065"/>`
+  }
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+        width="512" height="64" stroke-linejoin="round" stroke-linecap="round">
+    <defs>
+      <linearGradient id="vellum" x2="0%" y2="100%">
+        <stop stop-color="#ffe59b"/><stop offset=".07" stop-color="#c78539"/>
+        <stop offset=".20" stop-color="#8b4d1b"/><stop offset=".57" stop-color="#62300e"/>
+        <stop offset=".84" stop-color="#794517"/><stop offset=".95" stop-color="#af702b"/>
+        <stop offset="1" stop-color="#4d2109"/>
+      </linearGradient>
+      <linearGradient id="roll">
+        <stop stop-color="#5a2b0e"/><stop offset=".18" stop-color="#b67228"/>
+        <stop offset=".40" stop-color="#e7a74c"/><stop offset=".68" stop-color="#99501b"/>
+        <stop offset="1" stop-color="#411d08"/>
+      </linearGradient>
+      <g id="tail">
+        <path d="M48 16Q23 13 9 29L13 30 7 33Q0 47 17 59L28 60Q11 45 30 46L48 57Q63 65 69 48V15Z"
+              fill="url(#roll)" stroke="#291505" stroke-width="3"/>
+        <path d="M12 28Q25 15 45 18M8 34Q2 47 18 57L24 58" fill="none" stroke="#ffd27d" stroke-width="2"/>
+        <path d="M21 54Q12 37 41 41L52 43 43 33Q9 30 21 54M45 50Q56 62 64 48Z" fill="#40200b"/>
+        <path d="M16 42Q19 32 38 34M26 45L38 47 53 56" stroke="#ecab51" stroke-width="2" fill="none"/>
+      </g>
+      <g id="fold">
+        <path d="M41 15Q41 5 60 6L57 45Q42 45 40 52Z" fill="url(#roll)"/>
+        <path d="M43 21L44 12 51 9M43 44L45 27M51 46L55 45" stroke="#ffd478" fill="none" stroke-width="2"/>
+        <path d="M49 19L60 16 53 20ZM55 40L62 37 57 42Z" fill="#5c2c0d"/>
+      </g>
+    </defs>
+    <use xlink:href="#tail"/><use xlink:href="#tail" transform="translate(512) scale(-1 1)"/>
+    <path d="M39 54L40 30 38 26 40 23 40 13Q41 4 61 5L94 6 103 5 105 7 111 5
+             191 6 214 5 256 6 309 5 311 7 316 6 392 5 394 7 398 5 451 5Q472 4 472 13
+             L472 29 470 32 473 33 473 54Q465 49 449 50L404 49 378 51 369 49 340 50
+             294 49 290 47 288 50 248 49 192 51 116 49 112 47 109 50 64 50Q46 49 39 54Z"
+          fill="url(#vellum)" stroke="#281205" stroke-width="3"/>
+    ${grain}
+    <use xlink:href="#fold"/><use xlink:href="#fold" transform="translate(512) scale(-1 1)"/>
+    <path d="M56 10L91 11 105 10 149 10M157 10L203 11 259 10M264 10L313 11 372 10 393 11 456 10
+             M58 45L111 44 115 45 144 45M151 45L192 46 259 44 309 45M315 45L370 44 380 46 451 45"
+          stroke="#edb759" stroke-width="1.4" opacity=".64" fill="none"/>
+  </svg>`)
+}
+
+const input = process.argv[2]
+const markers = []
+if (input !== "--scroll-only") {
+  markers.push(symbol("Entrance",portal,64), symbol("Jergosh","tools/jergosh.png",128))
+  if (input) markers.push(pack(input), symbol("Trail",Buffer.from(bead),16))
+}
+if (input) markers.push(symbol("Scroll",scroll(),512))
 Promise.all(markers).catch(err=>{console.error(err); process.exitCode = 1})
