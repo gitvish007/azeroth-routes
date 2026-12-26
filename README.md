@@ -1,18 +1,30 @@
 # Azeroth Routes
 
-A World of Warcraft 3.3.5a add-on that points to the nearest unfinished exploration area, dungeon or raid in Kalimdor, the Eastern Kingdoms, Outland and Northrend. It detects your continent and reads your character’s achievement credit.
+A World of Warcraft 3.3.5a add-on that points to the nearest unfinished exploration area, dungeon or raid in Kalimdor, the Eastern Kingdoms, Outland and Northrend. It reads your character’s achievement credit, guides you to the entrance and can lead you from boss to boss inside.
 
-For a walkthrough of tracking, map controls and chat commands, see the [Azeroth Routes player guide on GitBook](https://self-47.gitbook.io/azeroth-routes/).
+[Player guide](https://self-47.gitbook.io/azeroth-routes/) · [Instance maps and boss loot](https://self-47.gitbook.io/azeroth-routes/instance-maps-and-boss-loot) · [Changelog](CHANGELOG.md)
+
+<!-- stable-release:start -->
+
+## Latest stable release · v3.16.0
+
+[Download v3.16.0 for WoW 3.3.5a](https://github.com/gitvish007/azeroth-routes/releases/download/v3.16.0/AzerothRoutes-v3.16.0-WoW-3.3.5a.zip) · [Full release notes](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0)
+
+- **Follow routes inside 74 dungeons and raids.** Check **Internal maps** in `/aroute options` for each character. Press **M** inside and left-click a skull to choose a boss. Wrath uses the built-in map where available.
+- **Plan a run from outside.** Middle-click an instance pin to preview the floors. Right-click a boss to compare loot by difficulty and raid size, check drop estimates or try on gear.
+- **Resume a saved run.** Return to the same lockout to pick up where you left off. After the final boss, follow the nearest known usable exit. See the [23 instances with alternate exits](docs/simulations/exits.md).
+
+<!-- stable-release:end -->
 
 ## Install
 
-For the stable build, download the add-on ZIP under **Assets** on the [latest GitHub release](https://github.com/gitvish007/azeroth-routes/releases/latest). See the [changelog](CHANGELOG.md) for published changes.
+Use the stable ZIP above or download the WoW 3.3.5a add-on from [CurseForge](https://www.curseforge.com/wow/addons/azeroth-routes).
 
 For testing, open [numbered pre-releases](https://github.com/gitvish007/azeroth-routes/releases?q=prerelease%3Atrue) and download the newest `AzerothRoutes-…-WoW-3.3.5a.zip` under **Assets**. The **Source code** archives contain the development repository.
 
 Exit WoW and extract the `AzerothRoutes` folder into `Interface/AddOns/`. Check that the manifest is at `Interface/AddOns/AzerothRoutes/AzerothRoutes.toc`. Enable **Azeroth Routes** at character selection.
 
-**Upgrading from Snapshot 7?** Remove the old `AzerothRoutes_Loot` folder. Everything comes in `AzerothRoutes`. Right-click a boss to load its drops. The browser reads item details for the visible page and releases the list when you close it.
+If an older test build left an `AzerothRoutes_Loot` folder, remove it. Everything comes in `AzerothRoutes`. Right-click a boss to load its drops. The browser reads item details for the visible page and releases the list when you close it.
 
 At login and after `/reload`, a chat message shows the installed version and the settings and help commands. Type `/aroute` to open your continent map. Click the tracker or type `/aroute next` to open your next stop’s zone map. Type `/aroute help` for the full command list.
 
@@ -54,7 +66,11 @@ Entering a dungeon or raid pauses outdoor navigation and full achievement scans.
 
 ### Internal maps
 
-Install a [3.16 test build](https://github.com/gitvish007/azeroth-routes/releases?q=prerelease%3Atrue) or a later release. Enable **Internal maps** in `/aroute options` before entering through the portal. Press **M** inside a supported instance. The guide covers 74 instances across 163 floors and wings. All 16 Wrath dungeons and nine Wrath raids are included. Onyxia’s Lair uses one shared plan.
+Open `/aroute options` and check **Internal maps** on any tab. This option is off by default and saved per character. You can enable it during a run. Press **M** inside to see the boss markers and route.
+
+**Seeing only Boss loot on a Wrath map?** Check **Internal maps** on that character. The plain map still offers loot with the guide off. If the guide is on, check the selected floor. Some floors have no mapped encounters.
+
+The guide covers 74 instances across 163 floors and wings. All 16 Wrath dungeons and nine Wrath raids are included. Onyxia’s Lair uses one shared plan.
 
 - **Use the built-in Wrath map.** Choose a floor from the game’s dropdown. Left-click a skull to route to it or right-click for loot. Floors without a route, such as Frostmourne in Icecrown Citadel, stay open without skulls or dots. Select a supported floor to see them again. The add-on plan opens if the client can’t display the instance map.
 - **Read the add-on plan.** The instance name appears in gold at the top left. The map stays north-up. Raised edges and shadows show changes in elevation. Orange marks lava and blue marks water. The emerald arch marks the entrance. A yard scale appears where there’s space. The illustrated scenery around the floor is decorative.
@@ -170,13 +186,13 @@ Install Python 3.9+ and Lua 5.1. From the repository root run the same build use
 python3 tools/build.py
 ```
 
-The command runs Python tests, runs all Lua suites on the source, packages the add-on and repeats the Lua suites on the extracted ZIP. It writes the verified ZIP under `dist/`. If needed, use `--lua /path/to/lua` or set `LUA`. To test a specific package version locally, add `--version 3.16.0-snapshot.10`. This only changes the files inside the ZIP.
+The command runs Python tests, runs all Lua suites on the source, packages the add-on and repeats the Lua suites on the extracted ZIP. It writes the verified ZIP under `dist/`. If needed, use `--lua /path/to/lua` or set `LUA`. To test a specific package version locally, add `--version 3.16.0-snapshot.29`. This only changes the files inside the ZIP.
 
 ### Automatic snapshots
 
 Pull requests and pushes to other branches run read-only checks. Every push to `main` runs [Publish snapshot](https://github.com/gitvish007/azeroth-routes/actions/workflows/snapshot.yml). After the checks pass, it creates a numbered pre-release for the pushed commit and verifies the uploaded ZIP. The latest stable download stays unchanged. Published tags and assets are preserved.
 
-Keep the source manifest and bundled README on the same development version, such as `3.16.0-dev`. Each push increments the snapshot number for the current series. After a stable release the workflow advances the **minor** version and resets the patch to zero. The original tag `v3.15` counts as `v3.15.0` for ordering. The next regular releases are `v3.16.0` and `v3.17.0`.
+Keep the source manifest and bundled README on the same development version, such as `3.16.0-dev`. Each push increments the snapshot number for the current series. After a stable release the workflow advances the **minor** version and resets the patch to zero. The original tag `v3.15` counts as `v3.15.0` for ordering. For example, the first regular push after `v3.16.0` starts the `v3.17.0` series.
 
 Reserve patch versions for severe add-on, gameplay or security regressions. To test an emergency fix for `v3.16.0`, explicitly set both source versions to `3.16.1-dev`. After `v3.16.1` ships, regular snapshots resume at `v3.17.0-snapshot.1` or the next available number in that series.
 
@@ -188,24 +204,33 @@ Keep [CHANGELOG.md](CHANGELOG.md) for published stable versions. Include a short
 
 The workflow collects notes added since the previous stable tag that are still present in the selected snapshot. It uses their text from that exact snapshot, removes identical entries and ignores later changes. Published notes stay in Git. For subsequent fixes, add new files. The [initial internal map notes](changes/v3.16.0.md) cover the 3.16.0 snapshots that predate this system.
 
-To preview the notes with a local checkout and its tags, run `python3 tools/release.py notes v3.16.0-snapshot.10`. A missing set of notes, an empty note or an invalid heading blocks publication.
+To preview the notes with a local checkout and its tags, run `python3 tools/release.py notes v3.16.0-snapshot.29`. A missing set of notes, an empty note or an invalid heading blocks publication.
 
 ### Approve a stable release
 
 1. Test the numbered pre-release in game and note its exact tag.
 2. Sign in as `gitvish007`, open [Publish stable release](https://github.com/gitvish007/azeroth-routes/actions/workflows/release.yml) and select **Run workflow** on `main`.
-3. Review the preview for the snapshot you tested. Enter its tag and type the matching stable tag. For example, `v3.16.0-snapshot.10` pairs with `v3.16.0`.
-4. Leave **Also upload this stable release to CurseForge** unchecked for GitHub only. Check it to submit the same ZIP and player-facing changelog to CurseForge after GitHub publication succeeds.
+3. Review the preview for the snapshot you tested. Enter its tag and type the matching stable tag. For example, `v3.16.0-snapshot.29` pairs with `v3.16.0`.
+4. Leave **Also upload this stable release to CurseForge** unchecked to publish the GitHub release and documentation only. Check it to submit the same ZIP and player-facing changelog to CurseForge after GitHub publication succeeds.
 5. Select **Run workflow** to approve the selected destinations.
 
 The workflow builds the selected snapshot commit, checks its public pre-release ZIP, and allows only version text to change in the manifest and bundled README. It publishes the new stable ZIP and marks it **Latest**. Stable publication requires a fresh manual approval. This workflow supports the current single-folder packaging layout introduced with Snapshot 8.
 
-After GitHub verifies the release, **Record stable changelog** adds the same notes above earlier versions in `CHANGELOG.md` on `main`. It runs independently of CurseForge. The commit uses the built-in GitHub Actions token to avoid starting another snapshot. If the file changed during publication, the job stops to preserve that edit. Compare the published notes and the file before resolving a conflict.
+### Keep the README and GitBook current
+
+After GitHub verifies the stable release, two jobs use the approved snapshot’s player notes. They run independently of the optional CurseForge upload. Snapshot pushes leave the stable documentation alone.
+
+- **Update stable changelog and README** prepends the notes to `CHANGELOG.md` and refreshes the marked section of `README.md` with the tag, ZIP, release link and up to three short paragraphs. Keep both HTML comments around that section. The job checks for concurrent edits and uses the built-in Actions token so its commits do not start new snapshots.
+- **Publish GitBook release notes** adds the full notes as a new page under [Release notes](https://self-47.gitbook.io/azeroth-routes/release-notes). It checks for an existing page before creating a change request and verifies the result after merging. Keep the walkthroughs and troubleshooting examples current when controls change. The job leaves those pages and earlier releases alone.
+
+**One-time setup.** Save a [GitBook API token](https://gitbook.com/docs/developers/gitbook-api/authentication) with permission to edit and merge in the Azeroth Routes space as `GITBOOK_API_TOKEN` in [Actions secrets](https://github.com/gitvish007/azeroth-routes/settings/secrets/actions). Only the GitBook step uses it.
+
+**Recovery.** If a documentation job fails, the stable ZIP stays published. Check the job log and the current files. For a pending GitBook draft, review and merge the correct page or close the unused request before retrying. Once the secret or conflict is resolved, rerun only the failed documentation job while that release is still the latest stable. Do not publish the stable tag again.
 
 ### CurseForge setup and recovery
 
 - **One-time setup.** Generate an [author upload token](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api) with access to [Azeroth Routes](https://www.curseforge.com/wow/addons/azeroth-routes). In [GitHub Actions secrets](https://github.com/gitvish007/azeroth-routes/settings/secrets/actions), add a repository secret named `CURSEFORGE_API_TOKEN`. Keep the token out of code, chat and logs. GitHub-only releases and snapshots need no CurseForge credentials.
-- **Preview.** With the snapshot tag fetched locally, run `python3 tools/curseforge.py dry-run v3.16.0-snapshot.10`. Set `LUA` if needed. This downloads the public GitHub snapshot, tests a temporary stable build, compares its contents and prepares the upload in memory. It never creates a tag or sends a file. It cannot verify CurseForge credentials or moderation.
+- **Preview.** With the snapshot tag fetched locally, run `python3 tools/curseforge.py dry-run v3.16.0-snapshot.29`. Set `LUA` if needed. This downloads the public GitHub snapshot, tests a temporary stable build, compares its contents and prepares the upload in memory. It never creates a tag or sends a file. It cannot verify CurseForge credentials or moderation.
 - **Submission.** The optional upload checks that the approved release is still GitHub's latest stable release and verifies its ZIP checksum. It targets project `1878796`, game version `3.3.5`, release type **Release**. The Actions job summary records the returned file ID. CurseForge reviews the file before making it available.
 - **Retry.** If the upload fails, the GitHub release stays published. There are no automatic submission retries. Use the standalone action below to check for a public copy before retrying.
 
@@ -231,9 +256,9 @@ The add-on keeps a compact directory and packed data in the same folder. A previ
 
 `InteriorData.lua` and `WrathData.lua` group encounters by instance ID and floor. The transparent plans in `Interiors/<id>-<floor>.tga` use 1024 × 512 textures for the original atlas and 512 × 256 for Wrath additions. The renderer uses [navigation polygons](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/mmaps). The [artwork build guide](tools/README.md) describes how to regenerate the maps and their placement data. The plans group nearby walkways by encounter and elevation, so stairs, overlapping rooms and some boundaries are approximate. Pins for patrols, random encounters and summons mark a representative location or trigger.
 
-Encounter IDs, entrance locations and boss positions use [AzerothCore world data](https://github.com/azerothcore/azerothcore-wotlk/tree/master/data/sql/base/db_world) and [encounter scripts](https://github.com/azerothcore/azerothcore-wotlk/tree/master/src/server/scripts). Optional coordinate transforms use [WDM map bounds](https://github.com/Trimitor/WDM-patch). The snapshot needs no client patch or external add-on.
+Encounter IDs, entrance locations and boss positions use [AzerothCore world data](https://github.com/azerothcore/azerothcore-wotlk/tree/master/data/sql/base/db_world) and [encounter scripts](https://github.com/azerothcore/azerothcore-wotlk/tree/master/src/server/scripts). Optional coordinate transforms use [WDM map bounds](https://github.com/Trimitor/WDM-patch). Azeroth Routes works without a client patch or external add-on.
 
-[`tools/build-loot.py`](tools/build-loot.py) builds the bundled loot catalog and a per-boss availability index from [AzerothCore loot tables](https://www.azerothcore.org/wiki/loot_template) and client icon references. The catalog covers 6,825 items across 486 of the 489 atlas markers. All 125 encounters on the new Wrath maps share their loot lists with the built-in map browser. The generator checks token and quest metadata as well as rare, epic and legendary quality. It calculates [drop estimates](tools/README.md#loot-catalog-and-drop-rates) and sorts each difficulty by item type before packaging. Oggleflint, Bazzalan and Hamhock have no matching entries. The catalog omits random world drops.
+[`tools/build-loot.py`](tools/build-loot.py) builds the bundled loot catalog and a per-boss availability index from [AzerothCore loot tables](https://www.azerothcore.org/wiki/loot_template) and client icon references. The catalog covers 6,825 items across 486 of the 489 atlas markers. All 125 encounters on the Wrath maps share their loot lists with the built-in map browser. The generator checks token and quest metadata as well as rare, epic and legendary quality. It calculates [drop estimates](tools/README.md#loot-catalog-and-drop-rates) and sorts each difficulty by item type before packaging. Oggleflint, Bazzalan and Hamhock have no matching entries. The catalog omits random world drops.
 
 [`tools/build-boss-stats.py`](tools/build-boss-stats.py) generates `BossStats.lua` from [AzerothCore creature templates and level data](https://github.com/azerothcore/azerothcore-wotlk/tree/7c830e60a03ba65eb13b4cf6542f3de476f7d049/data/sql/base/db_world). The estimates use each creature’s highest spawn level and a 1× health multiplier. Encounter scripts and server settings can change these values.
 

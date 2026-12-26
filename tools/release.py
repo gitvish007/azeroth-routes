@@ -187,30 +187,76 @@ def verified_stable(env, info):
     return asset, changes
 
 
-def record_changelog(env):
-    """Update just CHANGELOG.md on main after the stable release is public and verified."""
+def published_notes(env):
+    """Recheck the approved release before each documentation job, including retries."""
     _, tag = approved_pair(env)
     if git('rev-parse', 'HEAD') != env['GITHUB_SHA']:
         raise ValueError('Expected the approved workflow commit')
     info = json.loads(output('gh', 'api', f'repos/{REPO}/releases/latest'))
     _, changes = verified_stable(env, info)
-    path = f'repos/{REPO}/contents/CHANGELOG.md'
+    return tag, changes
+
+
+def record_file(filename, tag, changes, render):
+    """Use the current blob as a write guard. A retry may find a completed edit."""
+    path = f'repos/{REPO}/contents/{filename}'
     current = json.loads(output('gh', 'api', path + '?ref=main'))
     text = base64.b64decode(current['content']).decode('utf-8')
-    heading = '# Changelog\n\n'
-    entry = f'## {tag}\n\n{changes}\n\n'
-    if text.startswith(heading + entry):
-        print(f'{tag} already recorded')
+    updated = render(text, tag, changes)
+    if updated == text:
+        print(f'{tag} already recorded in {filename}')
         return
-    if (current['sha'] != git('rev-parse', 'HEAD:CHANGELOG.md') or not text.startswith(heading)
-            or f'## {tag}' in text.splitlines()):
-        raise ValueError('CHANGELOG.md changed or contains conflicting notes. Review it before updating.')
-    updated = heading + entry + text[len(heading):]
-    # The contents API rejects the update if another edit changes this blob after our read.
-    payload = dict(branch='main', message=f'Record {tag} in CHANGELOG.md', sha=current['sha'],
+    if current['sha'] != git('rev-parse', 'HEAD:' + filename):
+        raise ValueError(f'{filename} changed during publication. Review it before updating.')
+    payload = dict(branch='main', message=f'Record {tag} in {filename}', sha=current['sha'],
                    content=base64.b64encode(updated.encode('utf-8')).decode('ascii'))
     subprocess.run(['gh', 'api', '--method', 'PUT', path, '--input', '-', '--silent'],
                    input=json.dumps(payload), cwd=ROOT, text=True, check=True)
+
+
+def prepend_changelog(text, tag, changes):
+    heading = '# Changelog\n\n'
+    entry = f'## {tag}\n\n{changes}\n\n'
+    if text.startswith(heading + entry):
+        return text
+    if not text.startswith(heading) or f'## {tag}' in text.splitlines():
+        raise ValueError('CHANGELOG.md changed or contains conflicting notes. Review it before updating.')
+    return heading + entry + text[len(heading):]
+
+
+def record_changelog(env):
+    tag, changes = published_notes(env)
+    record_file('CHANGELOG.md', tag, changes, prepend_changelog)
+
+
+def release_links(tag):
+    releases = f'https://github.com/{REPO}/releases'
+    asset = f'{NAME}-{tag}-WoW-3.3.5a.zip'
+    return (f'[Download {tag} for WoW 3.3.5a]({releases}/download/{tag}/{asset})'
+            f' · [Full release notes]({releases}/tag/{tag})')
+
+
+def update_readme(text, tag, changes):
+    start, end = '<!-- stable-release:start -->', '<!-- stable-release:end -->'
+    if text.count(start) != 1 or text.count(end) != 1 or text.index(start) >= text.index(end):
+        raise ValueError('Expected one stable release section in README.md')
+    before, _, rest = text.partition(start)
+    _, _, after = rest.partition(end)
+    # Keep the introduction short. Never cut a paragraph or a list in half.
+    highlights = []
+    for paragraph in changes.split('\n\n'):
+        if paragraph.startswith('#'):
+            continue
+        if len(highlights) == 3 or len('\n\n'.join(highlights + [paragraph])) > 800:
+            break
+        highlights.append(paragraph)
+    block = '\n\n'.join([f'## Latest stable release · {tag}', release_links(tag), *highlights])
+    return f'{before}{start}\n\n{block}\n\n{end}{after}'
+
+
+def record_readme(env):
+    tag, changes = published_notes(env)
+    record_file('README.md', tag, changes, update_readme)
 
 
 def download(tag, path):
@@ -273,7 +319,7 @@ def publish(job):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('build', 'publish', 'notes', 'record'))
+    parser.add_argument('action', choices=('build', 'publish', 'notes', 'record', 'readme'))
     parser.add_argument('snapshot', nargs='?')
     args = parser.parse_args()
     if args.action == 'notes':
@@ -283,6 +329,9 @@ if __name__ == '__main__':
         parser.error('Only notes accepts a snapshot argument')
     if args.action == 'record':
         record_changelog(os.environ)
+        sys.exit(0)
+    if args.action == 'readme':
+        record_readme(os.environ)
         sys.exit(0)
     job = plan(os.environ)
     print(f'{args.action} {job.tag} from {job.commit}', flush=True)
