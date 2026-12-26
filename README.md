@@ -206,11 +206,17 @@ The workflow collects notes added since the previous stable tag that are still p
 
 To preview the notes with a local checkout and its tags, run `python3 tools/release.py notes v3.16.0-snapshot.29`. A missing set of notes, an empty note or an invalid heading blocks publication.
 
+### Check the latest stable release without publishing
+
+As `gitvish007`, open [Publish stable release](https://github.com/gitvish007/azeroth-routes/actions/workflows/release.yml) and select **Run workflow** on `main`. Leave **Dry run only** checked, leave both tags blank and select **Run workflow**. The run ignores any tag entries and the CurseForge checkbox while dry run is on.
+
+The job summary shows which stable version was checked. The job downloads the ZIP and verifies its checksum, compares the published commit and notes with the approved snapshot, checks the changelog and README, and reads GitBook to verify permissions, the release page, links and pending changes. It simulates publication and retries with fake services. It creates no tags, releases, uploads or documentation changes.
+
 ### Approve a stable release
 
 1. Test the numbered pre-release in game and note its exact tag.
 2. Sign in as `gitvish007`, open [Publish stable release](https://github.com/gitvish007/azeroth-routes/actions/workflows/release.yml) and select **Run workflow** on `main`.
-3. Review the preview for the snapshot you tested. Enter its tag and type the matching stable tag. For example, `v3.16.0-snapshot.29` pairs with `v3.16.0`.
+3. Review the preview for the snapshot you tested. **Uncheck Dry run only** and enter both the tested snapshot tag and matching stable tag. For example, `v3.16.0-snapshot.29` pairs with `v3.16.0`.
 4. Leave **Also upload this stable release to CurseForge** unchecked to publish the GitHub release and documentation only. Check it to submit the same ZIP and player-facing changelog to CurseForge after GitHub publication succeeds.
 5. Select **Run workflow** to approve the selected destinations.
 

@@ -11,13 +11,16 @@ PARENT = '7LPyj1k9FBUlteaDE13Z'  # Release notes
 
 
 def api(path, data=None):
+    if data is not None and os.environ.get('RELEASE_DRY_RUN', 'false') != 'false':
+        raise ValueError('GitBook writes are disabled during a dry run')
     token = os.environ.get('GITBOOK_API_TOKEN')
-    if not token:
+    if not token or not token.isascii() or not token.isprintable() or token != token.strip():
         raise ValueError('Set the GITBOOK_API_TOKEN Actions secret and retry the GitBook job.')
     connection = http.client.HTTPSConnection('api.gitbook.com', timeout=30)
     try:
         body = json.dumps(data) if data is not None else None
-        connection.request('POST' if body else 'GET', f'/v1/spaces/{SPACE}/{path}', body,
+        endpoint = f'/v1/spaces/{SPACE}' + ('/' + path if path else '')
+        connection.request('POST' if body else 'GET', endpoint, body,
                            {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
         response = connection.getresponse()
         if response.status not in (200, 201):
@@ -46,16 +49,21 @@ def find_page(tag, prefix=''):
     return page_id
 
 
-def publish(env):
-    tag, changes = release.published_notes(env)
-    if find_page(tag):
-        print(f'GitBook already has {tag}. Leaving the page unchanged.')
-        return
+def check_pending(tag):
     subject = f'Publish Azeroth Routes {tag} release notes'
     for status in ('draft', 'open'):
         requests = api('change-requests?status=' + status)
         if any(item['subject'] == subject for item in requests['items']):
             raise ValueError(f'Review the existing GitBook change request for {tag} before retrying.')
+    return subject
+
+
+def publish(env):
+    tag, changes = release.published_notes(env)
+    if find_page(tag):
+        print(f'GitBook already has {tag}. Leaving the page unchanged.')
+        return
+    subject = check_pending(tag)
     draft = api('change-requests', {'subject': subject})
     path = 'change-requests/' + draft['id']
     print(f'GitBook change request {draft["id"]} for {tag}', flush=True)
