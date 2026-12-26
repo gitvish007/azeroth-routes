@@ -6,12 +6,49 @@ local chrome, pager = 94, 32
 local window, title, count, message, pageText, hovered, tip, dragging
 local rows, modes, controls = {}, {}, {}
 local items, page, pages, difficulty, npcs, heroicOnly, tryingOn
+local bosses, kind, picker, body, modeText
+local pickerHeight = 34
 
 function loot:HasLoot(encounter)
     for _, npc in ipairs(encounter[5]) do
         if data.bosses[npc] then return true end
     end
     return false
+end
+
+local function atlasKind(id, map)
+    if id == 249 then return "R" end -- Onyxia has two sizes, no Heroic toggle.
+    if next(map.variants) then return "D" end
+    return "fixed"
+end
+
+function loot:CanBrowse(name)
+    return data.wrath[name] ~= nil or AzerothRouteInstances:AtlasFor(name) ~= nil
+end
+
+-- Decode one instance on demand. A picker must not keep map floors alive
+-- or replace encounter objects already in use by navigation.
+function loot:Bosses(name)
+    local list, packed = {}, data.wrath[name]
+    if packed then
+        for boss, id, only in packed:gmatch("\n([^|\n]+)|(%d+)(%*?)") do
+            list[#list+1] = {boss, [5]={tonumber(id)}, heroic=only == "*" or nil}
+        end
+        return list, packed:sub(1, 1)
+    end
+    local id = AzerothRouteInstances:AtlasFor(name)
+    if not id then return end
+    local map = AzerothRouteInteriors[id]
+    for _, floor in ipairs(map.floors) do
+        local cached = rawget(floor, "bosses")
+        for _, boss in ipairs(floor.bosses) do
+            if self:HasLoot(boss) then
+                list[#list+1] = {boss[1], [5]=boss[5], heroic=boss.heroic}
+            end
+        end
+        if not cached then floor.bosses = nil end
+    end
+    return list, atlasKind(id, map)
 end
 
 -- Shared encounters are already merged and sorted in the generator.
@@ -21,11 +58,15 @@ function AzerothRouteLoadLootData(npcs, mode)
     local key = #npcs > 1 and table.concat(npcs, " ") or npcs[1]
     local packed = (#npcs > 1 and data.groups or data.bosses)[key]
     if not packed then return list end
-    local pattern = mode == "heroic" and "|(.*)$" or "^([^|]*)"
+    local column = (mode == "25H" and 4) or (mode == "10H" and 3)
+        or ((mode == "heroic" or mode == "25") and 2) or 1
+    local pattern = "^" .. string.rep("[^|]*|", column-1) .. "([^|]*)"
+    local ids = packed:match(pattern)
+    if not ids or ids == "" then return list end
     -- The generator sorts rates alongside item IDs for each loot source.
     -- The same item may have different odds on another boss or difficulty.
     local rates = data.rates[key]:match(pattern):gmatch("%S+")
-    for token in packed:match(pattern):gmatch("%d+") do
+    for token in ids:gmatch("%d+") do
         local id = tonumber(token)
         list[#list+1] = id
         list.rates[id] = rates()
@@ -40,10 +81,12 @@ function loot:ItemInfo(id)
     if not block then return end
     local _, offset = block:find("@" .. id .. "|", 1, true)
     if not offset then return end
-    local name, quality, slot, icon, level, required, chest =
-        block:match("([^|]+)|(%d+)|([^|]+)|([^|]*)|(%d+)|(%d+)|([^\n]*)", offset + 1)
-    return name, tonumber(quality), slot, icon ~= "" and ("Interface\\Icons\\" .. icon) or nil,
-        tonumber(level), tonumber(required), chest ~= "" and chest or nil
+    local name, quality, faction, slot, icon, level, required, chest =
+        block:match("([^|]+)|(%d+)([AH]?)|(%d+)|([^|]*)|(%d+)|(%d+)|([^\n]*)", offset + 1)
+    return name, tonumber(quality), data.categories[tonumber(slot)],
+        icon ~= "" and ("Interface\\Icons\\" .. icon) or nil,
+        tonumber(level), tonumber(required), chest ~= "" and chest or nil,
+        faction == "A" and "Alliance" or faction == "H" and "Horde" or nil
 end
 
 local function label(parent, font, x, y, w, h, align)
@@ -70,12 +113,13 @@ end
 -- quality and levels visible on a fresh install with an empty item cache.
 local function populate(row, id)
     local name, link, quality, level, required, kind, subtype, _, equip, icon = GetItemInfo(id)
-    local fallback, rarity, category, image, ilvl, minimum, source = loot:ItemInfo(id)
+    local fallback, rarity, category, image, ilvl, minimum, source, faction = loot:ItemInfo(id)
     local slot = equip and _G[equip]
     local detail = slot or category or subtype or kind or ""
     if slot and subtype and subtype ~= "" and subtype ~= slot and subtype ~= MISCELLANEOUS then
         detail = slot .. "  " .. subtype
     end
+    if faction then detail = detail .. "  •  " .. faction end
     row.item, row.link = id, link
     row.name = name or fallback or ("Item " .. id)
     row.quality, row.detail = quality or rarity or 1, detail
@@ -169,7 +213,8 @@ end
 local function draw()
     hideItem()
     pages = math.max(1, math.ceil(#items / pageSize))
-    window:SetHeight(chrome + stride * math.max(1, math.min(#items, pageSize)) + (pages > 1 and pager or 0))
+    window:SetHeight(chrome + (bosses and pickerHeight or 0)
+        + stride * math.max(1, math.min(#items, pageSize)) + (pages > 1 and pager or 0))
     count:SetText(#items .. (#items == 1 and " item" or " items"))
     message:SetText(#items > 0 and "" or heroicOnly and difficulty == "normal"
         and "This boss appears only on Heroic." or "No loot listed for this difficulty.")
@@ -206,12 +251,48 @@ local function wheel(_, direction)
     if row and not hovered and row.item then inspect(row) end
 end
 
-local function selectMode(mode)
-    difficulty, items, page = mode, AzerothRouteLoadLootData(npcs, mode), 1
-    for name, b in pairs(modes) do
-        if mode == name then b:LockHighlight() else b:UnlockHighlight() end
-    end
+local function selectMode()
+    local raid = kind == "R" or kind == "H"
+    local large = raid and modes.large:GetChecked()
+    local heroic = (kind == "D" or kind == "H") and modes.heroic:GetChecked()
+    local size = raid and (large and "25-player " or "10-player ") or ""
+    modeText:SetText(kind == "fixed" and "" or size .. (heroic and "Heroic" or "Normal"))
+    difficulty = large and (heroic and "25H" or "25")
+        or heroic and (raid and "10H" or "heroic") or "normal"
+    items, page = AzerothRouteLoadLootData(npcs, difficulty), 1
     draw()
+end
+
+local function checkbox(name, x, text, hit)
+    local check = CreateFrame("CheckButton", name, window, "UICheckButtonTemplate")
+    check:SetPoint("TOPLEFT", body, "TOPLEFT", x, -48)
+    check:SetWidth(26)
+    check:SetHeight(26)
+    check:SetHitRectInsets(0, -hit, 0, 0)
+    label(check, "GameFontNormal", 27, 0, hit, 26):SetText(text)
+    check:SetScript("OnClick", selectMode)
+    controls[#controls+1] = check
+    return check
+end
+
+local function selectBoss(encounter)
+    npcs, heroicOnly = encounter[5], encounter.heroic
+    if bosses then UIDropDownMenu_SetText(picker, encounter[1]) end
+    selectMode()
+end
+
+local function chooseBoss(_, index)
+    if bosses and bosses[index] then selectBoss(bosses[index]) end
+end
+
+local function bossMenu()
+    for index, boss in ipairs(bosses or {}) do
+        local item = UIDropDownMenu_CreateInfo()
+        item.text = boss[1] .. (boss.heroic and " (Heroic)" or "")
+        item.checked = npcs == boss[5]
+        item.func, item.arg1 = chooseBoss, index
+        UIDropDownMenu_AddButton(item)
+    end
 end
 
 -- The screen anchor survives changing parents and resizing the list.
@@ -254,7 +335,7 @@ end
 
 local function createRow(i)
     local row = CreateFrame("Button", nil, window)
-    row:SetPoint("TOPLEFT", window, "TOPLEFT", 12, -82 - (i-1)*stride)
+    row:SetPoint("TOPLEFT", body, "TOPLEFT", 12, -82 - (i-1)*stride)
     row:SetWidth(width-24)
     row:SetHeight(stride-2)
     local bg = row:CreateTexture(nil, "BACKGROUND")
@@ -324,7 +405,7 @@ local function build(panel, pin)
     local x = pin.x >= 495 and 18 or screen-width-18
     if left >= 0 and (pin.x >= 495 or right + width > screen) then x = left
     elseif right + width <= screen then x = right end
-    local fullHeight = chrome + pageSize*stride + pager
+    local fullHeight = chrome + pickerHeight + pageSize*stride + pager
     place(x, math.max(16, (UIParent:GetHeight() - fullHeight)/2))
 
     -- The stock map clears its own tooltip when zooming or changing zones.
@@ -350,14 +431,19 @@ local function build(panel, pin)
     end)
     header:SetScript("OnDragStop", stopDrag)
     title = label(header, "GameFontNormalLarge", 10, 0, width-56, 40)
-    count = label(window, "GameFontHighlight", 16, 50, 123, 23)
-    message = label(window, "GameFontHighlight", 14, 82, width-28, stride, "CENTER")
+    -- Shift the list and its controls together for the optional boss picker.
+    body = CreateFrame("Frame", nil, window)
+    body:SetWidth(width)
+    body:SetHeight(chrome)
+    modeText = label(body, "GameFontHighlight", 16, 44, 164, 17)
+    count = label(body, "GameFontHighlightSmall", 16, 61, 164, 16)
+    message = label(body, "GameFontHighlight", 14, 82, width-28, stride, "CENTER")
     local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", window, "TOPRIGHT", -3, -3)
     close:SetScript("OnClick", function() loot:Close() end)
-    controls[1], controls[2] = close, header
-    modes.normal = button(width-193, 50, 87, "Normal", function() selectMode("normal") end)
-    modes.heroic = button(width-101, 50, 87, "Heroic", function() selectMode("heroic") end)
+    controls[1], controls[2], controls[3] = close, header, body
+    modes.large = checkbox("AzerothRoutesLootLargeRaid", 181, "25-player", 73)
+    modes.heroic = checkbox("AzerothRoutesLootHeroic", 288, "Heroic", 59)
     for i = 1, pageSize do createRow(i) end
     pageText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     pageText:SetPoint("BOTTOM", window, "BOTTOM", 0, 16)
@@ -375,31 +461,58 @@ function loot:Layout()
     window:SetFrameLevel(level)
     for _, row in ipairs(rows) do row:SetFrameLevel(level + 1) end
     for _, control in ipairs(controls) do control:SetFrameLevel(level + 1) end
+    if picker and AzerothRoutesLootBossMenuButton then
+        AzerothRoutesLootBossMenuButton:SetFrameLevel(level + 2)
+    end
     tip:SetFrameStrata("TOOLTIP")
     tip:SetFrameLevel(level + 2)
 end
 
+local function open(panel, pin, name, category, encounter, list)
+    if not window then build(panel, pin) end
+    hideItem()
+    local parent = WorldMapFrame:IsShown() and WorldMapFrame or UIParent
+    window:SetParent(parent)
+    tip:SetParent(parent)
+    title:SetText(name)
+    bosses, kind = list, category
+    body:SetPoint("TOPLEFT", window, "TOPLEFT", 0, bosses and -pickerHeight or 0)
+    if bosses then
+        if not picker then
+            picker = CreateFrame("Frame", "AzerothRoutesLootBossMenu", window, "UIDropDownMenuTemplate")
+            picker:SetPoint("TOPLEFT", window, "TOPLEFT", -4, -43)
+            UIDropDownMenu_SetWidth(picker, width-57)
+            UIDropDownMenu_Initialize(picker, bossMenu)
+            controls[#controls+1] = picker
+        end
+        picker:Show()
+    elseif picker then
+        picker:Hide()
+    end
+    -- Browsing loot is independent of the live difficulty and achievement credit.
+    modes.large:SetChecked(false)
+    modes.heroic:SetChecked(false)
+    if kind == "R" or kind == "H" then modes.large:Show() else modes.large:Hide() end
+    if kind == "D" or kind == "H" then modes.heroic:Show() else modes.heroic:Hide() end
+    selectBoss(encounter)
+    window:Show()
+    loot:Layout()
+    return true
+end
+
 function loot:Open(panel, guide, encounter, pin)
     if not self:HasLoot(encounter) then return false end
-    if not window then build(panel, pin) end
-    -- The loot window can outlive an instance preview. Keep only the
-    -- IDs needed by the difficulty buttons, not its encounter record.
-    npcs, heroicOnly = encounter[5], encounter.heroic
-    title:SetText(encounter[1])
-    local dual = next(guide.map.variants) ~= nil
-    if dual then
-        modes.normal:SetText(guide.id == 249 and "10-player" or "Normal")
-        modes.heroic:SetText(guide.id == 249 and "25-player" or "Heroic")
-        modes.normal:Show()
-        modes.heroic:Show()
-    else
-        modes.normal:Hide()
-        modes.heroic:Hide()
+    return open(panel, pin, encounter[1], atlasKind(guide.id, guide.map), encounter)
+end
+
+function loot:Browse(panel, name)
+    local list, category = self:Bosses(name)
+    if not list or #list == 0 then return false end
+    local first = list[1]
+    for _, boss in ipairs(list) do
+        if not boss.heroic then first = boss; break end
     end
-    selectMode(dual and guide:Difficulty(encounter) == 2 and "heroic" or "normal")
-    window:Show()
-    self:Layout()
-    return true
+    return open(panel, {x=0}, name, category, first, list)
 end
 
 function loot:Close()
@@ -412,5 +525,5 @@ function loot:Close()
     end
     for _, row in ipairs(rows) do clearRow(row) end
     title:SetText("")
-    npcs, heroicOnly, items = nil, nil, nil
+    bosses, kind, npcs, heroicOnly, items = nil, nil, nil, nil, nil
 end

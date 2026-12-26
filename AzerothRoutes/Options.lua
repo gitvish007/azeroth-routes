@@ -5,7 +5,7 @@ AzerothRouteOptions = options
 local panel, bindings, activeTab, search, detail, lockButton, internalMapsButton
 local expansionRow, continentRow
 local bodies, browsers = {}, {}
-local currentLabel, makeCurrent, resetCurrent
+local currentLabel, makeCurrent, resetCurrent, bossLoot
 local tabs, trackingButtons, expansionButtons, continentButtons = {}, {}, {}, {}
 local actions, queries = {}, {}
 local selected
@@ -59,6 +59,10 @@ local function status(item)
     return 'Unverified'
 end
 
+local function canBrowseLoot()
+    return selected and activeTab ~= 'exploration' and AzerothRouteLoot:CanBrowse(selected.name)
+end
+
 local function setSelection(item)
     selected = item
     if item then
@@ -85,6 +89,7 @@ local function setSelection(item)
         canSelect = AzerothRouteProgress.CanMakeCurrent(item.key, item.number)
     end
     if canSelect then makeCurrent:Enable() else makeCurrent:Disable() end
+    if canBrowseLoot() then bossLoot:Enable() else bossLoot:Disable() end
 end
 
 local function show(frame, visible)
@@ -105,6 +110,7 @@ function options.Refresh()
     local explore = activeTab == 'exploration'
     show(continentRow, explore)
     show(expansionRow, not explore)
+    show(bossLoot, not explore)
     for activity, frame in pairs(bodies) do show(frame, activity == activeTab) end
     browsers[activeTab]:Refresh(search:GetText(), explore and continents or expansions)
 end
@@ -266,6 +272,13 @@ local function buildWidgets()
     actionButton('redo', 'Reset / redo', 151, 101, 'Queue the selection again, even if it already has achievement credit.')
     actionButton('done', 'Mark done', 258, 92, 'Count the selection as finished for this character.')
     actionButton('auto', 'Use achievement', 356, 125, 'Clear the override and use your character’s achievement credit.')
+    bossLoot = button(panel, 'Boss loot', 496, 554, 106, function()
+        if canBrowseLoot() then AzerothRouteLoot:Browse(panel, selected.name) end
+    end)
+    bossLoot:SetScript('OnEnter', function(self)
+        tip(self, 'Boss loot', 'Browse drops by boss for the selected dungeon or raid.')
+    end)
+    bossLoot:SetScript('OnLeave', hideTip)
     currentLabel = label(panel, '', 'GameFontNormal', 22, 590)
     currentLabel:SetPoint('TOPRIGHT', panel, 'TOPRIGHT', -162, -590)
     currentLabel:SetHeight(18)

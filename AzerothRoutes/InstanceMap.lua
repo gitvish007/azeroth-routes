@@ -24,8 +24,8 @@ local function unproject(px, py)
     return (px - left) / side, (py - top) / side
 end
 
-local gold, ivory, muted = {1, .8, .26}, {.96, .94, .85}, {.68, .75, .79}
-local lastFloor, lastX, lastY, lastDraw, sinceUpdate
+local gold, ivory, cyan = {1, .8, .26}, {.96, .94, .85}, {.38, .94, 1}
+local lastFloor, lastX, lastY, lastInRange, lastDraw, sinceUpdate
 
 local function box(parent, w, h, x, y, kind, template)
     local frame = CreateFrame(kind or "Frame", nil, parent, template)
@@ -290,10 +290,10 @@ local function dot(n, x, y, kind)
     return n
 end
 
-local function drawRoute(fi, x, y)
-    lastFloor, lastX, lastY, lastDraw = fi, x, y, 0
+local function drawRoute(fi, x, y, inRange)
+    lastFloor, lastX, lastY, lastInRange, lastDraw = fi, x, y, inRange, 0
     local path = guide.targetFloor and routing.Path(guide.id, fi, x, y,
-        guide.targetFloor, guide.targetIndex, AzerothRouteIndoorPosition.Trail())
+        guide.targetFloor, guide.targetIndex, AzerothRouteIndoorPosition.Trail(), inRange)
     local used, exit = 0
     for _, leg in ipairs(path or {}) do
         if leg.floor == guide.floor then
@@ -465,8 +465,12 @@ local function updatePlayer(_, elapsed)
     local fi, x, y, facing = guide:PlayerPosition()
     if fi and (manualFloor == fi or (not manualFloor and fi ~= guide.floor)) then view:Refresh(); return end
     drawPlayer(fi, x, y, facing)
-    if fi ~= lastFloor or (fi and lastDraw >= .15 and ((x-lastX)^2 + (y-lastY)^2)*side^2 >= .45^2) then
-        drawRoute(fi, x, y)
+    if fi ~= lastFloor or (fi and lastDraw >= .15) then
+        -- Targeting a nearby boss can change the cue while standing still.
+        local inRange = guide:TargetInRange(fi)
+        if fi ~= lastFloor or inRange ~= lastInRange or ((x-lastX)^2 + (y-lastY)^2)*side^2 >= .45^2 then
+            drawRoute(fi, x, y, inRange)
+        else lastDraw = 0 end
     end
 end
 
@@ -579,7 +583,7 @@ local function build()
     followButton = box(panel, 109, 23, 244, 10, "Button", "UIPanelButtonTemplate")
     followButton:SetText("Follow player")
     followButton:SetScript("OnClick", function() view:Open() end)
-    objective = text(panel, 312, 2, 378, 38, "GameFontNormalLarge", {.38, .94, 1}, "CENTER")
+    objective = text(panel, 312, 2, 378, 38, "GameFontNormalLarge", cyan, "CENTER")
     objective:ClearAllPoints()
     objective:SetPoint("CENTER", panel, "TOP", 0, -21)
 
@@ -594,7 +598,9 @@ local function build()
     gate:SetHeight(25)
     gate:SetPoint("CENTER", panel, "TOPLEFT", 475, -644)
     text(panel, 491, 625, 75, 38, "GameFontHighlightSmall", ivory):SetText("Entrance")
-    status = text(panel, 568, 625, 293, 38, "GameFontHighlightSmall", muted, "CENTER")
+    -- Leave room for two lines between the entrance legend and Reset run.
+    status = text(panel, 568, 625, 293, 38, "GameFontHighlight", cyan, "CENTER")
+    status:SetFont(STANDARD_TEXT_FONT, 14)
     reset = box(panel, 112, 24, 870, 632, "Button", "UIPanelButtonTemplate")
     reset:SetText("Reset run")
     reset:SetScript("OnClick", function()
@@ -735,7 +741,7 @@ function view:Refresh()
     objective:SetWidth(2 * math.max(80, halfWidth))
     objective:SetText(target or "")
     drawPlayer(fi, x, y, facing)
-    drawRoute(fi, x, y)
+    drawRoute(fi, x, y, guide:TargetInRange(fi))
     sinceUpdate = 0
     plan:SetScript("OnUpdate", updatePlayer)
     layout()

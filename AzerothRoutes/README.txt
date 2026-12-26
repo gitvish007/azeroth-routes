@@ -20,7 +20,8 @@ or expansion filters directly below.
 
 • In Dungeons and Raids, choose an expansion in the first column to see its
   instances in the second. The tabs share the expansion checkboxes. Search
-  looks within the checked expansions.
+  looks within the checked expansions. Select an instance and click Boss
+  loot to choose an encounter without changing your destination.
 • In Exploration, follow the Continent, Region and Area columns. For example,
   choose Outland, then Hellfire Peninsula, then Thrallmar. Select the region
   to manage all its areas at once. With only Kalimdor checked, the browser
@@ -44,7 +45,8 @@ Internal maps off and keeps your current route and progress. In a preview,
 choose a floor, hover over bosses and right-click for loot. Right-click the
 background to step back one floor or select World map to return directly.
 Wrath instances with native maps use the client's floor controls
-where available. Onyxia's Lair uses the Azeroth Routes preview.
+where available. Click Boss loot at the lower left to choose a boss.
+Onyxia's Lair uses the Azeroth Routes preview.
 
 Click the tracker or type /aroute next to see its pin. This destination stays
 selected across logins and takes priority over your tracking filters. If it is on
@@ -179,9 +181,15 @@ maps releases the navigation data.
 • Right-click a skull or an X for tokens, quest items, rares, epics and
   legendaries. Tokens come first, then cloth, leather, mail, plate and
   other equipment. Mounts, companions and recipes follow gear.
-  A red right-click hint means no eligible loot. Select Normal or Heroic
-  where available. Onyxia uses 10-player and 25-player modes. Scroll for
-  more items. Hover over an item for its full tooltip. The server may need
+  A red right-click hint means no eligible loot.
+• Wrath raids open on 10-player Normal. Check 25-player to change size.
+  Check Heroic for Trial of the Crusader, Icecrown Citadel or The Ruby
+  Sanctum. Check both for 25-player Heroic. Ulduar hard-mode drops are
+  listed under their raid size. Faction-specific gear carries a label.
+• Wrath and Burning Crusade dungeons open on Normal. Check Heroic to
+  switch. Changing the boss in the menu keeps the selected mode. Opening
+  a new window resets the checkboxes. Browsing leaves your run untouched.
+• Scroll for more items. Hover for the full tooltip. The server may need
   a moment to send item details. Estimated drop rates show the chance of
   at least one copy from an eligible source at default AzerothCore rates.
   Ranges reflect different sources or conditions. Quest requirements and
@@ -216,10 +224,13 @@ maps releases the navigation data.
   restores this character's confirmed kills and any living boss you selected.
   A reset or a new lockout starts fresh. Normal and Heroic runs and different
   raid sizes stay separate. Without a server save, progress lasts for the visit.
-• Cyan dots follow mapped corridors. Amber dots indicate direction when
+• Bright cyan instructions appear below the map and on the tracker.
+  Cyan dots follow mapped corridors. Amber dots indicate direction when
   the path is uncertain. Boss above or Boss below means you should follow
   the route to the next bend even if your marker covers the skull.
   Check level means your recent steps could fit either walkway.
+  Targeting a nearby living boss can replace a long detour with a short
+  amber bearing when the map shows a clear path.
 • The top right shows Main Floor on single-floor maps. On larger maps,
   the dropdown fits the longest floor name. While you inspect another floor,
   the footer tells you where you are. Left-click a living boss to route

@@ -4,7 +4,7 @@ local methods = {}
 local noop = function() end
 for _, name in ipairs({"ClearAllPoints", "SetAllPoints", "SetBackdrop", "SetBackdropColor",
     "SetBackdropBorderColor", "SetHighlightTexture", "SetTexCoord", "EnableMouseWheel",
-    "SetJustifyH", "SetTextColor"}) do methods[name] = noop end
+    "SetJustifyH", "SetTextColor", "SetHitRectInsets"}) do methods[name] = noop end
 local function object(kind, parent, template)
     local o = setmetatable({kind=kind,parent=parent,template=template,scripts={},shown=true}, {__index=methods})
     objects[#objects+1] = o
@@ -55,8 +55,14 @@ function methods:SetText(text) self.text = text end
 function methods:SetTexture(tex) self.texture = tex end
 function methods:Enable() self.enabled = true end
 function methods:Disable() self.enabled = false end
-function methods:LockHighlight() self.active = true end
-function methods:UnlockHighlight() self.active = false end
+function methods:SetChecked(value) self.checked = value and 1 or nil end
+function methods:GetChecked() return self.checked end
+function UIDropDownMenu_Initialize(widget, populate) widget.populate = populate end
+function UIDropDownMenu_SetWidth(widget, width) widget.width = width end
+function UIDropDownMenu_SetText(widget, text) widget.text = text end
+local menu = {}
+function UIDropDownMenu_CreateInfo() return {} end
+function UIDropDownMenu_AddButton(item) menu[#menu+1] = item end
 function methods:Show() self.shown = true end
 function methods:IsShown() return self.shown end
 function methods:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
@@ -73,7 +79,10 @@ local function find(key, value)
     for _, o in ipairs(objects) do if o[key] == value then return o end end
     error("Missing " .. key .. " " .. value)
 end
-local function click(b) b.scripts.OnClick(b) end
+local function click(b)
+    if b.kind == "CheckButton" then assert(b.shown); b:SetChecked(not b:GetChecked()) end
+    b.scripts.OnClick(b)
+end
 WorldMapTooltip = object("Tip")
 WorldMapFrame = object("Frame")
 UIParent = object("UIParent")
@@ -111,15 +120,31 @@ function HandleModifiedItemClick(link)
 end
 local records = {}
 for id = 1, 12 do
-    records[id] = "@"..id.."|Fallback "..id.."|3|Back|Cape|18|12|"..(id == 1 and "Timed chest" or "")
+    local rarity = id == 12 and "3H" or "3"
+    records[id] = "@"..id.."|Fallback "..id.."|"..rarity.."|1|Cape|18|12|"..(id == 1 and "Timed chest" or "")
 end
-AzerothRouteLootData = {bosses={
+AzerothRouteInstances = {AtlasFor=noop}
+AzerothRouteLootData = {categories={"Back"}, wrath={
+    Raid = [[H
+First|555
+Second|556
+]],
+    Dungeon = [[D
+Exclusive|789*
+Other|999
+]],
+    NormalRaid = [[R
+First|555
+]],
+}, bosses={
+    [555]="1 2 3 4 5 6 7 8 9|10|11|12", [556]="2|3|4|5",
     [123]="1 2 3 4 5 6 7 8|11",
     [456]="2 9|12 11",
     [789]="|10",
     [999]="3 4|",
 }, groups={["123 456"]="1 2 3 4 5 6 7 8 9|11 12"}, items={[0]=table.concat(records, "\n")},
-rates={["123 456"]="12.5%c 20% 1% 2% 3% 4% 5% 6% <0.01%q|20–25%v 100%",
+rates={[555]="5% 6% 7% 8% 9% 10% 11% 12% 13%|20%|30%|40%", [556]="7%|8%|9%|10%",
+       ["123 456"]="12.5%c 20% 1% 2% 3% 4% 5% 6% <0.01%q|20–25%v 100%",
        [789]="|4%", [999]="3% 4%|"}}
 local panel = object("Panel")
 panel:SetFrameLevel(105)
@@ -150,7 +175,7 @@ assert(#objects == before and reads == 0 and loads == 0 and decoded == 0, "empty
 loot:Open(panel, guide, encounter, {x=30})
 local win, row = AzerothRoutesLootWindow, find("item", 1)
 local tip = AzerothRoutesLootTooltip
-local normal, heroic = find("text","Normal"), find("text","Heroic")
+local large, heroic = AzerothRoutesLootLargeRaid, AzerothRoutesLootHeroic
 assert(loads == 1 and win.shown and win.width > 350 and win.height < 580)
 assert(win.parent == WorldMapFrame and win.relative == UIParent and win.clamped and win.movable and win.mouse)
 assert(win.left > panel:GetRight()*panel.scale and win.left + win.width <= UIParent.width)
@@ -158,7 +183,7 @@ assert(win.strata == "FULLSCREEN_DIALOG" and tip.strata == "TOOLTIP" and not tip
 assert(tip.parent == WorldMapFrame and tip.level > row.level and not tip.shown)
 assert(win.level > 109 and row.level > win.level)
 assert(reads == 8 and decoded == 8 and #queries == 0 and find("text","9 items"), "duplicate drops or eager cache requests")
-assert(not normal.shown and not heroic.shown and not win.prev.enabled and win.next.enabled)
+assert(not large.shown and not heroic.shown and not win.prev.enabled and win.next.enabled)
 assert(row.title.text == "Fallback 1" and row.icon.texture == "Interface\\Icons\\Cape" and row.rank.text == "iLvl 18")
 row.scripts.OnEnter(row)
 assert(tip.anchor == "ANCHOR_LEFT" and #queries == 1 and table.concat(tip.lines):find("Requires Level 12"))
@@ -192,9 +217,12 @@ header.scripts.OnDragStop(header)
 assert(not win.moving and not win.userPlaced and win.left == 35 and win.top == 730)
 guide.id, guide.map.variants, guide.difficulty = 543, {[777]=123}, 2
 loot:Open(panel, guide, encounter, {x=899})
-assert(#objects == allocated and loads == 2 and heroic.shown and heroic.active)
+assert(#objects == allocated and loads == 2 and heroic.shown and not large.shown)
+assert(not heroic.checked and row.item == 1 and find("text","Normal"), "live Heroic should still browse Normal first")
+click(heroic)
+assert(heroic.checked and loads == 3)
 collectgarbage("collect")
-assert(not live[1] and live[2], "switching difficulty retained the previous list")
+assert(not live[1] and not live[2] and live[3], "switching difficulty retained the previous list")
 assert(win.left == 35 and win.top == 730)
 assert(row.item == 11 and find("item",12) and find("text","2 items") and not win.next.shown)
 row.scripts.OnEnter(row)
@@ -211,8 +239,8 @@ UIParent:Show()
 assert(win.shown and tip.shown and win.strata == "FULLSCREEN_DIALOG")
 assert(win.level > 109 and row.level > win.level and tip.level > row.level)
 assert(win.left == 35 and win.top == 730 and tip.owner == row)
-click(normal)
-assert(normal.active and not heroic.active and not win.scripts.OnUpdate and not tip.shown and row.item == 1)
+click(heroic)
+assert(not heroic.checked and not win.scripts.OnUpdate and not tip.shown and row.item == 1)
 
 -- A modified click can replace the map with the stock dressing room.
 modifier, panelsAllowed, cache[9], cache[11], cache[12] = "DRESSUP", true, true, true, true
@@ -223,14 +251,14 @@ click(row)
 assert(equipped == "item:9" and not WorldMapFrame:IsShown() and DressUpFrame:IsVisible())
 assert(win:IsVisible() and win.parent == UIParent and tip.parent == UIParent and not tip.shown)
 assert(win.left > DressUpFrame:GetRight() and win.scale == 1 and win.top == 730)
-assert(normal.active and row.item == 9 and win.prev.enabled and not win.next.enabled)
+assert(not heroic.checked and row.item == 9 and win.prev.enabled and not win.next.enabled)
 click(heroic)
 row.scripts.OnEnter(row)
 assert(tip:IsVisible() and tip.link == "item:11")
 assert(tip.lines[1] == "Estimated drop rate  20–25%")
 click(row)
 click(find("item",12))
-assert(equipped == "item:12" and win:IsVisible() and heroic.active)
+assert(equipped == "item:12" and win:IsVisible() and heroic.checked)
 DressUpFrame:Hide()
 assert(not win.shown and not tip.shown and win.parent == WorldMapFrame and tip.parent == WorldMapFrame)
 collectgarbage("collect")
@@ -242,7 +270,7 @@ assert(not win:IsVisible())
 UIParent:Hide()
 cache[2] = true
 loot:Open(panel, guide, encounter, {x=600})
-click(normal)
+assert(not heroic.checked)
 click(find("item",2))
 assert(WorldMapFrame:IsShown() and win:IsVisible() and not DressUpFrame.shown, "undressable loot dismissed the map")
 panelsAllowed = false
@@ -260,15 +288,20 @@ DressUpFrame:Hide()
 WorldMapFrame:Show()
 modifier, cache[2] = nil, nil
 loot:Open(panel, guide, {"Heroic boss",nil,nil,nil,{789},heroic=true}, {x=600})
-click(normal)
 assert(not row.shown and find("text","This boss appears only on Heroic."))
+click(heroic)
+assert(row.item == 10)
 loot:Open(panel, guide, {"Normal drops",nil,nil,nil,{999}}, {x=50})
+assert(not heroic.checked and row.item == 3)
+click(heroic)
 assert(not row.shown and find("text","No loot listed for this difficulty."))
-click(normal)
+click(heroic)
 assert(find("text", "2 items") and row.shown and row.item == 3)
 guide.id = 249
 loot:Open(panel, guide, encounter, {x=25})
-assert(normal.text == "10-player" and heroic.text == "25-player" and heroic.active)
+assert(large.shown and not heroic.shown and not large.checked and row.item == 1)
+click(large)
+assert(large.checked and find("text","25-player Normal") and row.item == 11)
 guide.id, guide.map.variants = 389, {}
 assert(not loot:Open(panel, guide, noLoot, {x=50}) and win.shown and row.item == 11)
 loot:Open(panel, guide, encounter, {x=500})
@@ -296,4 +329,54 @@ WorldMapFrame:Hide()
 collectgarbage("collect")
 assert(not next(live) and not win.shown and not row2.item and not win.scripts.OnUpdate)
 assert(not row2.icon.texture and not tip.shown and not tip.link and #tip.lines == 0)
+-- Browse from options without a map, change both toggles and switch bosses.
+assert(not loot:CanBrowse("Unknown") and not loot:Browse(panel, "Unknown"))
+assert(loot:CanBrowse("Raid") and loot:Browse(panel, "Raid"))
+local picker = AzerothRoutesLootBossMenu
+assert(win.parent == UIParent and tip.parent == UIParent and picker.text == "First")
+assert(large.shown and heroic.shown and not large.checked and not heroic.checked)
+assert(row.item == 1 and find("text", "10-player Normal"))
+click(win.next)
+assert(row.item == 9)
+row.scripts.OnEnter(row)
+click(large)
+assert(row.item == 10 and not win.next.shown and not tip.shown and not win.scripts.OnUpdate)
+click(heroic)
+assert(row.item == 12 and find("text", "25-player Heroic"))
+assert(row.info.text:find("Horde"))
+row.scripts.OnEnter(row)
+assert(table.concat(tip.lines):find("Estimated drop rate  40%",1,true))
+picker.populate()
+assert(menu[1].checked and not menu[2].checked)
+menu[2].func(nil, menu[2].arg1)
+assert(picker.text == "Second" and large.checked and heroic.checked and row.item == 5 and not tip.shown)
+click(large)
+assert(row.item == 4 and find("text", "10-player Heroic"))
+click(heroic)
+assert(row.item == 2 and find("text", "10-player Normal"))
+local allocatedPicker = #objects
+click(large)
+click(heroic)
+loot:Close()
+WorldMapFrame:Show()
+assert(loot:Browse(panel, "Raid") and win.parent == WorldMapFrame)
+assert(not large.checked and not heroic.checked and row.item == 1)
+assert(loot:Browse(panel, "NormalRaid") and large.shown and not heroic.shown)
+click(large)
+assert(row.item == 10)
+assert(loot:Browse(panel, "Dungeon") and not large.shown and heroic.shown and not heroic.checked)
+assert(picker.text == "Other" and row.item == 3, "first Normal boss should be shown")
+menu = {}
+picker.populate()
+assert(menu[1].text == "Exclusive (Heroic)")
+menu[1].func(nil, menu[1].arg1)
+assert(not row.shown and find("text","This boss appears only on Heroic."))
+click(heroic)
+assert(row.item == 10)
+loot:Open(panel, guide, encounter, {x=30})
+assert(not picker.shown and not large.shown and not heroic.shown and row.item == 1)
+loot:Close()
+collectgarbage("collect")
+assert(not next(live) and #objects == allocatedPicker)
+print("Passed raid size, difficulty, boss picker, per-mode odds and Normal defaults.")
 print("Passed lazy loot loading, eligible bosses, shared drops, paging, map zoom, dragging, tooltips and dressing room.")

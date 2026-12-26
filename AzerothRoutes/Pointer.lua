@@ -4,6 +4,7 @@ local pointer = AzerothRoutePointer
 local frame, heading, detail, arrow, settings, openTarget
 local routeKey, target, status, lastDetail, activeFilter
 local manualTarget, travelRequired, instance
+local outdoorWidth, indoorWidth = 294, 334
 local elapsedSinceUpdate = 0
 local continentNames = {Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms", Expansion01 = "Outland", Northrend = "Northrend"}
 pointer.ContinentNames = continentNames
@@ -341,7 +342,7 @@ function pointer:Initialize(savedSettings, onClick)
     if frame then return end
     settings, openTarget = savedSettings, onClick
     frame = CreateFrame("Button", nil, UIParent)
-    frame:SetWidth(294); frame:SetHeight(48)
+    frame:SetWidth(outdoorWidth); frame:SetHeight(48)
     frame:SetClampedToScreen(true)
     self:SetLocked(settings.pointerLocked ~= false)
     frame:EnableMouse(true)
@@ -357,11 +358,11 @@ function pointer:Initialize(savedSettings, onClick)
     arrow:SetTexture("Interface\\AddOns\\AzerothRoutes\\Pointer")
     heading = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     heading:SetPoint("TOPLEFT", frame, "TOPLEFT", 39, -5)
-    heading:SetWidth(249)
+    heading:SetWidth(outdoorWidth - 45)
     heading:SetJustifyH("LEFT"); heading:SetHeight(17)
     detail = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     detail:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 39, 6)
-    detail:SetWidth(249)
+    detail:SetWidth(outdoorWidth - 45)
     detail:SetJustifyH("LEFT"); detail:SetHeight(14)
     frame:SetScript("OnDragStart", function(self)
         if settings.pointerLocked ~= false then return end
@@ -425,10 +426,23 @@ function pointer:Initialize(savedSettings, onClick)
     frame:Hide()
 end
 
+-- Make room for the full floor name and yardage without resizing on every step.
+local function setInstance(guide)
+    if instance == guide then return end
+    instance = guide
+    local width = guide and indoorWidth or outdoorWidth
+    frame:SetWidth(width)
+    heading:SetWidth(width - 45)
+    detail:SetWidth(width - 45)
+    detail:SetHeight(guide and 17 or 14)
+    detail:SetFontObject(guide and GameFontHighlight or GameFontHighlightSmall)
+    if guide then detail:SetTextColor(.38, .94, 1) else detail:SetTextColor(1, 1, 1) end
+end
+
 function pointer:Instance(guide, enabled)
     if not frame then return end
     routeKey, target, status, lastDetail = nil, nil, nil, nil
-    instance = guide
+    setInstance(guide)
     if not guide or not enabled then frame:Hide(); return end
     if guide:Entrance() then
         heading:SetText("Entrance")
@@ -445,7 +459,7 @@ end
 
 function pointer:Update(key, number, newStatus, enabled, filter, manual, travel)
     if not frame then return end
-    instance = nil
+    setInstance(nil)
     if not enabled or not AzerothRouteData[key] then
         frame:Hide(); routeKey, target, status = nil, nil, nil
         return

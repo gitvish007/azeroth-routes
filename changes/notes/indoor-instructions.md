@@ -1,0 +1,1 @@
+Indoor directions are larger and bright cyan below the map and on the tracker. When you target a nearby living boss such as Jandice Barov, the guide can show a short amber bearing if the map shows a clear approach across overlapping walkways.

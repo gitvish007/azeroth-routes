@@ -6,15 +6,24 @@ local function object(kind)
  function methods:SetScript(key,cb)self.scripts[key]=cb end
  function methods:SetTexture(path) self.texturePath=path end
  function methods:SetText(v)self.text=v end
+ function methods:SetWidth(width) self.width=width end
+ function methods:SetHeight(height) self.height=height end
+ function methods:SetTextColor(...) self.color={...} end
+ function methods:SetFontObject(font) self.font=font end
  function methods:SetTexCoord(a,b,c,d)self.index=math.floor(a*8+0.5)+math.floor(c*2+0.5)*8 end
  function methods:CreateTexture()return object('texture') end
- function methods:CreateFontString()return object('text') end
+ function methods:CreateFontString(_, _, font)
+    local label=object('text')
+    label.font=font
+    return label
+ end
  function methods:Show()self.visible=true end
  function methods:Hide()self.visible=false end
  function methods:IsShown()return self.visible~=false end
  setmetatable(o,{__index=function(_,k)return methods[k] or (k:sub(1,1):upper()==k:sub(1,1) and noop or nil) end});objects[#objects+1]=o;return o
 end
 UIParent=object('ui');GameTooltip=object('tip')
+GameFontHighlight, GameFontHighlightSmall = 'GameFontHighlight', 'GameFontHighlightSmall'
 local panel
 function CreateFrame()panel=object('button');return panel end
 local mapFile, px, py, facing, inside='Durotar',0,0,0,false
@@ -72,8 +81,12 @@ do
     function guide:Automatic() return true end
     AzerothRouteBossInfo = {Add = function(tip) tip:AddLine('Health') end}
     guide.boss = guide.map.floors[1].bosses[1]
+    local outdoorWidth, outdoorHeight = panel.width, detail.height
     pointer:Instance(guide, true)
     assert(title.text == 'Oggleflint' and detail.text == 'Main Floor    15yd')
+    assert(detail.font == GameFontHighlight and detail.height > outdoorHeight)
+    assert(detail.color[1] < .5 and detail.color[2] >= .94 and detail.color[3] == 1)
+    assert(5 + title.height + detail.height + 6 <= panel.height)
     local tip = hover()
     local _, mentions = tip:gsub('Ragefire Chasm', '')
     assert(mentions == 1 and tip == hover() and lines[2] == title.text)
@@ -93,7 +106,13 @@ do
     pointer:Instance(guide, true)
     panel.scripts.OnLeave(panel)
     assert(GameTooltip:IsShown() and lines[1] == 'Another frame', 'do not replace a different tooltip')
+    local long = AzerothRouteInteriors[532].floors[1].name .. '    1234yd'
+    function guide:Direction() return 4, long end
+    panel.scripts.OnUpdate(panel, .25)
+    assert(detail.text == long and detail.width >= #long * 7 and detail.width + 45 <= panel.width)
     pointer:Instance(nil, false)
+    assert(panel.width == outdoorWidth and detail.width == outdoorWidth - 45 and detail.height == outdoorHeight)
+    assert(detail.font == GameFontHighlightSmall and detail.color[1] == 1, 'restore outdoor tracker style')
 end
 
 -- Exercise nearest selection with real entrance coordinates and outdoor map transforms.

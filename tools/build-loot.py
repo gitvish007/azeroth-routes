@@ -115,6 +115,8 @@ def encounters(lua):
 def group(folder, source):
     grouped = defaultdict(list)
     for row in rows(folder, source + '_loot_template'):
+        # LootMgr resolves signed references by magnitude (e.g. Sartharion 25).
+        row[2] = row[2].lstrip('-')
         grouped[int(row[0])].append(row)
     return grouped
 
@@ -329,8 +331,12 @@ def main():
     parser.add_argument('--lua', default='lua5.1')
     args = parser.parse_args()
     folder = args.folder
+    from wrath_loot import (DUNGEON, DUNGEON_CHESTS, DUNGEON_HEROIC_ONLY, DUNGEON_MODES,
+                            RAID, RAID_CHESTS, RAID_MASKS, RAID_MODES, HEROIC_RAIDS)
+
     pins = encounters(args.lua)
-    templates = {int(r[0]): (int(r[1]), int(r[34])) for r in rows(folder, 'creature_template')}
+    templates = {int(r[0]): (tuple(map(int, r[:4])), int(r[34]))
+                 for r in rows(folder, 'creature_template')}
     creature = group(folder, 'creature')
     chest = group(folder, 'gameobject')
     objects = {int(r[0]): (r[3], int(r[9])) for r in rows(folder, 'gameobject_template') if r[1] == '3'}
@@ -345,7 +351,11 @@ def main():
     def rewards(npc, mode, table, chest_id=None):
         # Dire Maul enables another bit per guard spared. The Shattered
         # Halls executioner's quest drop requires the special loot mode.
-        masks = (1, 3, 7, 15, 31, 63) if chest_id == 179564 else (1, 3) if npc == 17301 else (1,)
+        masks = RAID_MASKS.get(npc, (1,))
+        if chest_id == 179564:
+            masks = (1, 3, 7, 15, 31, 63)
+        elif npc == 17301:
+            masks = (1, 3)
         chances = [drop_rates(table, references, items, mask) for mask in masks]
         seen = set()
         for drop in expand(table, references):
@@ -374,35 +384,82 @@ def main():
             rates[key].extend(p[item] for p in chances if p.get(item))
             yield item
 
+    # Classic/BC pins may share NPCs. Native Wrath maps have no pins,
+    # so keep one index entry for the whole encounter, including caches.
     npc_modes = {npc: heroic for npcs, heroic in pins.items() for npc in npcs}
-    for npc, heroic_only in sorted(npc_modes.items()):
-        variant = templates[npc][0]
-        containers = CHESTS.get(npc, ())
-        modes = []
-        if not heroic_only:
-            modes.append(('normal', npc, 0))
-        if heroic_only or variant or len(containers) == 2:
-            modes.append(('heroic', variant or npc, 1))
-        by_mode = {}
-        for mode, entry, index in modes:
-            table = creature[templates[entry][1]]
-            ids = set(rewards(npc, mode, table))
-            direct.update(ids)
-            if containers:
-                obj = containers[index]
-                source, loot_id = objects[obj]
-                if obj == 179564:
-                    source = 'Gordok Tribute (guards spared)'
-                elif obj in (186648, 186667, 186672, 187021):
-                    source = 'Timed rescue chest'
-                elif obj in (184465, 184849):
-                    source = 'Cache of the Legion (both keys)'
-                for item in rewards(npc, mode, chest[loot_id], obj):
+    containers = {**CHESTS, **DUNGEON_CHESTS, **RAID_CHESTS}
+    overrides = {**DUNGEON_MODES, **RAID_MODES}
+    wrath = []
+    four_modes = set()
+
+    def collect(npcs, mode):
+        key = npcs[0]
+        ids, chests = set(), set()
+        for npc in npcs:
+            variants = templates[npc][0]
+            if npc in overrides:
+                entries = overrides[npc][mode]
+            else:
+                entries = (variants[mode] or npc,)
+            for entry in entries:
+                found = set(rewards(key, mode, creature[templates[entry][1]]))
+                direct.update(found)
+                ids.update(found)
+                if len(npcs) > 1:
+                    for item in found:
+                        flags[key, mode, item].add('v')
+            caches = containers.get(npc, ())
+            if mode < len(caches) and caches[mode]:
+                value = caches[mode]
+                chests.update(value if isinstance(value, tuple) else (value,))
+
+        # Both gunships and all the grand champions share loot templates.
+        seen = set()
+        for obj in sorted(chests):
+            source, loot_id = objects[obj]
+            if loot_id in seen:
+                continue
+            seen.add(loot_id)
+            if obj == 179564:
+                source = 'Gordok Tribute (guards spared)'
+            elif obj in (186648, 186667, 186672, 187021):
+                source = 'Timed rescue chest'
+            elif obj in (184465, 184849):
+                source = 'Cache of the Legion (both keys)'
+            for item in rewards(key, mode, chest[loot_id], obj):
+                if item in from_chest and from_chest[item] != source:
+                    from_chest[item] = 'Encounter chest'
+                else:
                     from_chest[item] = source
-                    ids.add(item)
-            by_mode[mode] = ids
+                ids.add(item)
+        return ids
+
+    for npc, heroic_only in sorted(npc_modes.items()):
+        by_mode = {}
+        if not heroic_only:
+            by_mode[0] = collect((npc,), 0)
+        if heroic_only or templates[npc][0][1] or len(CHESTS.get(npc, ())) == 2:
+            by_mode[1] = collect((npc,), 1)
         if any(by_mode.values()):
             drops[npc] = by_mode
+
+    for instance, bosses in {**DUNGEON, **RAID}.items():
+        kind = 'D' if instance in DUNGEON else 'H' if instance in HEROIC_RAIDS else 'R'
+        wrath.append(f'    ["{instance}"] = [[{kind}')
+        for name, npcs in bosses:
+            key = npcs[0]
+            if key in drops:
+                raise ValueError(f'Duplicate boss key {key}')
+            only = key in DUNGEON_HEROIC_ONLY
+            wrath.append(f'{name}|{key}' + ('*' if only else ''))
+            if kind == 'H':
+                four_modes.add(key)
+            drops[key] = {}
+            for mode in range(int(only), 4 if kind == 'H' else 2):
+                drops[key][mode] = collect(npcs, mode)
+                if not drops[key][mode]:
+                    raise ValueError(f'Missing loot for {name}, mode {mode}')
+        wrath.append(']],')
 
     # Sort after quest and token labels are final. Pre-merge shared pins
     # so later members' tokens precede the first member's equipment.
@@ -423,26 +480,30 @@ def main():
             ordered_ids = sorted(ids, key=lambda i: sort_key(items[i], used[i]))
             return ' '.join(map(str, ordered_ids)), ' '.join(token(i, mode) for i in ordered_ids)
 
-        normal, first = ordered('normal')
-        heroic, second = ordered('heroic')
-        packed_rates.append(f'    [{key}] = "{first}|{second}",')
-        return f'    [{key}] = "{normal}|{heroic}",'
+        ids, chances = zip(*(ordered(i) for i in range(4 if key in four_modes else 2)))
+        packed_rates.append(f'    [{key}] = "{"|".join(chances)}",')
+        return f'    [{key}] = "{"|".join(ids)}",'
 
     # Store each item's metadata once. Blocks keep the number of resident
     # strings low and bound each lookup to at most 100 records.
     blocks = defaultdict(list)
+    categories = {name: str(i) for i, name in enumerate(sorted(set(used.values())), 1)}
     for item in sorted(used):
         row = items[item]
         icon = textures.get(int(row[5]), '')
         chest = from_chest[item] if item not in direct else ''
-        fields = [row[4], row[6], used[item], icon, row[15], row[16], chest]
+        # The low bits of FlagsExtra restrict equipment to one faction.
+        faction = {1: 'H', 2: 'A'}.get(int(row[8]) & 3, '')
+        fields = [row[4], row[6] + faction, categories[used[item]], icon, row[15], row[16], chest]
         if any(c in field for c in ('@', '|', '\n', '\r', ']]') for field in fields):
             raise ValueError(f'Unsupported delimiter in item {item}')
         blocks[item // 100].append(f'@{item}|' + '|'.join(fields))
     output = [
         '-- Generated by tools/build-loot.py from pinned AzerothCore 3.3.5a loot and item data.',
-        '-- The NPC index doubles as the loot availability check. Normal|Heroic, or 10|25 for Onyxia.',
+        '-- Dungeons use Normal|Heroic. Raids use 10|25 with |10H|25H where supported.',
         'AzerothRouteLootData = {',
+        '  -- Native maps: D dungeon, R raid, H raid with Heroic. * Heroic only.',
+        '  wrath = {', *wrath, '  },',
         '  bosses = {',
     ]
     output.extend(pack((npc,), npc) for npc in drops)
@@ -453,13 +514,14 @@ def main():
             output.append(pack(npcs, f'"{key}"'))
     output.extend(['  },', '  -- One estimate per sorted item. c = chest, v = variant/source, q = quest.',
                    '  rates = {', *packed_rates])
-    output.extend(['  },', '  -- @ID|name|quality|slot/type|icon|item level|minimum level|chest',
+    output.extend(['  },', '  categories = {', *(f'    "{name}",' for name in categories),
+                   '  },', '  -- @ID|name|quality[H/A]|category|icon|item level|minimum level|chest',
                    '  items = {'])
     for block, lines in blocks.items():
         output.extend([f'    [{block}] = [[', *lines, ']],'])
     output.extend(['  },', '}'])
     (ROOT / 'AzerothRoutes/LootData.lua').write_text('\n'.join(output) + '\n', encoding='utf-8')
-    print(f'{len(drops)}/{len(npc_modes)} NPCs, {len(used)} items, {len(from_chest.keys()-direct)} chest-only items')
+    print(f'{len(drops)} loot entries, {len(used)} items, {len(from_chest.keys()-direct)} chest-only items')
 
 
 if __name__ == '__main__':

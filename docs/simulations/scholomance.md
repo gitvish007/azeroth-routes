@@ -34,6 +34,14 @@ The [level replay](../../tests/test-boss-levels.lua) starts 28 yards east of Jan
 - In the basement, approaching the same skull from the west allows a normal arrival. A single unconfirmed sample on the upper path shows **Check level**. Leaving the overlap restores ordinary guidance.
 - A separate case walks over and under the rooms of the study on plans 3 and 4. Floor numbers alone do not determine the direction of a height change.
 
+## Follow-up recording on snapshot.23
+
+At 0:28 Jandice is targeted through the doorway. The tracker briefly shows **Boss below** and 374 yards before returning to 15 yards at 0:29. The later screenshot shows how little space the Headmaster’s Study instruction has between the legend and Reset run.
+
+The level and visit tests replay a live, matching target within interaction range on the same plan. Inside the 20-yard horizontal overlap, a clear mapped bearing can replace the detour with amber guidance. A different target, a corpse, a missing range API, a gap or another floor plan must preserve the normal level checks. The client’s range test cannot establish altitude or line of sight. In game, compare the upper walkway with the basement approach, both with Jandice targeted and with no target.
+
+The map regression checks the exact **Continue to Headmaster’s Study • upper** text, its 14-point cyan font and the space for two lines between the controls. The tracker test checks that the larger indoor detail returns to its outdoor style after leaving.
+
 ## Regenerate the data
 
 Use the [pinned tiles](../../tools/README.md#terrain) only when changing the graph, floor masks or encounter positions. The normal tests need no external tiles.

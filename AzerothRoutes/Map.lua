@@ -179,6 +179,30 @@ local nativeMaps = {
     ["The Ruby Sanctum"] = {609, "TheRubySanctum"},
 }
 
+-- Keep the entrance or live instance name. The two Trials share map art,
+-- and the area ID offset varies across clients.
+local nativeName, nativeLoot
+local function updateNativeLoot(file)
+    local map = nativeMaps[nativeName]
+    if not map or map[2] ~= file or not WorldMapFrame:IsShown() or instanceMap:Previewing() then
+        if nativeLoot then nativeLoot:Hide() end
+        if not suspended and map and map[2] ~= file then nativeName = nil end
+        return
+    end
+    if not nativeLoot then
+        nativeLoot = CreateFrame("Button", nil, WorldMapButton, "UIPanelButtonTemplate")
+        nativeLoot:SetPoint("BOTTOMLEFT", WorldMapButton, "BOTTOMLEFT", 18, 12)
+        nativeLoot:SetWidth(94)
+        nativeLoot:SetHeight(24)
+        nativeLoot:SetText("Boss loot")
+        nativeLoot:SetScript("OnClick", function()
+            AzerothRouteLoot:Browse(WorldMapButton, nativeName)
+        end)
+    end
+    nativeLoot:SetFrameLevel(WorldMapButton:GetFrameLevel() + 18)
+    nativeLoot:Show()
+end
+
 local function openNativeMap(pin)
     local key, point, target = pin.routeKey, pin.point, pin.nativeMap
     local zone = routes[key].zones[GetMapInfo()]
@@ -192,6 +216,7 @@ local function openNativeMap(pin)
         return pcall(SetMapByID, target[1] + adjust) and GetMapInfo() == target[2]
     end
     if open(offset) or open(1 - offset) then
+        nativeName = point[3]
         if GetNumDungeonMapLevels and GetNumDungeonMapLevels() > 0 and SetDungeonMapLevel then
             SetDungeonMapLevel(1)
         end
@@ -485,7 +510,7 @@ local function showTip(self)
         if override then tip:AddLine('Shift-right-click to use achievement credit again.', 0.81, 0.79, 0.74) end
     end
     if self.previewID then tip:AddLine('Middle-click to preview the instance map.', .53, .9, 1) end
-    if self.nativeMap then tip:AddLine('Middle-click to open the built-in instance map.', .53, .9, 1) end
+    if self.nativeMap then tip:AddLine('Middle-click for the built-in map and boss loot.', .53, .9, 1) end
     tip:Show()
 end
 
@@ -637,13 +662,14 @@ local function showPin(p, key, continent, width, height)
 end
 
 render = function()
+    local file = GetMapInfo()
+    updateNativeLoot(file)
     if suspended or not canvas then return end
     if instanceMap:Previewing() then
         canvas:Hide()
         toolbar:Hide()
         return
     end
-    local file = GetMapInfo()
     local key = file and fileRoute[file]
     if not WorldMapFrame:IsShown() or not key then
         viewedRoute = nil
@@ -816,7 +842,6 @@ local function createNavigation()
     title:SetTextColor(1, 0.88, 0.61)
     controls = {previous, upcoming, overview, nextButton, title}
     initializePointer()
-    WorldMapFrame:HookScript("OnShow", render)
     WorldMapButton:HookScript("OnSizeChanged", render)
 end
 
@@ -961,8 +986,18 @@ local function changeLocation()
             suspendNavigation()
         end
         updateInterior()
+        -- Keep outdoor navigation asleep. Only native instances need to
+        -- follow map changes, including logins before the outdoor UI exists.
+        local name = GetInstanceInfo and GetInstanceInfo()
+        if name == "Violet Hold" then name = "The Violet Hold" end -- Map.dbc 608
+        if not nativeMaps[name] then name = GetRealZoneText() end
+        nativeName = nativeMaps[name] and name or nil
+        if nativeName then events:RegisterEvent("WORLD_MAP_UPDATE")
+        else events:UnregisterEvent("WORLD_MAP_UPDATE") end
+        render()
         return
     end
+    if previousMode then nativeName = nil end
     entrance = nil
     updateInterior()
 
@@ -989,6 +1024,7 @@ events:SetScript("OnEvent", function(_, event, ...)
     if event == 'PLAYER_LOGIN' then
         initializeSettings()
         bindControls()
+        WorldMapFrame:HookScript("OnShow", render)
         changeLocation()
         local version = GetAddOnMetadata and GetAddOnMetadata('AzerothRoutes', 'Version')
         local title = version and ('Azeroth Routes v'..version) or 'Azeroth Routes'
@@ -1002,7 +1038,9 @@ events:SetScript("OnEvent", function(_, event, ...)
         if repeatListening and AzerothRouteDungeonRuns.CombatLog(...) then
             syncProgress()
         end
+    elseif event == 'WORLD_MAP_UPDATE' then
+        render()
     elseif not suspended then
-        if event == 'WORLD_MAP_UPDATE' then render() else queueRefresh() end
+        queueRefresh()
     end
 end)

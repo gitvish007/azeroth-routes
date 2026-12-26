@@ -306,6 +306,50 @@ for _, case in ipairs({
     kill(case[3])
     assert(guide:Entrance() and guide.targetFloor == case[4] and not guide:CanReset(), case[2])
 end
+-- Jandice's basement can look like the upstairs approach on the map.
+-- A live target overrides that match only while the range check agrees.
+do
+    enter('Scholomance')
+    guide:Target(1, 3)
+    local position, routing = AzerothRouteIndoorPosition, AzerothRouteIndoorRouting
+    local get, trail = position.Get, position.Trail
+    local f, b = guide.map.floors[1], guide.boss
+    local w, n = f.west-b[3]*f.size, f.north-b[4]*f.size
+    position.Get = function() return w, n-7, 1 end
+    position.Trail = function() return {floor=1, {w-27,n-5}, {w-17,n-6}, {w-9,n-7}} end
+    routing.Clear()
+    local function upstairs()
+        assert(detail():find('Boss below') and guide:Distance(1,3) > 300)
+    end
+    upstairs()
+    local npc, dead, range = 10503, nil, 1
+    function UnitGUID(unit)
+        assert(unit == 'target')
+        return npc and ('0xF130%06XABCDEF'):format(npc)
+    end
+    function UnitIsDead(unit) assert(unit == 'target'); return dead end
+    upstairs() -- no interaction API
+    function CheckInteractDistance(unit, index)
+        assert(unit == 'target' and index == 4)
+        return range
+    end
+    assert(guide:Direction() == 0 and detail() == 'The Reliquary    7yd' and guide:Distance(1,3) == 7)
+    range = nil
+    upstairs()
+    range, dead = true, 1
+    upstairs()
+    dead, npc = false, 11439 -- illusion
+    upstairs()
+    npc = nil
+    upstairs()
+    npc = 10503
+    assert(guide:Distance(1,3) == 7 and guide:CanReset())
+    target(10503)
+    UnitGUID, UnitIsDead, CheckInteractDistance = nil, nil, nil
+    position.Get, position.Trail = get, trail
+    routing.Clear()
+    guide:Location(saved, nil)
+end
 -- The Reliquary contains two independent optional encounters. Walking
 -- over the basement, killing an illusion or seeing the same death twice
 -- must never add a second X. Also replay a room clear before Jandice.

@@ -1,10 +1,38 @@
 -- No client item cache or AtlasLoot installation is required to inspect the catalog.
 local root = arg[1] or 'AzerothRoutes/'
+dofile(root..'Data.lua')
+dofile(root..'CreditData.lua')
 dofile(root..'InteriorData.lua')
+dofile(root..'Instances.lua')
 assert(not AzerothRouteLootData)
 dofile(root..'LootData.lua')
 dofile(root..'Loot.lua')
 local loot, packed = AzerothRouteLoot, AzerothRouteLootData
+-- Options can open every entrance without disturbing already loaded floors.
+local tbc, onyxia = 0, 0
+local ramparts = AzerothRouteInteriors[543].floors[1]
+local cached = ramparts.bosses
+for _, route in pairs(AzerothRouteData) do
+    for _, stop in ipairs(route.stops) do
+        if stop[4] == 'portal' or stop[4] == 'raid' then
+            assert(loot:CanBrowse(stop[3]), stop[3])
+            local list, kind = loot:Bosses(stop[3])
+            assert(list and #list > 0, stop[3])
+            if stop[4] == 'portal' and stop[14] == 'tbc' then
+                assert(kind == 'D', stop[3])
+                for _, boss in ipairs(list) do
+                    assert(#AzerothRouteLoadLootData(boss[5], 'heroic') > 0, boss[1])
+                end
+                tbc = tbc + 1
+            elseif stop[3] == "Onyxia's Lair" then
+                assert(kind == 'R' and list[1][5][1] == 10184)
+                onyxia = onyxia + 1
+            end
+        end
+    end
+end
+assert(tbc == 16 and onyxia == 1)
+assert(cached == ramparts.bosses and not rawget(AzerothRouteInteriors[532].floors[1], 'bosses'))
 -- Only this test expands every record. The UI reads a single mode and
 -- decodes item fields only for the rows that fit on its current page.
 local bosses, items = {}, {}
@@ -17,8 +45,7 @@ for block, records in pairs(packed.items) do
     end
 end
 assert(not loot:ItemInfo(1) and not loot:ItemInfo(14140))
-local seen, used, count, pins, modes, inventory = {}, {}, 0, 0, 0, 0
-local active, tokens, quests, legendary = 0, 0, 0, 0
+local seen, used, count, pins, modes, active = {}, {}, 0, 0, 0, 0
 local rank = {}
 for index, category in ipairs({'Token','Cloth','Leather','Mail','Plate','Back','Neck',
     'Finger','Trinket','Shield','Held In Off-hand','Relic','Weapon','Ammo','Bag','Mount',
@@ -85,16 +112,74 @@ for _, map in pairs(AzerothRouteInteriors) do
     end
 end
 for npc in pairs(bosses) do assert(seen[npc], npc); count = count + 1 end
-for npc, encoded in pairs(packed.bosses) do assert(seen[npc] and type(encoded) == 'string', npc) end
-for id, row in pairs(items) do
-    assert(used[id], id)
-    inventory = inventory + 1
-    if row[3] == 'Token' then tokens = tokens + 1 end
-    if row[3] == 'Quest Item' then quests = quests + 1 end
-    if row[2] == 5 then legendary = legendary + 1 end
-end
 assert(pins == 364 and active == 361 and count == 395 and modes == 61)
+local function inventoryCounts()
+    local inventory, tokens, quests, legendary = 0, 0, 0, 0
+    for id in pairs(used) do
+        local row = items[id]
+        inventory = inventory + 1
+        if row[3] == 'Token' then tokens = tokens + 1 end
+        if row[3] == 'Quest Item' then quests = quests + 1 end
+        if row[2] == 5 then legendary = legendary + 1 end
+    end
+    return inventory, tokens, quests, legendary
+end
+local inventory, tokens, quests, legendary = inventoryCounts()
 assert(inventory == 3174 and tokens == 88 and quests == 233 and legendary == 6)
+
+-- Native Wrath maps include the Culling in Kalimdor. Onyxia already
+-- has an atlas pin. Ulduar hard modes stay within each raid size.
+local expected = {}
+for _, stop in ipairs(AzerothRouteData.Kalimdor.stops) do
+    if stop[14] == 'wrath' and stop[4] == 'portal' then expected[stop[3]] = 'D' end
+end
+for _, stop in ipairs(AzerothRouteData.Northrend.stops) do
+    if stop[4] == 'portal' then
+        expected[stop[3]] = 'D'
+    elseif stop[4] == 'raid' then
+        expected[stop[3]] = AzerothRouteCredit.Northrend[stop[1]].heroic and 'H' or 'R'
+    end
+end
+local difficulties = {
+    D = {'normal', 'heroic'}, R = {'normal', '25'}, H = {'normal', '25', '10H', '25H'},
+}
+local heroicOnly = {[26796]=true, [30258]=true, [29932]=true, [32273]=true}
+local wrathMaps, wrathBosses, wrathTables = 0, 0, 0
+for name in pairs(packed.wrath) do
+    assert(loot:CanBrowse(name), name)
+    local encounters, kind = loot:Bosses(name)
+    assert(expected[name] and kind == expected[name] and #encounters > 0, name)
+    expected[name] = nil
+    wrathMaps = wrathMaps + 1
+    for _, boss in ipairs(encounters) do
+        local npc = boss[5][1]
+        assert(#boss[1] > 0 and not seen[npc] and loot:HasLoot(boss), name)
+        assert(boss.heroic == heroicOnly[npc], boss[1])
+        seen[npc], bosses[npc] = true, {}
+        wrathBosses = wrathBosses + 1
+        if kind ~= 'H' then
+            assert(#AzerothRouteLoadLootData(boss[5], '10H') == 0, boss[1])
+            assert(#AzerothRouteLoadLootData(boss[5], '25H') == 0, boss[1])
+        end
+        for _, mode in ipairs(difficulties[kind]) do
+            local list = AzerothRouteLoadLootData(boss[5], mode)
+            bosses[npc][mode] = list
+            if boss.heroic and mode == 'normal' then
+                assert(#list == 0, boss[1])
+            else
+                assert(#list > 0, boss[1]..' '..mode)
+                checkTable(list)
+                wrathTables = wrathTables + 1
+            end
+        end
+    end
+end
+assert(next(expected) == nil, next(expected))
+assert(wrathMaps == 24 and wrathBosses == 125 and wrathTables == 290)
+for npc, encoded in pairs(packed.bosses) do assert(seen[npc] and type(encoded) == 'string', npc) end
+for id in pairs(items) do assert(used[id], id) end
+inventory, tokens, quests, legendary = inventoryCounts()
+assert(inventory == 6825 and tokens == 162 and quests == 275 and legendary == 9)
 -- A single item's odds are scoped to a boss and difficulty. Repeated
 -- equipment rolls, a conditional chest and quest loot carry distinct odds.
 assert(bosses[16152].normal.rates[30480] == '1%')
@@ -108,6 +193,34 @@ local function has(npc, mode, item)
     for _, id in ipairs(bosses[npc][mode]) do if id == item then return true end end
     return false
 end
+-- Dungeon overrides, timed encounters, mounts and end-of-run caches.
+assert(bosses[29307].normal.rates[35590] == '33.33%' and not has(29307,'heroic',35590))
+assert(bosses[29307].heroic.rates[37634] == '25%' and not has(29307,'normal',37634))
+assert(bosses[26693].heroic.rates[44151] == '1.5%' and not has(26693,'normal',44151))
+assert(bosses[32273].heroic.rates[43951] == '100%')
+assert(bosses[27656].normal.rates[36961] == '25%c' and items[36961][7] == 'Cache of Eregos')
+assert(bosses[36954].heroic.rates[50302] == '16.67%c')
+-- Sartharion has different drakes by raid size. His 25-player glove
+-- tokens use a signed reference ID and two draws from the same pool.
+assert(bosses[28860].normal.rates[43986] == '100%v' and not has(28860,'25',43986))
+assert(bosses[28860]['25'].rates[43954] == '100%v' and not has(28860,'normal',43954))
+assert(bosses[28860]['25'].rates[40628] == '55.56%' and items[40628][3] == 'Token')
+assert(bosses[33113].normal.rates[45293] == '20%v')
+assert(bosses[33288]['25'].rates[45693] == '100%v' and not has(33288,'normal',45693))
+assert(bosses[33288]['25'].rates[45897] == '100%v' and items[45897][3] == 'Quest Item')
+assert(has(34780,'25',47041) and items[47041][8] == 'Alliance')
+assert(has(34780,'25',47271) and items[47271][8] == 'Horde')
+-- Check one unique Halion drop in each list, including the two middle
+-- modes where a swapped size/difficulty would silently show wrong loot.
+local halion = {normal=53103, ['25']=53125, ['10H']=54556, ['25H']=54576}
+for _, mode in ipairs(difficulties.H) do
+    for source, id in pairs(halion) do assert(has(39863,mode,id) == (mode == source), id) end
+    assert(has(34564,mode,49044) == (mode == '10H'))
+    assert(has(36597,mode,50818) == (mode == '25H'))
+end
+assert(bosses[36597]['25H'].rates[50818] == '100%')
+assert(bosses[37215]['25H'].rates[50274] == '75%cq')
+assert(bosses[37813]['25H'].rates[50274] == '68%cq')
 -- The two boss-specific RFC lists and the quest summon match the in-game report.
 for _, id in ipairs({14145,14148,14149,14540}) do assert(has(11520,'normal',id)) end
 for _, id in ipairs({14147,14150,14151}) do assert(has(11518,'normal',id)) end
@@ -145,5 +258,6 @@ local vashj = bosses[21212].normal
 assert(#vashj == 35 and table.concat(vashj,' ',1,4) == '29434 30242 30243 30244')
 assert(items[vashj[5]][3] == 'Chest, Cloth' and items[vashj[9]][3] == 'Hands, Plate')
 assert(items[32458][3] == 'Mount' and has(19622,'normal',32458) and has(19622,'normal',30280))
-print(('Verified %d/%d loot markers, %d NPCs, %d alternate or Heroic tables, %d items (%d tokens, %d quest items, %d legendary).')
-    :format(active,pins,count,modes,inventory,tokens,quests,legendary))
+print(('Verified %d/%d loot markers, %d NPCs, %d alternate or Heroic tables.'):format(active,pins,count,modes))
+print(('Verified %d Wrath maps, %d encounters and %d loot tables.'):format(wrathMaps,wrathBosses,wrathTables))
+print(('Catalog has %d items (%d tokens, %d quest items, %d legendary).'):format(inventory,tokens,quests,legendary))

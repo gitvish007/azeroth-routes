@@ -52,10 +52,14 @@ end
 
 -- Resolve the pin's entrance without consulting the player's location or
 -- starting a visit. Use the full stop name to select the right wing.
+function guide:AtlasFor(title)
+    local name = title:match("^(.-) · ") or title
+    return name:match("^Dire Maul ") and 429 or instanceID(name)
+end
+
 function guide:PreviewFor(stop)
     if stop[4] ~= "portal" and stop[4] ~= "raid" and stop[4] ~= "alternate" then return end
-    local name = stop[3]:match("^(.-) · ") or stop[3]
-    local id = name:match("^Dire Maul ") and 429 or instanceID(name)
+    local id = self:AtlasFor(stop[3])
     if id then return id, initialWing(id, stop[3]) end
 end
 
@@ -442,6 +446,19 @@ function guide:Origin()
     return run and run.origin
 end
 
+-- Wrath's follow range also works on hostile targets. This is only a
+-- proximity hint for the tracked encounter, never evidence of a kill.
+function guide:TargetInRange(fi)
+    if not run or not self.boss or not self.boss.levels or fi ~= self.targetFloor
+       or not UnitGUID or not UnitIsDead or not CheckInteractDistance then return false end
+    local info = encounters[encounterID(UnitGUID("target"))]
+    if not info or info.boss ~= self.boss then return false end
+    local dead = UnitIsDead("target")
+    if dead == true or dead == 1 then return false end
+    local near = CheckInteractDistance("target", 4)
+    return near == true or near == 1
+end
+
 -- The tracker and hover tooltips measure from the same player position.
 -- Looking up another destination never updates the selected target.
 local function measure(targetFloor, index)
@@ -478,7 +495,7 @@ local function measure(targetFloor, index)
         local tracking = (stairs or stacked) and targetFloor == guide.targetFloor and index == guide.targetIndex
         local remaining, landing, dx, dy, cue = routing.Distance(run.id, fi,
             (here.west - west) / here.size, (here.north - north) / here.size, targetFloor, index,
-            tracking and position.Trail() or nil)
+            tracking and position.Trail() or nil, tracking and guide:TargetInRange(fi))
         level = cue
         if fi ~= targetFloor or landing or dx then yards = remaining end
         -- A destination above us can be close in XY while the next

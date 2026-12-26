@@ -1,0 +1,44 @@
+# Boss loot and difficulty controls
+
+Run these checks from the repository root with Lua 5.1. The shipped catalog is sufficient. Only [regeneration](../../tools/README.md#loot-catalog-and-drop-rates) requires SQL and DBC inputs.
+
+```sh
+lua5.1 tests/test-loot-data.lua
+lua5.1 tests/test-loot-ui.lua
+lua5.1 tests/test-options.lua
+lua5.1 tests/test-route.lua
+python3 -m unittest discover -s tests -p test_loot_rates.py
+```
+
+## What each test checks
+
+- [Catalog](../../tests/test-loot-data.lua) enumerates the route directory and every supported mode. It checks 16 Burning Crusade dungeon menus, Onyxia’s atlas pin and 125 encounters across 24 native Wrath maps. Four dungeon encounters only have Heroic loot. The resulting 290 new lists must have distinct entries, valid odds, names and icons. Each source’s list uses the same ordering for items and rates.
+- [Loot window](../../tests/test-loot-ui.lua) uses a small synthetic catalog with different drops in each mode. It checks the initial selection even inside a Heroic instance, toggles each checkbox separately, changes bosses, resets pagination, reopens the window and moves between the map and dressing room. Keep the item cache empty for the first hover.
+- [Options](../../tests/test-options.lua) checks that browsing leaves the saved destination and credit alone. [Map events](../../tests/test-route.lua) open the actual loot window on each native preview. Trial of the Champion and Trial of the Crusader share a map filename. Test their adjacent area IDs with the two client offsets. Simulate a login inside the instance with outdoor navigation suspended.
+- [Probability estimates](../../tests/test_loot_rates.py) check grouped draws and conditional references. For a new encounter, check a specific item against the pinned sources and assert its presence and absence in the relevant lists. Never infer drop rates from a single recording.
+
+## In-game checks
+
+Start with **Boss loot** in `/aroute options` or on a Wrath map. In The Ruby Sanctum, choose Halion and check the following item IDs. Each belongs to just one mode.
+
+| 25-player | Heroic | Mode | Item |
+| --- | --- | --- | --- |
+| Off | Off | 10 Normal | 53103 |
+| On | Off | 25 Normal | 53125 |
+| Off | On | 10 Heroic | 54556 |
+| On | On | 25 Heroic | 54576 |
+
+Switch bosses with both boxes checked. The selected mode should stay visible. Reopen the list to return to 10 Normal. Onyxia should only offer the size checkbox. The Nexus and Sethekk Halls should only offer Heroic. Choose Anzu on Normal to see the Heroic-only message, then check Heroic for the mount. Verify that a fullscreen map, a windowed map and the standalone options window all allow boss selection. The simulator cannot check real frame stacking, texture rendering or a realm’s drop settings.
+
+## Snapshot.24 measurements
+
+All 45 Python tests passed. The 22 Lua suites passed against source and the extracted ZIP. Comparing the two ZIPs with Lua 5.1 preserved all 392 prior NPC lists, 18 group lists, 410 rate records and the seven original metadata fields on all 3,174 earlier items.
+
+| Local measurement | Snapshot.23 | Snapshot.24 |
+| --- | ---: | ---: |
+| ZIP size in bytes | 49,041,554 | 49,110,109 |
+| Packaged files | 154 | 154 |
+| Lua memory after load in KiB | 2,330.2 | 2,684.3 |
+| Lua memory after ten more visit cycles in KiB | 3,260.6 | 3,680.3 |
+
+The [benchmark](../../tools/measure-memory.lua) cycles through Ragefire Chasm and Karazhan. A longer local replay with a collection and report every five cycles held at 3,680.8 KiB and 1,702 simulated UI objects from cycles 5 through 40. The measurements exclude native frames and graphics memory.

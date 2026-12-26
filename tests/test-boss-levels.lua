@@ -12,10 +12,10 @@ local atlas, routing = AzerothRouteInteriors, AzerothRouteIndoorRouting
 local f = atlas[289].floors[1]
 local boss = f.bosses[3]
 assert(boss[1] == 'Jandice Barov')
-local function approach(dx, dy)
+local function approach(dx, dy, inRange)
     local x, y = boss[3]+dx/f.size, boss[4]+dy/f.size
-    local path = assert(routing.Path(289,1,x,y,1,3))
-    local yards, _, east, south, level = routing.Distance(289,1,x,y,1,3)
+    local path = assert(routing.Path(289,1,x,y,1,3,nil,inRange))
+    local yards, _, east, south, level = routing.Distance(289,1,x,y,1,3,nil,inRange)
     assert(path.level == level)
     return path, yards, east, south
 end
@@ -28,6 +28,16 @@ for _, offset in ipairs({4, 6, 7, 9}) do
         if i*i + offset*offset <= 20^2 then
             assert(p.level == 'Boss below' and not p.nearby and not p.gap)
             assert(#p[1] > 30 and yards > 300 and east*east + south*south >= 4)
+            if i == 0 then
+                local direct, short = approach(i, offset, true)
+                assert(direct.nearby and not direct.level and #direct[1] == 4 and direct[1].kind == 'nearby')
+                assert(math.abs(short-offset) < .01 and approach(i, offset).level == 'Boss below')
+                -- Even a live target cannot authorize a route across empty terrain.
+                local clear = AzerothRouteIndoorFloors.ClearBearing
+                AzerothRouteIndoorFloors.ClearBearing = function() return false end
+                assert(approach(i, offset, true).level == 'Boss below')
+                AzerothRouteIndoorFloors.ClearBearing = clear
+            end
         else
             assert(not p.level)
         end
@@ -45,9 +55,11 @@ local function study(fi, target, index, dy, expected)
     local b = dest.bosses[index]
     local x = (here.west-dest.west+b[3]*dest.size)/here.size
     local y = (here.north-dest.north+b[4]*dest.size+dy)/here.size
-    local p = routing.Path(289,fi,x,y,target,index)
-    local distance, _, dx, south, level = routing.Distance(289,fi,x,y,target,index)
-    assert(p.level == expected and level == expected and distance > 40 and dx and south, b[1])
+    for _, inRange in ipairs({false, true}) do
+        local p = routing.Path(289,fi,x,y,target,index,nil,inRange)
+        local distance, _, dx, south, level = routing.Distance(289,fi,x,y,target,index,nil,inRange)
+        assert(p.level == expected and level == expected and distance > 40 and dx and south, b[1])
+    end
 end
 study(3,4,1,0,'Boss below')
 study(4,3,2,3,'Boss above')

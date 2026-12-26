@@ -376,7 +376,7 @@ end
 -- The client has no altitude. On a shared plan require a continuous
 -- approach from outside the overlap before trusting a corridor's height.
 -- A lone point directly over the skull is equally plausible downstairs.
-local function levelCue(g, last, tx, ty)
+local function levelCue(g, last, tx, ty, inRange)
     local node, fi = g.start, g.origin
     local level = corridorLevel(g, node, g.edge, g.t)
     if not level or g.lane or g.stairDistance or node.fi ~= fi or not node.walkable
@@ -385,6 +385,11 @@ local function levelCue(g, last, tx, ty)
     local w, n = f.west-g.x*f.size, f.north-g.y*f.size
     local dx, dy = w-(dest.west-tx*dest.size), n-(dest.north-ty*dest.size)
     if dx*dx+dy*dy > nearbyYards^2 then return end
+    -- A living target within interaction range can contradict the inferred
+    -- ledge. Offer a short bearing without rewriting the corridor history.
+    if inRange and fi == g.target.fi and AzerothRouteIndoorFloors.ClearBearing(g.id, fi, g.x, g.y, tx, ty) then
+        return nil, nil, nil, sqrt(dx*dx+dy*dy)
+    end
     if fi == g.target.fi and not (g.last and g.last.confirmed == g.target and g.linked) then
         return "Check level"
     end
@@ -399,12 +404,13 @@ end
 -- The graph's costs are horizontal yards, including between landings.
 -- A gap has an artificial pathfinding penalty, and lift travel is unknown.
 -- Reject both before displaying a distance. No need to allocate route legs.
-function routing.Distance(id, fi, x, y, targetFloor, targetIndex, trail)
+function routing.Distance(id, fi, x, y, targetFloor, targetIndex, trail, inRange)
     local g, last, tx, ty = approach(id, fi, x, y, targetFloor, targetIndex, trail ~= nil, trail)
     if not g or not g.start or not g.start.walkable or g.offset > 10 or last > 10 then return end
     local node = g.start
     local partial = g.edge and (node == g.edge.a and g.t or 1-g.t) * g.edge.cost or 0
-    local level, dx, dy = levelCue(g, last, tx, ty)
+    local level, dx, dy, direct = levelCue(g, last, tx, ty, inRange)
+    if direct then return direct end
     return g.offset + (g.stairDistance or g.walk or partial) + node.cost + last,
            g.stairDistance and node.fi, g.east or dx, g.south or dy, level
 end
@@ -427,16 +433,16 @@ end
 
 -- Legs use floor-local coordinates. Never draw a straight line from a
 -- point on one floor to a point in a different coordinate system.
-function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail)
+function routing.Path(id, fi, x, y, targetFloor, targetIndex, trail, inRange)
     local g, last, tx, ty = approach(id, fi, x, y, targetFloor, targetIndex, true, trail)
     if not g then
         if active and active.id == id then active.last, active.origin, active.started = nil, nil, nil end
         return
     end
     local start, u, v, offset = g.start, g.u, g.v, g.offset
-    local level = levelCue(g, last, tx, ty)
-    if not g.lane and targetIndex ~= 0 and fi == targetFloor and offset <= 10 and last <= 10
-       and needsBearing(g, fi, x, y, tx, ty) then
+    local level, _, _, direct = levelCue(g, last, tx, ty, inRange)
+    if direct or (not g.lane and targetIndex ~= 0 and fi == targetFloor and offset <= 10 and last <= 10
+       and needsBearing(g, fi, x, y, tx, ty)) then
         return {nearby = true, level = level, {floor = fi, kind = "nearby", x, y, tx, ty}}
     end
     local result = {stairs = g.stairDistance and start.fi, level = level}

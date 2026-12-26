@@ -48,8 +48,16 @@ function methods:CreateFontString(_, _, template)
     return font
 end
 function methods:RegisterForClicks(...) self.clicks = {...} end
+function methods:SetChecked(checked) self.checked = checked end
+function methods:GetChecked() return self.checked end
 function methods:SetText(s) self.textValue=s end
-function CreateFrame(kind,name,parent) return object(kind,parent) end
+function methods:SetFont(_, size) self.fontSize = size end
+function methods:SetTextColor(...) self.textColor = {...} end
+function CreateFrame(kind,name,parent)
+    local frame = object(kind,parent)
+    frame.widgetName = name
+    return frame
+end
 WorldMapFrame=object('Frame');WorldMapButton=object('Button',WorldMapFrame)
 GameTooltip=object('Tooltip'); DEFAULT_CHAT_FRAME=object('Frame');SlashCmdList={};STANDARD_TEXT_FONT='font'
 
@@ -174,6 +182,17 @@ end
 local function clickPointer()
     local _,p=widgetHeading();p.scripts.OnMouseDown(p);p.scripts.OnClick(p)
 end
+local function checkBossLoot(button, expected)
+    assert(button:IsVisible() and button.parent == WorldMapButton and not button.scripts.OnUpdate)
+    local browse, opened = AzerothRouteLoot.Browse
+    function AzerothRouteLoot:Browse(panel, name)
+        assert(panel == WorldMapButton)
+        opened = name
+    end
+    button.scripts.OnClick(button, 'LeftButton')
+    AzerothRouteLoot.Browse = browse
+    assert(opened == expected and AzerothRouteLoot:CanBrowse(opened), expected)
+end
 -- Login inside a raid must bind saved credit and commands without constructing
 -- navigation frames, allocating pins, querying achievements, or ticking every frame.
 WorldMapFrame:Hide()
@@ -206,6 +225,37 @@ assert(handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.PLAYER_LOGIN.script
 controls.resetCurrent()
 assert(not AzerothRouteProgress.Override('Azeroth',359) and not handlers.COMBAT_LOG_EVENT_UNFILTERED)
 complete[686] = nil
+-- Native instance loot works before outdoor navigation has ever started.
+-- Both Trials use the same art. A direct teleport must switch the boss list.
+do
+    local baseline, beforeScans = #objects, scans
+    setLocation('TheArgentColiseum', 'Trial of the Crusader', 'raid', 'Trial of the Crusader')
+    SetMapToCurrentZone()
+    fire('PLAYER_ENTERING_WORLD')
+    assert(#objects == baseline and handlers.WORLD_MAP_UPDATE)
+    ShowUIPanel(WorldMapFrame)
+    local lootButton = objects[baseline + 1]
+    assert(lootButton.textValue == 'Boss loot')
+    checkBossLoot(lootButton, 'Trial of the Crusader')
+    setLocation('TheArgentColiseum', 'Trial of the Champion', 'party', 'Trial of the Champion')
+    fire('PLAYER_ENTERING_WORLD')
+    checkBossLoot(lootButton, 'Trial of the Champion')
+    SetMapZoom(4)
+    fire('WORLD_MAP_UPDATE')
+    assert(not lootButton:IsShown())
+    SetMapToCurrentZone()
+    fire('WORLD_MAP_UPDATE')
+    checkBossLoot(lootButton, 'Trial of the Champion')
+    setLocation('VioletHold', 'Violet Hold', 'party', 'Violet Hold')
+    SetMapToCurrentZone()
+    fire('PLAYER_ENTERING_WORLD')
+    checkBossLoot(lootButton, 'The Violet Hold')
+    setLocation('Ragefire', 'Ragefire Chasm', 'party', 'Ragefire Chasm')
+    fire('PLAYER_ENTERING_WORLD')
+    assert(not lootButton:IsShown() and not handlers.WORLD_MAP_UPDATE)
+    assert(scans == beforeScans and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
+    WorldMapFrame:Hide()
+end
 setLocation('Ogrimmar','Orgrimmar');complete[629]=true
 fire('PLAYER_ENTERING_WORLD')
 assert(handlers.WORLD_MAP_UPDATE and not handlers.COMBAT_LOG_EVENT_UNFILTERED)
@@ -666,7 +716,7 @@ assert(loginMessages == 1, 'zone, map and instance changes never repeat the logi
 -- Drive the indoor guide through real frame scripts and the route event handler.
 -- The WoW map remains open while switching between the two views.
 do
-    local menu, buildMenu, entries
+    local menu, buildMenu, entries, lootMenu
     -- Stock 3.3.5a restores the map button to POI level minus ten when
     -- changing modes. Simulate children losing their relative levels.
     WORLDMAP_POI_FRAMELEVEL = 100
@@ -680,7 +730,10 @@ do
         assert(name == 'WorldMapFrame_ResetFrameLevels')
         onReset = callback
     end
-    function UIDropDownMenu_Initialize(widget, callback) menu, buildMenu = widget, callback end
+    function UIDropDownMenu_Initialize(widget, callback)
+        if widget.widgetName == 'AzerothRoutesFloorMenu' then menu, buildMenu = widget, callback end
+        if widget.widgetName == 'AzerothRoutesLootBossMenu' then lootMenu = widget end
+    end
     function SetRaidTargetIconTexture(texture, index) texture.raidIcon = index end
     function methods:SetVertexColor(...) self.tint = {...} end
     function methods:SetTexCoord(...) self.uv = {...} end
@@ -1274,7 +1327,23 @@ do
         routing.Clear()
         position.Trail = function() return {floor=1, {w+22,n+7}, {w+10,n}, {w-3,n}} end
         assert(not guide:Direction() and guide:Distance(1,3) == 0)
-        position.Get, position.Trail = get, trail
+        -- Head upstairs from the lower study. The longer instruction
+        -- can wrap inside its own footer space without covering the controls.
+        position.Trail = trail
+        local room = guide.map.floors[4]
+        local boss = room.bosses[1]
+        position.Get = function() return room.west-boss[3]*room.size, room.north-boss[4]*room.size, 4 end
+        guide:Target(3, 1)
+        local hint
+        for _, o in ipairs(objects) do
+            if o.parent == panel and o.textValue == "Continue to Headmaster's Study • upper" then hint = o end
+        end
+        assert(hint and hint:IsVisible() and hint.fontSize >= 14)
+        assert(hint.textColor[2] >= .94 and hint.textColor[3] == 1 and hint.textColor[1] < .5)
+        assert(hint.height >= 2 * hint.fontSize + 4 and hint.width >= 280)
+        assert(hint.lastAnchor[4] >= legend.lastAnchor[4] + legend.width)
+        assert(hint.lastAnchor[4] + hint.width < button('Reset run').lastAnchor[4])
+        position.Get = get
         routing.Clear()
     end
     -- The Sethekk passage extends past the visible plan. Retain the
@@ -1551,6 +1620,12 @@ do
     fire('PLAYER_ENTERING_WORLD')
     assert(not guide:Active() and not switch:IsShown() and not panel:IsShown() and not tracker:IsShown())
     assert(not handlers.COMBAT_LOG_EVENT_UNFILTERED and not handlers.MINIMAP_PING)
+    SetMapToCurrentZone()
+    fire('WORLD_MAP_UPDATE')
+    click(button('Boss loot'))
+    assert(loot:IsVisible() and lootMenu:IsVisible() and lootMenu.textValue == 'Krystallus')
+    assert(not guide:Active() and not handlers.PLAYER_LOGIN.scripts.OnUpdate)
+    AzerothRouteLoot:Close()
     WorldMapFrame:Hide()
     setLocation('Ogrimmar', 'Orgrimmar')
     fire('PLAYER_ENTERING_WORLD')
@@ -1579,6 +1654,21 @@ do
                         native = native + 1
                         local marker = outdoorPin(key, p[1])
                         assert(marker.nativeMap and marker.clicks[3] == 'MiddleButtonUp', p[3])
+                        local old, beforeLoads = SetMapByID, loads
+                        function SetMapByID(area)
+                            assert(area == marker.nativeMap[1])
+                            mapFile = marker.nativeMap[2]
+                        end
+                        click(marker, 'MiddleButton')
+                        SetMapByID = old
+                        local lootButton = button('Boss loot')
+                        assert(loads == beforeLoads and lootButton:GetFrameLevel() > WorldMapButton:GetFrameLevel())
+                        click(lootButton)
+                        assert(loads == beforeLoads + 1 and loot:IsVisible() and lootMenu:IsVisible(), p[3])
+                        assert(AzerothRouteLootData.wrath[p[3]]:find('\n'..lootMenu.textValue..'|', 1, true), p[3])
+                        AzerothRouteLoot:Close()
+                        openContinent(key)
+                        assert(not lootButton:IsShown())
                     end
                 else assert(not id) end
             end
@@ -1625,6 +1715,11 @@ do
         function GetNumDungeonMapLevels() return 2 end
         click(outdoorPin('Northrend',141),'MiddleButton')
         assert(mapFile == 'TheArgentColiseum' and selected == 544 and floor == 1)
+        checkBossLoot(button('Boss loot'), 'Trial of the Crusader')
+        command('northrend')
+        click(outdoorPin('Northrend',140),'MiddleButton')
+        assert(mapFile == 'TheArgentColiseum' and selected == 543 and floor == 1)
+        checkBossLoot(button('Boss loot'), 'Trial of the Champion')
         command('northrend 137')
         click(outdoorPin('Northrend',137),'MiddleButton')
         assert(mapFile == 'Ulduar77' and not guide:Active() and not AzerothRouteInstanceMap:Previewing())
