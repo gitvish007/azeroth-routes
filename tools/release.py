@@ -104,13 +104,14 @@ def legacy_notes(previous, tested):
     """Preserve the exact v3.16.0 release, even if local notes have changed."""
     files = git('diff', '--no-renames', '--diff-filter=A', '--name-only', previous, tested,
                 '--', 'changes/notes/*.md').splitlines()
-    # The first internal maps snapshots predate per-change notes.
+    # Snapshots 1–11 predate the baseline. Use its published copy even when
+    # the current checkout no longer contains the historical Markdown files.
     baseline = 'changes/v3.16.0.md'
     entries = []
     if git('ls-tree', tested, '--', baseline):
         entries.append(git('show', f'{tested}:{baseline}'))
-    elif (ROOT / baseline).is_file():  # The earliest snapshots predate the baseline.
-        entries.append((ROOT / baseline).read_text(encoding='utf-8').strip())
+    elif git('tag', '--list', 'v3.16.0'):
+        entries.append(git('show', f'refs/tags/v3.16.0:{baseline}'))
     entries.extend(git('show', f'{tested}:{path}') for path in files)
     if not entries or any(not note or re.search(r'^#{1,2}\s', note, re.MULTILINE) for note in entries):
         raise ValueError('Provide nonempty player notes with no top-level or release headings')

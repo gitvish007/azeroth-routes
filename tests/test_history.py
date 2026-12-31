@@ -66,6 +66,27 @@ class HistoryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'No player changes'):
             release.compose(SNAPSHOT)
 
+    def test_only_the_complete_published_archive_can_be_removed(self):
+        message = 'chore(release): Remove archived notes'
+        self.git('rm', '-q', 'changes/v3.16.0.md')
+        with self.assertRaisesRegex(ValueError, 'historical notes'):
+            proposed(self.root, message)
+        self.git('rm', '-q', 'changes/notes/maps.md')
+        self.assertEqual(proposed(self.root, message), [])
+        self.commit(message)
+        self.assertEqual(proposed(self.root, message, 'HEAD^', merged=True), [])
+        self.assertEqual(history(self.root, 'v3.16.0', 'HEAD')[1], [])
+        self.assertEqual(release.compose('v3.16.0-snapshot.29'), 'Initial maps\n\nDungeon previews')
+        self.commit('docs: Add a note', 'changes/notes/new.md', 'Unexpected')
+        with self.assertRaisesRegex(ValueError, 'historical notes'):
+            history(self.root, 'v3.16.0', 'HEAD')
+
+    def test_unarchived_content_cannot_be_deleted(self):
+        self.commit('docs: Edit baseline', 'changes/v3.16.0.md', 'Unpublished')
+        self.git('rm', '-qr', 'changes')
+        with self.assertRaisesRegex(ValueError, 'historical notes'):
+            proposed(self.root, 'chore: Remove notes')
+
     def test_pr_checks_the_proposed_squash_and_ignores_wip_commits(self):
         base = self.git('rev-parse', 'HEAD').strip()
         self.git('checkout', '-q', '-b', 'contributor')

@@ -27,11 +27,25 @@ def registry_at(root, ref):
     return parse_registry(git(root, 'show', f'{ref}:Features.md'))
 
 
+def changed_paths(root, base, target=None):
+    refs = [base, target] if target else [base]
+    paths = git(root, 'diff', '--no-renames', '--name-only', '-z', *refs).split('\0')[:-1]
+    if any(path.split('/', 1)[0] == 'changes' for path in paths):
+        # Only the complete, already published archive can leave the working tree.
+        original = git(root, 'ls-tree', base, '--', 'changes')
+        if target:
+            remaining = git(root, 'ls-tree', target, '--', 'changes')
+        else:
+            folder = root / 'changes'
+            remaining = folder.is_file() or any(p.is_file() for p in folder.rglob('*'))
+        if remaining or not original or original != git(root, 'ls-tree', 'refs/tags/v3.16.0', '--', 'changes'):
+            raise ValueError('Keep historical notes in the v3.16.0 tag and describe new changes in the commit message')
+    return paths
+
+
 def check(message, before, after, paths):
     if 'CHANGELOG.md' in paths:
         raise ValueError('Only the verified stable release workflow updates CHANGELOG.md')
-    if any(path.startswith('changes/') for path in paths):
-        raise ValueError('Keep historical notes intact and describe new changes in the commit message')
     entries = parse_message(message)
     if not before:
         # The first registry imports shipped features. New features still need feat.
@@ -56,7 +70,7 @@ def history(root, previous, tested, pending=None):
             continue
         if len(parents) != 2:
             raise ValueError(f'{commit[:10]}: squash the PR into one contribution')
-        paths = git(root, 'diff', '--no-renames', '--name-only', parents[1], commit).splitlines()
+        paths = changed_paths(root, parents[1], commit)
         after = registry_at(root, commit) if 'Features.md' in paths else before
         message = git(root, 'show', '-s', '--format=%B', commit)
         # Verified documentation writes may occur after the previous release
@@ -98,7 +112,7 @@ def proposed(root, message, base='HEAD', merged=False):
         after = registry_at(root, 'HEAD')
     else:
         after = parse_registry((root / 'Features.md').read_text(encoding='utf-8'))
-    paths = git(root, 'diff', '--no-renames', '--name-only', base, *(['HEAD'] if merged else [])).splitlines()
+    paths = changed_paths(root, base, 'HEAD' if merged else None)
     entries = check(message, before, after, paths)
     if merged or any(kind == 'revert' for kind, _, _ in entries):
         history(root, latest_tag(root, base), base, pending=(entries, after))

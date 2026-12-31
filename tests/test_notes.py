@@ -62,10 +62,11 @@ class NotesTest(unittest.TestCase):
         self.commit('v3.16.0-snapshot.10')
         (self.root / 'changes' / 'v3.16.0.md').write_text('### Maps\n\n- Choose a floor.\n')
         self.commit('v3.16.0-snapshot.12', fix='- Fixed navigation.')
+        release.git('tag', 'v3.16.0')
+        (self.root / 'changes' / 'v3.16.0.md').unlink()
         self.assertEqual(release.compose('v3.16.0-snapshot.10'), '### Maps\n\n- Choose a floor.')
         self.assertEqual(release.compose('v3.16.0-snapshot.12'),
                          '### Maps\n\n- Choose a floor.\n\n- Fixed navigation.')
-        release.git('tag', 'v3.16.0')
         self.commit('v3.17.0-snapshot.1', other='- A new feature.')
         with self.assertRaisesRegex(ValueError, 'historical notes'):
             release.compose('v3.17.0-snapshot.1')
