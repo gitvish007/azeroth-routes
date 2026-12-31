@@ -1,1 +1,0 @@
-The guide tracks progress along stairs between floors. Karazhan now shows which way to take the stairs and recognizes the Grand Ballroom near the edge of the Banquet Hall map, avoiding a detour back through the Gatehouse.

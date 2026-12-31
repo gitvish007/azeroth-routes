@@ -1,1 +1,0 @@
-Automatic routes skip optional encounters across dungeons and raids. Ragefire Chasm starts with **Taragaman the Hungerer**. Hover over a skull to see whether the boss is optional, or left-click to visit it for loot.
