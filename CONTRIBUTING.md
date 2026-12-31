@@ -74,7 +74,7 @@ If Lua is outside your path, pass `--lua /path/to/lua` to the build. The build r
 2. Reviewers should check that the description is accurate, each ID matches the behavior and the tests cover the change. Review the generated release wording even when automated checks pass.
 3. Maintainers should **squash and merge** using the approved PR title and description. Preserve the `## Release changes` section for a grouped update. The snapshot workflow checks the resulting commits on `main`. For direct pushes, format each commit individually.
 
-Keep `CHANGELOG.md` for the stable publication workflow. The old Markdown notes remain historical inputs for verifying v3.16.0. New changes use commit messages. To preview notes for a fetched snapshot tag, run `python3 tools/release.py notes <snapshot-tag>`. See [release instructions](README.md#automatic-snapshots) for the publication process.
+Keep `CHANGELOG.md` for the stable publication workflow. Use commit messages for new changes. The [v3.16.0 archive](https://github.com/gitvish007/azeroth-routes/tree/v3.16.0/changes) preserves the historical Markdown notes in Git. To preview notes for a fetched snapshot tag, run `python3 tools/release.py notes <snapshot-tag>`. See [release instructions](README.md#automatic-snapshots) for the publication process.
 
 ## Maintainer setup
 

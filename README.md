@@ -202,7 +202,7 @@ If a build fails, inspect the Actions log. Rerunning a completed snapshot checks
 
 Write the player-facing change once in your PR title or direct commit subject. For example, `fix(toc.champions): Mark Faction Champions defeated after the Twin Val’kyr fall` uses a registered ID. For several changes use the [grouped format](CONTRIBUTING.md#several-changes-in-one-pr). Add new IDs to [Features.md](Features.md) as `Unreleased` with the implementation. Keep [CHANGELOG.md](CHANGELOG.md) for verified stable releases.
 
-The workflow reads mainline commits after the previous stable tag through the selected snapshot. The latest description per ID wins, new features retain their category, and reverts cancel unpublished changes. Maintenance commits do not appear in player notes. The original [v3.16.0 baseline](changes/v3.16.0.md) and [historical notes](changes/notes) remain available for verifying that release.
+The workflow reads mainline commits after the previous stable tag through the selected snapshot. The latest description per ID wins, new features retain their category, and reverts cancel unpublished changes. Maintenance commits do not appear in player notes. To reproduce v3.16.0, the tool reads the original notes from the snapshot tags and uses the [archived baseline](https://github.com/gitvish007/azeroth-routes/tree/v3.16.0/changes) for snapshots 1–11.
 
 With the full history and tags, run `python3 tools/release.py preview <snapshot-tag>` to review selected, superseded and cancelled revisions. Use `python3 tools/release.py notes <snapshot-tag>` for the exact player text. A maintenance-only snapshot can be tested but cannot become a stable release with empty notes.
 
