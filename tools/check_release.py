@@ -19,9 +19,10 @@ def check_github():
     snapshot = match[0]
     asset = release.check_asset(info, tag, False)
     changes, digest = curseforge.published_metadata(info, asset)
+    expected, introduced, _ = release.player_notes(snapshot)
     commit = release.git('rev-parse', f'refs/tags/{tag}^{{commit}}')
     if (commit != release.git('rev-parse', f'refs/tags/{snapshot}^{{commit}}')
-            or f'\n\nCommit `{commit}`\n' not in body or changes != release.compose(snapshot)):
+            or f'\n\nCommit `{commit}`\n' not in body or changes != expected):
         raise ValueError(f'The published commit or player notes differ from {snapshot}')
     if f"]({asset['browser_download_url']})" not in release.release_links(tag):
         raise ValueError(f'Unexpected ZIP link for {tag}')
@@ -30,6 +31,10 @@ def check_github():
     history = (release.ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
     if release.prepend_changelog(history, tag, changes) != history:
         raise ValueError(f'CHANGELOG.md is missing {tag}')
+    if introduced:
+        registry = (release.ROOT / 'Features.md').read_text(encoding='utf-8')
+        if release.stamp(registry, tag, introduced) != registry:
+            raise ValueError(f'Features.md is missing introduction versions for {tag}')
     readme = (release.ROOT / 'README.md').read_text(encoding='utf-8')
     preview = release.update_readme(readme, tag, changes)
     # Highlights may be hand-edited. Check the heading and links, then render in memory.
@@ -57,12 +62,14 @@ def check_gitbook(tag):
 
 def main(env):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('service', choices=('github', 'gitbook'))
+    parser.add_argument('service', choices=('github', 'gitbook', 'preview'))
     args = parser.parse_args()
     release.require_owner(env)
     if env.get('RELEASE_DRY_RUN') != 'true' or release.git('rev-parse', 'HEAD') != env['GITHUB_SHA']:
         raise ValueError('Expected a dry run at the triggering commit')
-    if args.service == 'github':
+    if args.service == 'preview':
+        curseforge.report(env, release.preview_notes(env.get('PREVIEW_SNAPSHOT', '')))
+    elif args.service == 'github':
         tag = check_github()
         with open(env['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
             print(f'tag={tag}', file=output)

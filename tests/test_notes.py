@@ -50,14 +50,13 @@ class NotesTest(unittest.TestCase):
         self.assertEqual(release.compose('v3.16.0-snapshot.1'), '- Maps')
         self.assertEqual(release.compose('v3.16.0-snapshot.2'), '- Loot\n\n- Updated maps')
 
-    def test_next_release_only_includes_new_notes_even_across_merges(self):
-        self.commit('v3.16.0', maps='- Maps')
+    def test_historical_release_only_includes_new_notes_even_across_merges(self):
         release.git('checkout', '-q', '-b', 'feature')
         self.commit(bosses='- Boss locations')
         release.git('checkout', '-q', 'main')
         release.git('merge', '-q', '--no-ff', '-m', 'Merge feature', 'feature')
-        release.git('tag', 'v3.17.0-snapshot.1')
-        self.assertEqual(release.compose('v3.17.0-snapshot.1'), '- Boss locations')
+        release.git('tag', 'v3.16.0-snapshot.1')
+        self.assertEqual(release.compose('v3.16.0-snapshot.1'), '- Boss locations')
 
     def test_initial_maps_baseline_covers_existing_snapshots_only_in_its_version(self):
         self.commit('v3.16.0-snapshot.10')
@@ -68,7 +67,8 @@ class NotesTest(unittest.TestCase):
                          '### Maps\n\n- Choose a floor.\n\n- Fixed navigation.')
         release.git('tag', 'v3.16.0')
         self.commit('v3.17.0-snapshot.1', other='- A new feature.')
-        self.assertEqual(release.compose('v3.17.0-snapshot.1'), '- A new feature.')
+        with self.assertRaisesRegex(ValueError, 'historical notes'):
+            release.compose('v3.17.0-snapshot.1')
 
     def test_missing_blank_or_release_level_notes_block_publication(self):
         self.commit('v3.16.0-snapshot.1')

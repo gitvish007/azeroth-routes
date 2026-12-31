@@ -132,7 +132,7 @@ class ReleaseDocsTest(DocsTestCase):
 
 class DryRunTest(DocsTestCase):
     @patch('check_release.curseforge.github')
-    @patch('release.compose', return_value=CHANGES)
+    @patch('release.player_notes', return_value=(CHANGES, {'loot.search'}, ''))
     @patch('release.git', return_value='abc')
     @patch('release.download')
     def test_latest_stable_matches_the_snapshot_zip_and_docs(self, download, git, compose, github):
@@ -151,6 +151,9 @@ class DryRunTest(DocsTestCase):
             history = release.ROOT / 'CHANGELOG.md'
             readme.write_text(release.update_readme(README, TAG, 'Curated highlights.'), encoding='utf-8')
             history.write_text(release.prepend_changelog('# Changelog\n\n', TAG, CHANGES), encoding='utf-8')
+            features = release.ROOT / 'Features.md'
+            rows = '| Feature ID | Description | Introduced |\n| --- | --- | --- |\n| loot.search | Search | '
+            features.write_text(rows + TAG + ' |\n', encoding='utf-8')
             with patch('pathlib.Path.write_text') as write:
                 self.assertEqual(check_release.check_github(), TAG)
                 write.assert_not_called()
@@ -163,6 +166,10 @@ class DryRunTest(DocsTestCase):
                 with self.assertRaises(ValueError):
                     check_release.check_github()
             github.return_value = info
+            features.write_text(rows + 'Unreleased |\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Features.md'):
+                check_release.check_github()
+            features.write_text(rows + TAG + ' |\n', encoding='utf-8')
             readme.write_text(README + release.release_links(TAG), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'README.md'):
                 check_release.check_github()

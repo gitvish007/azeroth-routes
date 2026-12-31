@@ -1,6 +1,7 @@
 name: Test addon
 on:
   pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
   push:
     branches-ignore: [main]  # The snapshot workflow runs the same checks on main.
 
@@ -8,6 +9,28 @@ permissions:
   contents: read
 
 jobs:
+  contribution:
+    name: Validate contribution
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate the proposed squash title, release changes and feature registry
+        # Once installed, evaluate PR data with the base branch's validator.
+        run: |
+          if git cat-file -e HEAD^1:tools/validate_commits.py 2>/dev/null; then
+            git archive HEAD^1 tools/validate_commits.py tools/contributions.py | tar -x -C "$RUNNER_TEMP"
+            python3 "$RUNNER_TEMP/tools/validate_commits.py" --pr
+          else
+            python3 tools/validate_commits.py --pr
+          fi
+
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

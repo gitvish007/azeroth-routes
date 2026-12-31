@@ -190,7 +190,7 @@ The command runs Python tests, runs all Lua suites on the source, packages the a
 
 ### Automatic snapshots
 
-Pull requests and pushes to other branches run read-only checks. Every push to `main` runs [Publish snapshot](https://github.com/gitvish007/azeroth-routes/actions/workflows/snapshot.yml). After the checks pass, it creates a numbered pre-release for the pushed commit and verifies the uploaded ZIP. The latest stable download stays unchanged. Published tags and assets are preserved.
+Pull requests and pushes to other branches run read-only checks. PRs also validate the proposed squash title, description and [feature registry](Features.md). See [Contributing](CONTRIBUTING.md) for examples. [Publish snapshot](https://github.com/gitvish007/azeroth-routes/actions/workflows/snapshot.yml) validates the actual commits on `main` before creating a numbered pre-release and verifying its ZIP. The latest stable download stays unchanged. Published tags and assets are preserved.
 
 Keep the source manifest and bundled README on the same development version, such as `3.16.0-dev`. Each push increments the snapshot number for the current series. After a stable release the workflow advances the **minor** version and resets the patch to zero. The original tag `v3.15` counts as `v3.15.0` for ordering. For example, the first regular push after `v3.16.0` starts the `v3.17.0` series.
 
@@ -200,17 +200,20 @@ If a build fails, inspect the Actions log. Rerunning a completed snapshot checks
 
 ### Prepare player-facing notes
 
-Keep [CHANGELOG.md](CHANGELOG.md) for published stable versions. Include a short Markdown note with each player-facing feature or fix in a new file such as `changes/notes/dungeon-difficulty.md`. Use a unique filename, write for players and reserve `#` and `##` headings for the changelog. Update the note as the feature evolves before release. If the feature is reverted, remove its unpublished note. Leave out CI, packaging and maintenance work.
+Write the player-facing change once in your PR title or direct commit subject. For example, `fix(toc.champions): Mark Faction Champions defeated after the Twin Val’kyr fall` uses a registered ID. For several changes use the [grouped format](CONTRIBUTING.md#several-changes-in-one-pr). Add new IDs to [Features.md](Features.md) as `Unreleased` with the implementation. Keep [CHANGELOG.md](CHANGELOG.md) for verified stable releases.
 
-The workflow collects notes added since the previous stable tag that are still present in the selected snapshot. It uses their text from that exact snapshot, removes identical entries and ignores later changes. Published notes stay in Git. For subsequent fixes, add new files. The [initial internal map notes](changes/v3.16.0.md) cover the 3.16.0 snapshots that predate this system.
+The workflow reads mainline commits after the previous stable tag through the selected snapshot. The latest description per ID wins, new features retain their category, and reverts cancel unpublished changes. Maintenance commits do not appear in player notes. The original [v3.16.0 baseline](changes/v3.16.0.md) and [historical notes](changes/notes) remain available for verifying that release.
 
-To preview the notes with a local checkout and its tags, run `python3 tools/release.py notes v3.16.0-snapshot.29`. A missing set of notes, an empty note or an invalid heading blocks publication.
+With the full history and tags, run `python3 tools/release.py preview <snapshot-tag>` to review selected, superseded and cancelled revisions. Use `python3 tools/release.py notes <snapshot-tag>` for the exact player text. A maintenance-only snapshot can be tested but cannot become a stable release with empty notes.
 
-### Check the latest stable release without publishing
+### Verify or preview without publishing
 
-As `gitvish007`, open [Publish stable release](https://github.com/gitvish007/azeroth-routes/actions/workflows/release.yml) and select **Run workflow** on `main`. Leave **Dry run only** checked, leave both tags blank and select **Run workflow**. The run ignores any tag entries and the CurseForge checkbox while dry run is on.
+As `gitvish007`, open [Publish stable release](https://github.com/gitvish007/azeroth-routes/actions/workflows/release.yml) and select **Run workflow** on `main`. Leave **Dry run only** checked. Both dry-run modes ignore the approval and CurseForge inputs.
 
-The job summary shows which stable version was checked. The job downloads the ZIP and verifies its checksum, compares the published commit and notes with the approved snapshot, checks the changelog and README, and reads GitBook to verify permissions, the release page, links and pending changes. It simulates publication and retries with fake services. It creates no tags, releases, uploads or documentation changes.
+- **Leave the snapshot blank** to check the latest stable ZIP, checksum, approved commit, notes, changelog, README and newly introduced feature versions. The job also reads GitBook to verify permissions, the release page, links and pending changes.
+- **Enter a snapshot** to see its proposed release notes in the job summary. Try `v3.16.0-snapshot.29` to reproduce the original v3.16.0 text. This mode needs no GitBook or CurseForge credentials.
+
+Both modes test release handling with disposable repositories and simulated services. Neither publishes a release, uploads a file or edits your documentation.
 
 ### Approve a stable release
 
@@ -226,7 +229,7 @@ The workflow builds the selected snapshot commit, checks its public pre-release 
 
 After GitHub verifies the stable release, two jobs use the approved snapshot’s player notes. They run independently of the optional CurseForge upload. Snapshot pushes leave the stable documentation alone.
 
-- **Update stable changelog and README** prepends the notes to `CHANGELOG.md` and refreshes the marked section of `README.md` with the tag, ZIP, release link and up to three short paragraphs. Keep both HTML comments around that section. The job checks for concurrent edits and uses the built-in Actions token so its commits do not start new snapshots.
+- **Update stable changelog, README and feature versions** prepends the notes to `CHANGELOG.md`, updates the marked section of `README.md` and stamps the first stable version on new feature IDs from the approved snapshot. Later features on `main` stay `Unreleased`. Keep both HTML comments around the README section. The job checks for concurrent edits and uses the built-in Actions token so its commits do not start new snapshots.
 - **Publish GitBook release notes** adds the full notes as a new page under [Release notes](https://self-47.gitbook.io/azeroth-routes/release-notes). It checks for an existing page before creating a change request and verifies the result after merging. Keep the walkthroughs and troubleshooting examples current when controls change. The job leaves those pages and earlier releases alone.
 
 **One-time setup.** Save a [GitBook API token](https://gitbook.com/docs/developers/gitbook-api/authentication) with permission to edit and merge in the Azeroth Routes space as `GITBOOK_API_TOKEN` in [Actions secrets](https://github.com/gitvish007/azeroth-routes/settings/secrets/actions). Only the GitBook step uses it.

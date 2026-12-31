@@ -12,7 +12,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from contributions import group_changes
+from features import stamp
 from package import ROOT, NAME
+from validate_commits import history
 
 REPO = 'gitvish007/azeroth-routes'
 OWNER = REPO.split('/')[0]
@@ -82,8 +85,8 @@ def approval(env):
     return approved_pair(env)
 
 
-def compose(snapshot):
-    """Collect player notes added after the previous stable and present in the tested tree."""
+def release_range(snapshot):
+    """Resolve the approved tree, never the tip of main."""
     match = SNAPSHOT.fullmatch(snapshot)
     if not match:
         raise ValueError('Expected a numbered snapshot tag')
@@ -94,15 +97,92 @@ def compose(snapshot):
     previous = 'refs/tags/' + max(candidates)[1]
     tested = 'refs/tags/' + snapshot
     subprocess.run(['git', 'merge-base', '--is-ancestor', previous, tested], cwd=ROOT, check=True)
+    return previous, tested
+
+
+def legacy_notes(previous, tested):
+    """Preserve the exact v3.16.0 release, even if local notes have changed."""
     files = git('diff', '--no-renames', '--diff-filter=A', '--name-only', previous, tested,
                 '--', 'changes/notes/*.md').splitlines()
     # The first internal maps snapshots predate per-change notes.
-    baseline = ROOT / 'changes' / f'v{match[1]}.md'
-    entries = [baseline.read_text(encoding='utf-8').strip()] if baseline.is_file() else []
+    baseline = 'changes/v3.16.0.md'
+    entries = []
+    if git('ls-tree', tested, '--', baseline):
+        entries.append(git('show', f'{tested}:{baseline}'))
+    elif (ROOT / baseline).is_file():  # The earliest snapshots predate the baseline.
+        entries.append((ROOT / baseline).read_text(encoding='utf-8').strip())
     entries.extend(git('show', f'{tested}:{path}') for path in files)
     if not entries or any(not note or re.search(r'^#{1,2}\s', note, re.MULTILINE) for note in entries):
         raise ValueError('Provide nonempty player notes with no top-level or release headings')
     return '\n\n'.join(dict.fromkeys(entries))
+
+
+SECTIONS = {'feat': 'New features', 'improve': 'Enhancements', 'fix': 'Bug fixes',
+            'perf': 'Performance', 'remove': 'Removed features'}
+
+
+def render_changes(selected):
+    sections = []
+    for kind, heading in SECTIONS.items():
+        bullets = ['- ' + text for category, _, text in selected if category == kind]
+        if bullets:
+            sections.append(f'### {heading}\n\n' + '\n'.join(bullets))
+    return '\n\n'.join(sections)
+
+
+def revision_summary(previous, tested, count, revisions, selected):
+    snapshot = tested.split('/')[-1]
+    changesets = len({row[0] for row in revisions})
+    summary = (f'From {previous.split("/")[-1]} through {snapshot} · {count} commits · '
+               f'{count - changesets} maintenance · {len(selected)} final entries')
+    if not revisions:
+        return summary
+    # A push can include several commits. Label each with the first snapshot
+    # that contained it, staying on the approved first-parent history.
+    series = snapshot.split('-snapshot.')[0]
+    tagged = git('log', '--first-parent', '--format=%H|%D',
+                 f'--decorate-refs=refs/tags/{series}-snapshot.*', f'{previous}..{tested}')
+    labels, label = {}, snapshot
+    for line in tagged.splitlines():
+        commit, _, decorations = line.partition('|')
+        tag = decorations.removeprefix('tag: ')
+        if SNAPSHOT.fullmatch(tag):
+            label = tag
+        labels[commit] = label
+    lines, seen, cancelled = [], set(), set()
+    for commit, kind, topic, text in reversed(revisions):
+        if kind == 'revert':
+            cancelled.add(topic)
+        status = 'cancelled' if topic in cancelled else 'superseded' if topic in seen else 'selected'
+        seen.add(topic)
+        lines.append(f'- {labels[commit]} · `{commit[:10]}` {status} · {kind}({topic}) · {text}')
+    return (summary + '\n\n<details><summary>Review revisions</summary>\n\n'
+            + '\n'.join(reversed(lines)) + '\n\n</details>')
+
+
+def player_notes(snapshot, preview=False):
+    previous, tested = release_range(snapshot)
+    if snapshot.startswith('v3.16.0-snapshot.'):
+        return legacy_notes(previous, tested), set(), 'Historical notes from the tested v3.16.0 tree.'
+    count, revisions = history(ROOT, previous, tested)
+    selected = group_changes([row[1:] for row in revisions])
+    changes = render_changes(selected)
+    if not changes and not preview:
+        raise ValueError('No player changes to publish. Maintenance-only snapshots are allowed.')
+    introduced = {topic for kind, topic, _ in selected if kind == 'feat'}
+    summary = revision_summary(previous, tested, count, revisions, selected) if preview else ''
+    return changes, introduced, summary
+
+
+def compose(snapshot):
+    return player_notes(snapshot)[0]
+
+
+def preview_notes(snapshot):
+    changes, introduced, summary = player_notes(snapshot, preview=True)
+    return (f'## Preview · {snapshot}\n\n{summary}\n\n'
+            f'New feature IDs to stamp: {", ".join(sorted(introduced)) or "none"}\n\n'
+            + (changes or 'No player changes. Stable publication would be blocked.'))
 
 
 @dataclass(frozen=True)
@@ -210,7 +290,7 @@ def record_file(filename, tag, changes, render):
         return
     if current['sha'] != git('rev-parse', 'HEAD:' + filename):
         raise ValueError(f'{filename} changed during publication. Review it before updating.')
-    payload = dict(branch='main', message=f'Record {tag} in {filename}', sha=current['sha'],
+    payload = dict(branch='main', message=f'docs(release): Record {tag} in {filename}', sha=current['sha'],
                    content=base64.b64encode(updated.encode('utf-8')).decode('ascii'))
     subprocess.run(['gh', 'api', '--method', 'PUT', path, '--input', '-', '--silent'],
                    input=json.dumps(payload), cwd=ROOT, text=True, check=True)
@@ -231,6 +311,15 @@ def record_changelog(env):
     record_file('CHANGELOG.md', tag, changes, prepend_changelog)
 
 
+def record_features(env):
+    tag, changes = published_notes(env)
+    notes, introduced, _ = player_notes(env['APPROVED_SNAPSHOT'])
+    if notes != changes:
+        raise ValueError('The approved feature list no longer matches the release')
+    if introduced:
+        record_file('Features.md', tag, introduced, stamp)
+
+
 def release_links(tag):
     releases = f'https://github.com/{REPO}/releases'
     asset = f'{NAME}-{tag}-WoW-3.3.5a.zip'
@@ -248,6 +337,12 @@ def update_readme(text, tag, changes):
     highlights = []
     for paragraph in changes.split('\n\n'):
         if paragraph.startswith('#'):
+            continue
+        if tag != 'v3.16.0' and paragraph.startswith('- '):
+            for line in paragraph.splitlines():
+                if len(highlights) == 3 or len('\n\n'.join(highlights + [line])) > 800:
+                    break
+                highlights.append(line)
             continue
         if len(highlights) == 3 or len('\n\n'.join(highlights + [paragraph])) > 800:
             break
@@ -321,14 +416,18 @@ def publish(job):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('build', 'publish', 'notes', 'record', 'readme'))
+    parser.add_argument('action', choices=('build', 'publish', 'notes', 'preview', 'record', 'readme', 'features'))
     parser.add_argument('snapshot', nargs='?')
     args = parser.parse_args()
-    if args.action == 'notes':
-        print(compose(args.snapshot or ''))
+    if args.action in ('notes', 'preview'):
+        render = preview_notes if args.action == 'preview' else compose
+        print(render(args.snapshot or ''))
         sys.exit(0)
     if args.snapshot:
-        parser.error('Only notes accepts a snapshot argument')
+        parser.error('Only notes and preview accept a snapshot argument')
+    if args.action == 'features':
+        record_features(os.environ)
+        sys.exit(0)
     if args.action == 'record':
         record_changelog(os.environ)
         sys.exit(0)
