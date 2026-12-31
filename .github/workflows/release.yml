@@ -1,15 +1,15 @@
 name: Publish stable release
-run-name: ${{ inputs.dry_run && 'Dry run of the latest stable release' || 'Publish stable release' }}
+run-name: ${{ inputs.dry_run && (inputs.snapshot && 'Preview snapshot notes' || 'Verify latest stable release') || 'Publish stable release' }}
 on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Dry run only — check the latest stable ZIP, README, changelog and GitBook'
+        description: 'Dry run only — verify latest stable, or enter a snapshot to preview its notes'
         type: boolean
         required: false
         default: true
       snapshot:
-        description: 'Required to publish only — tested snapshot tag, e.g. v3.16.0-snapshot.29'
+        description: 'Snapshot to preview or publish, e.g. v3.16.0-snapshot.29'
         required: false
         type: string
       approve:
@@ -34,7 +34,7 @@ env:
 
 jobs:
   dry_run:
-    name: Verify latest stable release and documentation
+    name: Verify latest stable or preview a snapshot
     if: >-
       inputs.dry_run &&
       github.repository == 'gitvish007/azeroth-routes' &&
@@ -53,17 +53,24 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Check the published ZIP, snapshot notes, changelog and README
+        if: inputs.snapshot == ''
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/check_release.py github
       - name: Check GitBook access, release page and pending changes
+        if: inputs.snapshot == ''
         env:
           STABLE_TAG: ${{ steps.latest.outputs.tag }}
           GITBOOK_API_TOKEN: ${{ secrets.GITBOOK_API_TOKEN }}
         run: python3 tools/check_release.py gitbook
+      - name: Preview changes from the selected snapshot without publishing
+        if: inputs.snapshot != ''
+        env:
+          PREVIEW_SNAPSHOT: ${{ inputs.snapshot }}
+        run: python3 tools/check_release.py preview
       - name: Simulate publication, retries and conflicts with mocked services
-        run: python3 -m unittest discover -s tests -p 'test_release_docs.py' -v
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
 
   stable:
     if: >-
@@ -101,7 +108,7 @@ jobs:
         run: python3 tools/release.py publish
 
   changelog:
-    name: Update stable changelog and README
+    name: Update stable changelog, README and feature versions
     needs: stable
     if: >-
       needs.stable.result == 'success' &&
@@ -130,6 +137,7 @@ jobs:
         run: |
           python3 tools/release.py record
           python3 tools/release.py readme
+          python3 tools/release.py features
 
   gitbook:
     name: Publish GitBook release notes
