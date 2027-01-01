@@ -396,6 +396,7 @@ function pointer:Initialize(savedSettings, onClick)
                         or instance.boss.levels and "At a level change, follow the arrow along the route."
                         or "The arrow points toward the boss."
                     GameTooltip:AddLine(hint, 1, 0.87, 0.58, true)
+                    GameTooltip:AddLine("Shift-click empty terrain on the map to correct your position.", 1, 0.87, 0.58, true)
                 else
                     GameTooltip:AddLine("Click empty terrain on the map to correct your position.", 1, 0.87, 0.58, true)
                 end

@@ -1245,6 +1245,40 @@ do
     assert(player.lastAnchor[4] > priorX and tracker:IsShown(), 'passive movement drives the map arrow')
     click(plan)
     assert(guide:Origin().index == 0 and not trackerText('Floor 1  •  From checkpoint'))
+    -- Walk the estimate off the floor, then correct it without selecting
+    -- a new boss or granting credit. A plain click still does nothing.
+    do
+        local cursor, shift = GetCursorPosition, IsShiftKeyDown
+        local left, top, scale = plan.GetLeft, plan.GetTop, plan.GetEffectiveScale
+        speed = 7
+        for i = 1,100 do
+            pingX = pingX - .7/300
+            sampler.scripts.OnUpdate(sampler, .1)
+        end
+        speed = 0
+        plan.scripts.OnUpdate(plan, .2)
+        tracker.scripts.OnUpdate(tracker, .3)
+        assert(not player:IsShown() and not arrow:IsShown() and not firstDot:IsShown())
+        assert(not guide:Direction() and not guide:Distance(1,2) and trackerText(guide:CorrectionHint()))
+        assert(guide:CorrectionHint():find("Shift%-click"))
+        function plan:GetLeft() return 0 end
+        function plan:GetTop() return 580 end
+        function plan:GetEffectiveScale() return 1 end
+        function IsShiftKeyDown() return true end
+        local art, cx, cy = AzerothRouteFloorArt[389][1], .01, .01
+        function GetCursorPosition() return art[1]+art[3]*cx, 580-art[2]-art[3]*cy end
+        click(plan)
+        assert(guide:Origin().index == 0, "ignored empty space beyond walkable terrain")
+        cx,cy = .6759,.2053
+        click(plan)
+        plan.scripts.OnUpdate(plan, .2)
+        tracker.scripts.OnUpdate(tracker, .3)
+        assert(math.abs(guide:Origin().x-cx) < .001 and player:IsShown() and arrow:IsShown())
+        assert(guide:Distance(1,2) and guide:Direction())
+        checkRagefire(0)
+        GetCursorPosition, IsShiftKeyDown = cursor, shift
+        plan.GetLeft, plan.GetTop, plan.GetEffectiveScale = left, top, scale
+    end
     kill(guide.boss[5][1])
     pointerIs('Taragaman')
     checkRagefire(1)
@@ -1298,6 +1332,73 @@ do
     assert(math.abs(guide:Origin().x-.25)<.001 and math.abs(guide:Origin().y-.5)<.001)
     local _, label = guide:Direction()
     assert(label:match('^Prison and courtyard    %d+yd$') and trackerText(label))
+    -- Black Temple (#8). With Outland on the stock map, a teleport gives
+    -- us a new room but no X/Y or continuous walk from Karabor Sewers.
+    do
+        local oldRoom, oldCursor, oldMap = GetMinimapZoneText, GetCursorPosition, mapFile
+        local room = 'Karabor Sewers'
+        function GetMinimapZoneText() return room end
+        setLocation('Expansion01', 'Black Temple', 'raid', 'Black Temple')
+        SetMapZoom(3)
+        fire('PLAYER_ENTERING_WORLD')
+        local function dotsVisible()
+            for _, o in ipairs(objects) do
+                if o.parent == plan and o.layer == 'ARTWORK' and o:IsVisible() then return true end
+            end
+        end
+        local function update()
+            sampler.scripts.OnUpdate(sampler, .1)
+            plan.scripts.OnUpdate(plan, .2)
+            tracker.scripts.OnUpdate(tracker, .3)
+        end
+        local function teleport(name, fi, target)
+            room = name
+            for _ = 1, 10 do update() end
+            local here, x, y = guide:PlayerPosition()
+            assert(here == fi and guide.floor == fi and menu.textValue == name, 'lost player floor in '..name)
+            assert(not x and not y and not player:IsShown() and not dotsVisible(), 'stale route in '..name)
+            assert(guide.targetFloor == target and not guide:Distance(target, 1))
+            local bearing, detail = guide:Direction()
+            assert(not bearing and not arrow:IsShown(), 'stale bearing in '..name)
+            assert(trackerText(detail) and not detail:find('%d+yd'), 'stale tracker distance in '..name)
+            assert(detail == guide:CorrectionHint(), 'missing tracker correction hint')
+            for _, o in ipairs(objects) do
+                if o.parent == panel and o.textValue == detail and o:IsVisible() then return end
+            end
+            error('missing position correction hint on map')
+        end
+        local function checkpoint(fi, x, y)
+            local art = AzerothRouteFloorArt[564][fi]
+            function GetCursorPosition()
+                return 2 * (40 + art[1] + art[3]*x), 2 * (650 - art[2] - art[3]*y)
+            end
+            click(plan)
+            update()
+            local here, px, py = guide:PlayerPosition()
+            assert(here == fi and math.abs(px-x) < .001 and math.abs(py-y) < .001)
+            assert(player:IsShown() and dotsVisible(), 'checkpoint failed to restore dots')
+        end
+        guide:Target(6, 1)
+        assert(mapFile == 'Expansion01' and guide.floor == 1 and player:IsShown() and dotsVisible())
+        teleport('Halls of Anguish', 5, 6)
+        pointerIs('Mother Shahraz')
+        entries = {}
+        buildMenu()
+        entries[1].func()
+        update()
+        assert(guide.floor == 1 and guide:PlayerPosition() == 5 and not player:IsShown())
+        click(button('Follow player'))
+        assert(guide.floor == 5 and not dotsVisible())
+        checkpoint(5, .5641, .2366)
+        guide:Target(8, 1)
+        teleport('Chamber of Command', 7, 8)
+        teleport('Temple Summit', 8, 8)
+        pointerIs('Illidan Stormrage')
+        assert(pin('Illidan Stormrage'):IsVisible())
+        checkpoint(8, .6792, .4373)
+        assert(guide:Distance(8, 1) and guide:Direction() and arrow:IsShown())
+        GetMinimapZoneText, GetCursorPosition, mapFile = oldRoom, oldCursor, oldMap
+    end
     -- The basement route is easy to miss while standing above Jandice.
     -- Show the same action on the skull and the tracker after selection.
     do

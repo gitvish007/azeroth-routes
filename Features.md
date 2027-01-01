@@ -124,7 +124,7 @@ Descriptions reflect current behavior. Versions identify the first stable tag wi
 | navigation.position | Show the player marker using native coordinates or estimated movement from the entrance. | v3.16.0 |
 | navigation.speed | Estimate indoor movement from speed, facing and minimap displacement, including rotating minimaps. | v3.16.0 |
 | navigation.ping | Allow one silent fallback minimap ping per solo visit in Ragefire Chasm, Hellfire Ramparts and Karazhan. | v3.16.0 |
-| navigation.checkpoint | Correct an estimated position by clicking empty terrain on plans with manual checkpoints. | v3.16.0 |
+| navigation.checkpoint | Correct an estimated position on an add-on plan. Shift-click in Ragefire Chasm, Hellfire Ramparts and Karazhan. Click elsewhere. | v3.16.0 |
 | navigation.progression | Follow required encounters automatically and resume progression after optional detours. | v3.16.0 |
 | navigation.paths | Follow cyan corridor dots and use amber bearings across uncertain gaps. | v3.16.0 |
 | navigation.tracker | Show the destination, floor, distance and indoor directions on the tracker and map. | v3.16.0 |

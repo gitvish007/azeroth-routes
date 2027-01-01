@@ -77,6 +77,143 @@ local function at(w, n, fi)
     if fi then assert(fi == floor) end
 end
 
+-- Replay one short walk at every first entrance, without native X/Y.
+-- A single missing sample also invalidates the next relative baseline.
+-- Two identical readings followed by a catch-up are a different case.
+do
+    dofile(root.."FloorArt.lua")
+    dofile(root.."WrathData.lua")
+    local count = 0
+    for id, map in pairs(AzerothRouteInteriors) do
+        local f = map.floors[1]
+        local w, n = f.west-f.entry[1]*f.size, f.north-f.entry[2]*f.size
+        local angle
+        for i = 0, 15 do
+            local a, clear = i*math.pi/8, true
+            for _, d in ipairs({.7, 1.4, 2.31, 3.22}) do
+                if not AzerothRouteIndoorFloors.Walkable(id,1,w+d*math.sin(a),n+d*math.cos(a)) then clear = false end
+            end
+            if clear then angle = a; break end
+        end
+        assert(angle, map.name)
+        for _, kind in ipairs({"continuous", "missing", "delayed", "replaced"}) do
+            reset()
+            facing = angle
+            pos.Start(id, {}, native)
+            local u, v = math.sin(angle), math.cos(angle)
+            for i, d in ipairs({.7, 1.4, 2.31, 3.22}) do
+                speed = i <= 2 and 7 or 9.1
+                if i == 2 and kind == "missing" then x,y = nil,nil
+                elseif i == 2 and kind == "replaced" then x,y = -.3,.4
+                elseif kind ~= "delayed" or i == 1 or i == 4 then x,y = .12+d*u/300, .08-d*v/300 end
+                tick()
+            end
+            at(w+3.22*u, n+3.22*v, 1)
+            assert(pos.ForRoute() and pings == 0, map.name)
+        end
+        count = count+1
+    end
+    assert(count == 74)
+end
+
+-- One missing reading every two seconds used to accumulate a 30-yard
+-- error on the walk to Taragaman. Check the return trip as well.
+do
+    reset()
+    x, y = 0, 0
+    local f = AzerothRouteInteriors[389].floors[1]
+    local routing = AzerothRouteIndoorRouting
+    pos.Start(389, {}, native)
+    local startW, startN = pos.Get()
+    local w, n, step = startW, startN, 0
+    for _, target in ipairs({2, 0}) do
+        routing.Clear()
+        local route = routing.Path(389, 1, (f.west-w)/f.size, (f.north-n)/f.size, 1, target)
+        for _, leg in ipairs(route) do
+            for i = 3, #leg, 2 do
+                local dw, dn = f.west-leg[i]*f.size-w, f.north-leg[i+1]*f.size-n
+                local length = math.sqrt(dw*dw+dn*dn)
+                local count = math.ceil(length/.7)
+                for j = 1, count do
+                    facing, speed = math.atan2(dw,dn), length/(count*.1)
+                    w, n, step = w+dw/count, n+dn/count, step+1
+                    x, y = (w-startW)/300, (startN-n)/300
+                    if step%20 == 0 then x,y = nil,nil end
+                    tick()
+                    at(w,n,1)
+                    assert(pos.ForRoute())
+                end
+            end
+        end
+    end
+    at(startW,startN,1)
+    assert(step > 2000 and pings == 0)
+end
+
+-- A frozen reference can vanish or resume after the delay window. Keep
+-- the old headings exactly once, including a turn before it was lost.
+for _, lost in ipairs({true,false}) do
+    reset()
+    pos.Start(389, {}, native)
+    local w,n = pos.Get()
+    speed, x, facing = 7, x-.7/300, -math.pi/2
+    tick()
+    tick()
+    facing = 0
+    tick()
+    if lost then
+        x,y = nil,nil
+        tick()
+        at(w-1.4,n+1.4)
+    else
+        tick(2)
+        at(w-1.4,n+2.1)
+        x,y = x-.7/300,y-2.8/300
+        tick()
+        at(w-1.4,n+2.8)
+    end
+end
+
+-- A speed-only estimate can get stuck at the edge of the terrain, even
+-- though the last accepted point itself is still walkable.
+do
+    reset()
+    x,y = nil,nil
+    pos.Start(389, {}, native)
+    speed, facing = 7, -math.pi/2
+    tick(100)
+    speed = 0
+    tick()
+    assert(pos.Get() and not pos.ForRoute())
+    nativeWest,nativeNorth = pos.Get()
+    tick()
+    assert(pos.ForRoute() and not pos.CanCorrect(1))
+end
+
+-- A room label can arrive before the last stale native sample disappears.
+-- Keep the room across reload, reject a distant kill, recover on a live fix.
+do
+    reset()
+    local run = {}
+    zone = "Karabor Sewers"
+    pos.Start(564, run, native)
+    nativeWest, nativeNorth = pos.Get()
+    zone = "The Temple Summit "
+    tick()
+    at(nativeWest, nativeNorth, 1)
+    nativeWest, nativeNorth = nil,nil
+    tick()
+    assert(not pos.ForRoute() and select(3,pos.Get()) == 8)
+    pos.Start(564, run, native)
+    assert(not pos.ForRoute() and not pos.CanCorrect(1) and pos.CanCorrect(8))
+    local f = AzerothRouteInteriors[564].floors[8]
+    assert(not pos.Encounter(8, f.bosses[1]) and not pos.Trail())
+    nativeWest,nativeNorth = f.west-.6792*f.size, f.north-.4373*f.size
+    tick()
+    at(nativeWest,nativeNorth,8)
+    assert(pos.ForRoute() and not pos.CanCorrect(8))
+end
+
 -- Open the map after stepping across the projection boundary of a ledge.
 -- With no previous map frame the retained approach should still keep us
 -- on the 18-yard route instead of jumping to the 432-yard route.
@@ -122,8 +259,10 @@ for _,id in ipairs({389, 543, 532}) do
     speed = 7
     for i = 1, 100 do x = x - .7 / 300; tick() end
     at(w-70, n)
+    if id == 389 then assert(not pos.ForRoute() and not pos.Trail()) end
     for i = 1, 100 do x = x + .7 / 300; tick() end
     at(w, n)
+    assert(pos.ForRoute())
     y = y + .7 / 300
     tick()
     at(w, n-.7)
@@ -415,6 +554,38 @@ do
     place(190,39)
     assert(not travel.Current(556,190,39))
     pos.Stop()
+end
+
+-- An early room change on a measured staircase is not a teleport.
+do
+    local dir = arg[0]:match("^(.*[/\\])") or ""
+    local traces = dofile(dir.."support/calibrate.lua")(dir)[564]
+    local nodes = AzerothRouteLoadIndoorPaths(564).nodes
+    local floors = AzerothRouteInteriors[564].floors
+    for key, t in pairs(traces) do
+        for _, step in ipairs({3,-3}) do
+            reset()
+            local a,b,first,last = t[2],t[3],4,#t-2
+            if step<0 then a,b,first,last = b,a,last,first end
+            local from, to = nodes[3*a-2], nodes[3*b-2]
+            zone = floors[from].name
+            pos.Start(564, {indoor={floor=from,west=t[first],north=t[first+1]}}, native)
+            for k=first+step,last,step do
+                local u,v = t[k]-t[k-step],t[k+1]-t[k-step+1]
+                local distance = math.sqrt(u*u+v*v)
+                local count = math.ceil(distance/.7)
+                for j=1,count do
+                    speed,facing = distance/(count*.1),math.atan2(u,v)
+                    x,y = x+u/(300*count),y-v/(300*count)
+                    if (k-first-step+j*step/count)/(last-first) >= .9 then zone = floors[to].name end
+                    tick()
+                    assert(pos.ForRoute(), "Lost stair "..key.." from "..from)
+                end
+            end
+            assert(select(3,pos.Get()) == to, "Missed landing "..key.." from "..from)
+            at(t[last],t[last+1])
+        end
+    end
 end
 
 -- With no native or minimap position, supply only a heading and speed

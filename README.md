@@ -107,7 +107,11 @@ The guide covers 74 instances across 163 floors and wings. All 16 Wrath dungeons
 - **Go back on the add-on plan.** Right-click empty map space to step back one floor in the dropdown order. From the first floor or **Main Floor**, you’ll return to the underlying world map. This also works in previews and keeps your destination and progress.
 - **Reset run** on the add-on plan restarts guidance before your first boss defeat. A confirmed or restored defeat disables the button. A UI reload preserves your marks.
 
-The arrow follows native coordinates when available. Otherwise the add-on estimates movement from the entrance using minimap offsets, speed and facing. Stacked floors, teleports, deaths and late entry can affect alignment. Outside Ragefire Chasm, Hellfire Ramparts and Karazhan, clicking empty map terrain can correct an estimate. In those three instances only, the add-on can send one fallback minimap ping per solo visit and suppress its sound in the stock UI. It never sends an automatic ping while grouped. Minimap rotation, zoom and ordinary player pings stay unchanged.
+The arrow follows native coordinates when available. Otherwise the add-on estimates movement from minimap offsets, speed and facing. After a teleport, a room name can identify the floor even when your precise location is unknown. In Black Temple, for example, the map can show **Halls of Anguish** while the tracker names **Mother Shahraz** as your destination.
+
+If the guide loses your position, it pauses the marker, dots, bearing and yardage. Choose **Follow player** if you were browsing. Click empty walkable terrain where you are standing on the add-on plan to resume. In **Ragefire Chasm**, **Hellfire Ramparts** and **Karazhan**, use **Shift-click** instead. You can also correct a drifting marker this way without resetting the run. On a built-in Wrath map, return to your current floor for live coordinates.
+
+Only Ragefire Chasm, Hellfire Ramparts and Karazhan can send one fallback minimap ping per solo visit and suppress its sound in the stock UI. The add-on never sends an automatic ping while grouped. Minimap rotation, zoom and ordinary player pings stay unchanged.
 
 ## Classic raids
 

@@ -8,6 +8,15 @@ dofile(root .. 'IndoorPaths.lua')
 local floors = AzerothRouteIndoorFloors
 local atlas = AzerothRouteInteriors
 
+-- Recognize exact local room names only. Browsing a floor, a generic
+-- instance label or a similarly named room elsewhere cannot locate us.
+assert(floors.Room(564, "Karabor Sewers", "The Halls of Anguish") == 5)
+assert(floors.Room(564, " Temple Summit ", "Black Temple") == 8)
+assert(floors.Room(230, "", "The Grim Guzzler") == 4)
+assert(not floors.Room(564, "Temple", "The Grim Guzzler"))
+assert(not floors.Room(43, "Wailing Caverns", ""))
+assert(not floors.Room(532, "The Broken Stair", ""))
+
 local function point(f, x, y)
     return f.west - x * f.size, f.north - y * f.size
 end

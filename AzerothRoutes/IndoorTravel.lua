@@ -145,8 +145,13 @@ function travel.Step(fi, w, n)
     return active and fi
 end
 
-function travel.Current(id,w,n)
-    if active and id==mapID and abs(w-west)<.05 and abs(n-north)<.05 then return active end
+function travel.Current(id,w,n,room)
+    if not active or id~=mapID or abs(w-west)>=.05 or abs(n-north)>=.05 then return end
+    if not room then return active end
+    -- Several passages can still match the same approach before a fork.
+    for _,lane in ipairs(lanes) do
+        if lane.match and (lane.fa==room or lane.fb==room) then return lane end
+    end
 end
 
 -- Several traces can share their first bend. Choose the continuation

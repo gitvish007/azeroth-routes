@@ -112,9 +112,10 @@ end
 
 function guide:PlayerPosition()
     if not run then return end
-    local west, north, fi = position.Get()
+    local west, north, fi = position.ForRoute()
     local floor = self.map.floors[fi]
     if not floor then return end
+    if not west then return fi end
     return fi, (floor.west - west) / floor.size, (floor.north - north) / floor.size,
            GetPlayerFacing and GetPlayerFacing()
 end
@@ -439,10 +440,19 @@ function guide:TargetEntrance(fi)
     refresh(true)
 end
 
+function guide:CanCheckpoint()
+    if not run or not position.CanCorrect(self.floor) then return false end
+    return not self:Automatic() or (IsShiftKeyDown and IsShiftKeyDown())
+end
+
 function guide:Checkpoint(x, y)
-    if not run or self:Automatic() or x < 0 or x > 1 or y < 0 or y > 1 then return end
+    if not self:CanCheckpoint() or x < 0 or x > 1 or y < 0 or y > 1 then return end
+    local f = self.map.floors[self.floor]
+    if (self:Automatic() or not position.ForRoute())
+       and not AzerothRouteIndoorFloors.Walkable(self.id, self.floor, f.west-x*f.size, f.north-y*f.size) then return end
     run.origin = {floor = self.floor, x = x, y = y}
     position.Anchor(run.origin)
+    AzerothRouteIndoorRouting.Clear()
     refresh(false)
 end
 
@@ -594,7 +604,7 @@ end
 -- A nil result means we have no evidence about the selected boss.
 -- A live target outside the short range can contradict an apparent arrival.
 function guide:TargetInRange(fi, x, y)
-    if not run or not self.boss or not self.boss.levels or fi ~= self.targetFloor
+    if not x or not y or not run or not self.boss or not self.boss.levels or fi ~= self.targetFloor
        or not UnitGUID or not UnitIsDead or not CheckInteractDistance then return end
     local info = encounters[encounterID(UnitGUID("target"))]
     if not info or info.boss ~= self.boss then return end
@@ -627,7 +637,7 @@ local function measure(targetFloor, index)
         x, y = boss[3], boss[4]
         levels = boss.levels
     end
-    local west, north, fi = position.Get()
+    local west, north, fi = position.ForRoute()
     if not west or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return end
     local nativeWest, nativeNorth = livePosition()
     if nativeWest then west, north = nativeWest, nativeNorth end
@@ -667,9 +677,16 @@ function guide:Distance(fi, bi)
     return (measure(fi, bi))
 end
 
+function guide:CorrectionHint()
+    if self.map.wrath then return "Open the map on your current floor." end
+    return self:Automatic() and "Shift-click your position on the map." or "Click your position on the map."
+end
+
 function guide:Direction()
     if not run or not self.targetFloor then return nil, "Open the map to review this run." end
     if self.exit and not self.exit.anchor then return nil, self.exit.hint end
+    local west, _, fi = position.ForRoute()
+    if fi and not west then return nil, self:CorrectionHint() end
     local yards, east, south, distance, level = measure(self.targetFloor, self.targetIndex)
     if level == "Check level" then return nil, AzerothRouteIndoorRouting.levelWarning end
     local label = level or self:FloorLabel(self.targetFloor)

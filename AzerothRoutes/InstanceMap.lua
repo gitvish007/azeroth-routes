@@ -407,6 +407,7 @@ local function drawRoute(fi, x, y, inRange)
     elseif destination and fi == guide.targetFloor and not visibleFloor(fi) then
         status:SetText(destination.name .. " on " .. guide:FloorLabel(fi))
     elseif fi and not visibleFloor(fi) then status:SetText("Player on " .. guide:FloorLabel(fi))
+    elseif fi and not x then status:SetText(guide:CorrectionHint())
     elseif not guide.targetFloor then status:SetText("No required bosses left on this route.")
     elseif path and path.stairs == 2 then status:SetText("Climb the stairs to the Grand Ballroom")
     elseif path and path.stairs == 1 then status:SetText("Go down the stairs to the Gatehouse")
@@ -568,7 +569,8 @@ local function updatePlayer(_, elapsed)
     if fi ~= lastFloor or (fi and lastDraw >= .15) then
         -- Targeting a nearby boss can change the cue while standing still.
         local inRange = guide:TargetInRange(fi, x, y)
-        if fi ~= lastFloor or inRange ~= lastInRange or ((x-lastX)^2 + (y-lastY)^2)*side^2 >= .45^2 then
+        if fi ~= lastFloor or inRange ~= lastInRange or (x == nil) ~= (lastX == nil)
+           or (x and ((x-lastX)^2 + (y-lastY)^2)*side^2 >= .45^2) then
             drawRoute(fi, x, y, inRange)
         else lastDraw = 0 end
     end
@@ -685,7 +687,7 @@ local function build()
     plan:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     plan:SetScript("OnClick", function(self, button)
         if button == "RightButton" then previousFloor(); return end
-        if preview or guide:Automatic() then return end
+        if preview or not guide:CanCheckpoint() then return end
         local x, y = GetCursorPosition()
         local scale = self:GetEffectiveScale()
         guide:Checkpoint(unproject(x / scale - self:GetLeft(), self:GetTop() - y / scale))

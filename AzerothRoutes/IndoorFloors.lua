@@ -19,15 +19,15 @@ local rooms = {
 -- A footprint check can touch several floors on a staircase. Reuse the
 -- decoded rows for this visit, never a grid of cells for every dungeon.
 local terrain = AzerothRouteIndoorTerrain
-local current, grids, transitions
+local current, grids, transitions, roomNames
 
 function floors.Clear()
-    current, grids, transitions = nil, nil, nil
+    current, grids, transitions, roomNames = nil, nil, nil, nil
 end
 
 local function selectMap(id)
     if current ~= id then
-        current, grids, transitions = id, {}, nil
+        current, grids, transitions, roomNames = id, {}, nil, nil
     end
 end
 
@@ -95,10 +95,32 @@ function floors.ClearBearing(id, fi, x, y, tx, ty)
     return true
 end
 
-local function roomFloor(label)
+local function roomName(label)
     if label and label ~= "" then
-        return rooms[label:lower():gsub("^the ", ""):gsub("%s+$", "")]
+        return (label:lower():gsub("^%s+", ""):gsub("^the ", ""):gsub("%s+$", ""))
     end
+end
+
+-- A room identifies a plan, never an X/Y or the selected destination.
+-- Use unique, complete plan names only within this instance. The instance
+-- name itself may appear everywhere. Keep Wrath's native floor mapping.
+function floors.Room(id, subzone, minimapZone)
+    local map = AzerothRouteInteriors[id]
+    if not map or map.wrath or #map.floors < 2 then return end
+    selectMap(id)
+    if not roomNames then
+        roomNames = {}
+        for i, f in ipairs(map.floors) do
+            local name = roomName(f.name)
+            if name and name ~= roomName(map.name) then
+                roomNames[name] = roomNames[name] == nil and i or false
+            end
+        end
+        if id == 532 then
+            for name, i in pairs(rooms) do roomNames[name] = i end
+        end
+    end
+    return roomNames[roomName(minimapZone)] or roomNames[roomName(subzone)] or nil
 end
 
 -- Floors are named in encounter order. A staircase can skip a number,
@@ -141,12 +163,10 @@ function floors.Connected(id, a, b)
 end
 
 local function roomHint(id, west, north, subzone, minimapZone)
-    if id == 532 then
-        -- The minimap can have the new room while the subzone still
-        -- names the previous one. Only trust labels near mapped terrain.
-        local hint = roomFloor(minimapZone)
-        if hint and floors.Walkable(id, hint, west, north) then return hint end
-        local other = roomFloor(subzone)
+    local hint = floors.Room(id, subzone, minimapZone)
+    if hint and floors.Walkable(id, hint, west, north) then return hint end
+    if hint and subzone and minimapZone then
+        local other = floors.Room(id, subzone)
         if other and other ~= hint and floors.Walkable(id, other, west, north) then return other end
     end
 end

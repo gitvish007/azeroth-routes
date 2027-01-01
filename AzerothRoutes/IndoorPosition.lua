@@ -129,26 +129,60 @@ local function displacement(s, facing, travel, maxStep)
     return dx * scale, dy * scale, true
 end
 
-local function updateFloor(s, forced)
+local function updateFloor(s)
     local p = s.saved
     local zone = GetSubZoneText and GetSubZoneText() or ""
     local mini = GetMinimapZoneText and GetMinimapZoneText() or ""
-    if not forced and p.west == s.lastWest and p.north == s.lastNorth and s.zone == zone and s.mini == mini then return end
+    local changed = s.zone ~= zone or s.mini ~= mini
+    if not changed and p.west == s.lastWest and p.north == s.lastNorth then return end
     s.zone, s.mini, s.lastWest, s.lastNorth = zone, mini, p.west, p.north
-    p.floor = floors.Resolve(s.id, p.west, p.north, p.floor, zone, mini, transitions) or p.floor
+    if not p.floorOnly then
+        p.floor = floors.Resolve(s.id, p.west, p.north, p.floor, zone, mini, transitions) or p.floor
+    end
+    if changed and not s.live then
+        local room = floors.Room(s.id, zone, mini)
+        -- Step the current sample before consulting Current. A room name
+        -- can change while the player is still on a surveyed staircase.
+        -- Movement offsets cannot reconstruct an unobserved teleport.
+        -- Never project sewer coordinates onto a different floor, or
+        -- assume that a raid member's kill locates this player.
+        if room and room ~= p.floor and not floors.Walkable(s.id, room, p.west, p.north)
+           and not (p.west and transitions.Current(s.id, p.west, p.north, room)) then
+            transitions.Reset()
+            p.floor, p.floorOnly, p.west, p.north = room, true, nil, nil
+            s.x, s.trail, s.measured, s.reliable, s.offMap = nil, nil, false, false, nil
+        end
+    end
 end
 
 local function estimate(s, distance, facing)
-    if not facing or distance <= 0 then return end
+    if distance <= 0 then return end
+    s.reliable = false
+    if not facing then s.blocked = true; return end
     local p = s.saved
     local w, n = p.west + math.sin(facing)*distance, p.north + math.cos(facing)*distance
     local fi = floors.Resolve(s.id, w, n, p.floor, s.zone, s.mini, transitions) or p.floor
     if floors.Walkable(s.id, fi, w, n) or transitions.Current(s.id,w,n) then
         p.west, p.north, p.floor = w, n, fi
+        s.blocked = nil
     else
         transitions.Reset()
+        s.blocked = true
     end
     s.drift = s.drift + distance
+end
+
+-- A delayed minimap reading can cover several samples. Keep the short
+-- debounce window's headings in case the reference disappears instead.
+-- A real delta consumes the whole window without adding the estimates.
+local function finishPending(s, useEstimates)
+    if not s.pending then return end
+    local steps = s.steps
+    for i = 1, #steps, 2 do
+        if useEstimates then estimate(s, steps[i], steps[i+1]) end
+        steps[i], steps[i+1] = nil, nil
+    end
+    s.pending = nil
 end
 
 -- Remember a short approach even when the map is closed. The map can
@@ -179,6 +213,7 @@ end
 
 local function sample(s, dt)
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
+        finishPending(s, false)
         s.trail = nil
         s.x, s.dead, s.reliable = nil, true, false
         return
@@ -192,14 +227,26 @@ local function sample(s, dt)
     local limit = math.max(1, (math.max(speed, s.speed) + 3) * dt * 1.6)
     s.speed = speed
     local dx, dy, valid
-    if s.canRead then dx, dy, valid = displacement(s, facing, travel, limit) end
+    local pending = s.pending or 0
+    if s.canRead then dx, dy, valid = displacement(s, facing, travel + pending, limit + pending) end
 
-    if finite(w) and finite(n) then
-        p.west, p.north = w, n
+    local live = finite(w) and finite(n)
+    if s.live and not live then s.zone = nil end
+    s.live = live
+    if s.live then
+        finishPending(s, false)
+        p.west, p.north, p.floorOnly = w, n, nil
+        s.blocked = nil
         s.reliable, s.drift, s.stale, s.missing = true, 0, 0, 0
+    elseif p.floorOnly then
+        finishPending(s, false)
+        updateFloor(s)
+        return
     elseif dx and (math.abs(dx) + math.abs(dy) > .001) then
         -- A real displacement also covers strafing and backwards motion.
+        finishPending(s, false)
         p.west, p.north = p.west + dx, p.north - dy
+        s.blocked = nil
         s.measured, s.reliable = true, s.drift < 4
         s.stale, s.missing = 0, 0
     else
@@ -208,12 +255,25 @@ local function sample(s, dt)
         s.missing = valid and 0 or s.missing + dt
         if travel > 0 then
             s.stale = s.stale + dt
-            if not s.measured or s.stale > .35 then
+            -- Only debounce a continuous, stationary reference. A lost
+            -- sample and the next baseline cannot be recovered by a later
+            -- delta, even if movement resumes within the debounce window.
+            if dx and s.measured and s.stale <= .35 then
+                s.steps = s.steps or {}
+                local i = #s.steps
+                s.steps[i+1], s.steps[i+2] = travel, facing or false
+                s.pending = pending + travel
+            else
+                -- Once the window expires, start afresh so a late
+                -- catch-up delta cannot count the same steps twice.
+                if s.pending and dx then s.x = nil end
+                finishPending(s, true)
                 estimate(s, travel, facing)
-                s.reliable = false
             end
         else
+            finishPending(s, true)
             s.stale = 0
+            if not s.offMap or s.offMap < .5 then s.blocked = nil end
         end
         if s.canRead and not p.sent and s.age >= .5 and (s.stale >= .35 or s.missing >= 1) then
             centerPing(s)
@@ -238,6 +298,19 @@ local function sample(s, dt)
         p.floor = nativeFloor
     else
         updateFloor(s)
+    end
+    if p.floorOnly then finishPending(s, false); return end
+    -- Keep sampling across short gaps and surveyed stairs. Stop routing
+    -- from a persistently unmapped estimate or a stuck fallback at a wall.
+    if s.live or (not s.blocked and (transitions.Current(s.id, p.west, p.north)
+            or floors.Walkable(s.id, p.floor, p.west, p.north))) then
+        s.offMap = nil
+    else
+        s.offMap = (s.offMap or 0) + dt
+        if s.offMap >= .5 then
+            s.trail, s.reliable = nil, false
+            return
+        end
     end
     remember(s)
 end
@@ -269,6 +342,7 @@ local function onEvent(_, event, who, x, y)
     -- A party ping changes the reference, not the player's location.
     s.x, s.stale, s.missing = nil, 0, 0
     if event == "PLAYER_DEAD" then
+        finishPending(s, false)
         transitions.Reset()
         s.trail = nil
         s.dead, s.reliable = true, false
@@ -298,7 +372,8 @@ function position.Start(id, run, native)
     if not floors.Supported(id) then return end
     transitions.Start(id)
     local p = run.indoor
-    if type(p) ~= "table" or not finite(p.west) or not finite(p.north) or not AzerothRouteInteriors[id].floors[p.floor] then
+    if type(p) ~= "table" or not AzerothRouteInteriors[id].floors[p.floor]
+       or (not p.floorOnly and (not finite(p.west) or not finite(p.north))) then
         local origin = run.origin
         local fi = origin and origin.floor or 1
         local f = AzerothRouteInteriors[id].floors[fi]
@@ -326,13 +401,14 @@ end
 -- sets a checkpoint. A boss checklist edit never calls this function.
 function position.Anchor(origin)
     local s = active
-    if not s or not origin or position.Pilot(s.id) then return end
+    if not s or not origin then return end
+    finishPending(s, false)
     transitions.Reset()
     local f, p = AzerothRouteInteriors[s.id].floors[origin.floor], s.saved
-    p.floor = origin.floor
+    p.floor, p.floorOnly = origin.floor, nil
     p.west, p.north = f.west - origin.x*f.size, f.north - origin.y*f.size
-    s.trail = nil
-    s.x, s.reliable, s.drift = nil, false, 0
+    s.trail, s.offMap, s.blocked, s.lastWest, s.lastNorth = nil, nil, nil, nil, nil
+    s.x, s.reliable, s.drift, s.measured, s.stale = nil, false, 0, false, 0
 end
 
 function position.Get()
@@ -341,11 +417,26 @@ function position.Get()
     return p.west, p.north, p.floor, active.reliable
 end
 
+-- A raw offset can still be useful to the sampler after the displayed
+-- position has become unsafe to route from.
+function position.ForRoute()
+    if active and not active.dead and active.offMap and active.offMap >= .5 then
+        return nil, nil, active.saved.floor
+    end
+    return position.Get()
+end
+
+function position.CanCorrect(fi)
+    if not active or active.dead or active.live then return false end
+    local room = floors.Room(active.id, active.zone, active.mini)
+    return not room or room == fi
+end
+
 -- Only a combat-confirmed nearby encounter can correct a fallback estimate.
 -- Selecting a skull or witnessing a distant party kill must not move the player.
 function position.Encounter(fi, boss)
     local s = active
-    if not s or s.dead or s.reliable then return end
+    if not s or s.dead or s.reliable or s.saved.floorOnly or s.offMap then return end
     local f, p = AzerothRouteInteriors[s.id].floors[fi], s.saved
     local w, n = f.west - boss[3]*f.size, f.north - boss[4]*f.size
     if (p.west-w)^2 + (p.north-n)^2 > 35^2 then return end
