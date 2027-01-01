@@ -17,8 +17,10 @@ IndoorTerrain.lua
 IndoorFloors.lua
 TransitionData.lua
 IndoorTravel.lua
-IndoorPosition.lua
 IndoorPaths.lua
+IndoorRecovery.lua
+IndoorPosition.lua
+IndoorMotion.lua
 IndoorRouting.lua
 FloorArt.lua
 WrathData.lua

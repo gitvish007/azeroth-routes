@@ -4,6 +4,7 @@ local position = {}
 AzerothRouteIndoorPosition = position
 local floors = AzerothRouteIndoorFloors
 local transitions = AzerothRouteIndoorTravel
+local recovery = AzerothRouteIndoorRecovery
 local active, driver, guard
 local events = {"MINIMAP_PING", "MINIMAP_UPDATE_ZOOM", "PLAYER_DEAD"}
 local function finite(x)
@@ -74,11 +75,23 @@ local function diameter(s, z, delta, travel)
     local oz = tonumber(GetCVar("minimapZoom") or "")
     if iz ~= oz and (z == iz or z == oz) then
         s.outdoors = z == oz
-    elseif travel > 0.1 and delta > 0 then
+        s.votes = 0
+    elseif travel > 0.1 and delta > 0 and not s.pending and not s.jump and not s.suspect
+       and not s.speedChanged then
         local ratio = travel / delta
-        if ratio > inner * .8 and ratio < outer * 1.18 then
-            s.outdoors = math.abs(ratio - outer) < math.abs(ratio - inner)
+        -- A speed aura can update a tick ahead of the minimap. Only
+        -- change an established scale after three consistent readings.
+        local outerMatch = math.abs(ratio/outer-1) < .1
+        if outerMatch or math.abs(ratio/inner-1) < .1 then
+            s.votes = (s.votes or 0)+1
+            if s.outdoors == nil or s.outdoors == outerMatch or s.votes >= 3 then
+                s.outdoors, s.votes = outerMatch, 0
+            end
+        else
+            s.votes = 0
         end
+    else
+        s.votes = 0
     end
     return s.outdoors and outer or inner
 end
@@ -125,8 +138,57 @@ local function displacement(s, facing, travel, maxStep)
     end
     local length = math.sqrt(dx*dx + dy*dy)
     local scale = diameter(s, zoom, length, travel)
-    if length * scale > maxStep then return nil, nil, true end
-    return dx * scale, dy * scale, true
+    return dx * scale, dy * scale, true, length * scale
+end
+
+local function resetTrack(s, keepReference)
+    transitions.Reset()
+    if AzerothRouteIndoorRouting then AzerothRouteIndoorRouting.Clear() end
+    if not keepReference then s.x = nil end
+    s.pending, s.steps, s.trail, s.blocked, s.offMap = nil, nil, nil, nil, nil
+    s.search, s.landing, s.jump, s.suspect = nil, nil, nil, nil
+    s.expected = nil
+    s.estimatedWindow, s.goodW, s.goodN, s.goodFloor = nil, nil, nil, nil
+    s.lastWest, s.lastNorth, s.measured, s.reliable = nil, nil, false, false
+    s.stale, s.missing, s.drift, s.votes = 0, 0, 0, 0
+end
+
+local function locate(s, fi, keepReference, w, n, radius)
+    resetTrack(s, keepReference)
+    local p = s.saved
+    if #AzerothRouteInteriors[s.id].floors == 1 then fi = 1 end
+    -- The last floor is useful for browsing only. With no room cue,
+    -- search every floor, including when the saved visit had a marker.
+    p.floor, p.floorOnly, p.west, p.north = fi or p.floor, true, nil, nil
+    if recovery then s.search = recovery.New(s.id, fi, w, n, radius) end
+end
+
+local function place(s, fi, w, n, trusted, keepReference)
+    resetTrack(s, keepReference)
+    local p = s.saved
+    p.floor, p.west, p.north, p.floorOnly = fi, w, n, nil
+    s.reliable = trusted
+end
+
+local function searchStep(s, dw, dn, measured)
+    local landing = s.landing
+    if landing then
+        landing.w, landing.n = landing.w+dw, landing.n+dn
+        landing.distance = landing.distance + math.sqrt(dw*dw+dn*dn)
+        if not measured then landing.drift = landing.drift + math.sqrt(dw*dw+dn*dn) end
+        if landing.distance > 60 or landing.drift > 3 then
+            s.landing = nil
+        elseif floors.Walkable(s.id, landing.fi, landing.w, landing.n) then
+            place(s, landing.fi, landing.w, landing.n, true, true)
+            return true
+        end
+    end
+    if not s.search then return end
+    local w, n, fi = recovery.Step(s.search, dw, dn, measured)
+    if w then
+        place(s, fi, w, n, measured, true)
+        return true
+    end
 end
 
 local function updateFloor(s)
@@ -146,11 +208,11 @@ local function updateFloor(s)
         -- Movement offsets cannot reconstruct an unobserved teleport.
         -- Never project sewer coordinates onto a different floor, or
         -- assume that a raid member's kill locates this player.
-        if room and room ~= p.floor and not floors.Walkable(s.id, room, p.west, p.north)
+        if p.floorOnly and room and (not s.search or room ~= s.search.fi) then
+            locate(s, room, true)
+        elseif room and room ~= p.floor and not floors.Walkable(s.id, room, p.west, p.north)
            and not (p.west and transitions.Current(s.id, p.west, p.north, room)) then
-            transitions.Reset()
-            p.floor, p.floorOnly, p.west, p.north = room, true, nil, nil
-            s.x, s.trail, s.measured, s.reliable, s.offMap = nil, nil, false, false, nil
+            locate(s, room)
         end
     end
 end
@@ -160,7 +222,10 @@ local function estimate(s, distance, facing)
     s.reliable = false
     if not facing then s.blocked = true; return end
     local p = s.saved
-    local w, n = p.west + math.sin(facing)*distance, p.north + math.cos(facing)*distance
+    local dw, dn = math.sin(facing)*distance, math.cos(facing)*distance
+    if p.floorOnly then return searchStep(s, dw, dn, false) end
+    if s.search and searchStep(s, dw, dn, false) then return end
+    local w, n = p.west + dw, p.north + dn
     local fi = floors.Resolve(s.id, w, n, p.floor, s.zone, s.mini, transitions) or p.floor
     if floors.Walkable(s.id, fi, w, n) or transitions.Current(s.id,w,n) then
         p.west, p.north, p.floor = w, n, fi
@@ -211,12 +276,149 @@ function position.Trail()
     return active and active.trail
 end
 
+-- spell_target_position, AzerothCore 7c830e60. Map, plan, west, north.
+-- Only an observed cast on this player can identify a destination.
+local landings = {
+    [41566] = {564, 5, 200.3, 702.22},
+    [41570] = {564, 7, 305.982, 603.42},
+    [64014] = {603, 1, -92.602, -706.122},
+    [64024] = {603, 3, -23.963, 2086.28},
+    [64025] = {603, 4, 2569.11, 2518.22},
+    [64028] = {603, 1, -12.324, 553.233},
+    [64029] = {603, 5, -24.884, 1859.72},
+    [64030] = {603, 2, -24.246, 1498.09},
+    [64031] = {603, 1, -11.463, 926.292},
+    [64032] = {603, 1, -35.38, 131.248},
+    [65042] = {603, 5, -11.46, 1854.8},
+    [70781] = {631, 1, 2211.47, -17.0711},
+    [70856] = {631, 1, 2211.47, -503.593},
+    [70857] = {631, 2, 2211.47, -615.146},
+    [70858] = {631, 3, 2211.29, -549.073},
+    [70859] = {631, 4, 2769.32, 4199.48},
+    [70860] = {631, 8, -2124.49, 529.302},
+    [70861] = {631, 7, 2565.75, 4356.58},
+}
+
+local function leaveOrigin(s)
+    -- A map update can arrive after the spell event. Do not immediately
+    -- overwrite the destination with a cached native source position.
+    if s.live then s.oldW, s.oldN = s.saved.west, s.saved.north end
+    s.live = false
+end
+
+local function expectedMove(s, w, n)
+    if s.saved.west and not s.suspect and not s.offMap then
+        return {dx=w-s.saved.west, dy=s.saved.north-n, expires=s.age+.5}
+    end
+end
+
+function position.Teleport(spell)
+    local s, to = active, landings[spell]
+    if not s or s.dead or not to or s.id ~= to[1] then return end
+    leaveOrigin(s)
+    local fi, w, n = to[2], to[3], to[4]
+    local expected = expectedMove(s, w, n)
+    if floors.Walkable(s.id, fi, w, n) then
+        place(s, fi, w, n, true)
+    else
+        -- Black Temple's pads lie beyond the cropped floor plans.
+        -- Carry the reference invisibly until it reaches surveyed ground.
+        locate(s, fi)
+        s.landing = {fi=fi, w=w, n=n, distance=0, drift=0}
+    end
+    s.expected = expected
+    return true
+end
+
+local function acceptJump(s, dx, dy)
+    local p, j = s.saved, s.jump
+    local distance = math.sqrt(dx*dx+dy*dy)
+    if distance < 1 or distance > j.range+2 or not p.west or s.offMap then return end
+    if j.kind == "blink" or j.kind == "back" then
+        if not j.facing then return end
+        local forward = dx*math.sin(j.facing)-dy*math.cos(j.facing)
+        if (j.kind == "back" and -forward or forward) < .7*distance then return end
+    end
+    local w, n = p.west+dx, p.north-dy
+    if not floors.Walkable(s.id, p.floor, w, n) then return end
+    place(s, p.floor, w, n, s.reliable, true)
+    s.measured = true
+    return true
+end
+
+local function uncertainJump(s, keepReference)
+    local p, j = s.saved, s.jump
+    -- A bounded move can restrict the search around a known origin.
+    -- A summon or unexplained displacement has no such bound.
+    if j and j.range and p.west and not s.offMap then
+        locate(s, floors.Room(s.id, s.zone, s.mini), keepReference, p.west, p.north, j.range+5)
+    else
+        locate(s, floors.Room(s.id, s.zone, s.mini), keepReference)
+    end
+end
+
+function position.Jump(kind, range, w, n, fi)
+    local s = active
+    if not s or s.dead then return end
+    leaveOrigin(s)
+    if kind == "summon" then
+        locate(s)
+    elseif kind == "circle" and fi and floors.Walkable(s.id, fi, w, n) then
+        local expected = expectedMove(s, w, n)
+        place(s, fi, w, n, true)
+        s.expected = expected
+    else
+        s.expected = nil
+        s.jump = {kind=kind, range=range, facing=face(), age=0, dx=0, dy=0}
+        local last = s.suspect
+        if last then
+            if not acceptJump(s, last.dx, last.dy) then uncertainJump(s, true) end
+        elseif not s.x then
+            uncertainJump(s)
+        end
+    end
+end
+
+function position.Landmark(fi, w, n, radius)
+    local s = active
+    if not s or s.dead or not s.search or (s.search.fi and s.search.fi ~= fi) then return end
+    if not s.search.fi then locate(s, fi, true) end
+    recovery.Narrow(s.search, w, n, radius)
+end
+
+local function died(s)
+    if s.dead then return end
+    if AzerothRouteIndoorMotion then AzerothRouteIndoorMotion.Died() end
+    s.live, s.oldW, s.oldN = false, nil, nil
+    locate(s)
+    s.dead, s.zone = true, nil
+    restore(guard)
+end
+
+-- A valid map projection can still overlap several plans. Without a
+-- measured approach, a saved floor is not a tie breaker. Wait for a
+-- room, a unique footprint, or a match from the trail.
+local function coldPlan(id, w, n, plans)
+    if type(plans) == "number" then
+        if floors.Walkable(id, plans, w, n) then return plans end
+        return
+    end
+    local room = floors.Room(id, GetSubZoneText and GetSubZoneText(), GetMinimapZoneText and GetMinimapZoneText())
+    if room and floors.Walkable(id, room, w, n) then return room end
+    local found
+    for i=1, plans and #plans or #AzerothRouteInteriors[id].floors do
+        local fi = plans and plans[i] or i
+        if floors.Walkable(id, fi, w, n) then
+            if found then return end
+            found = fi
+        end
+    end
+    return found
+end
+
 local function sample(s, dt)
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
-        finishPending(s, false)
-        s.trail = nil
-        s.x, s.dead, s.reliable = nil, true, false
-        return
+        return died(s)
     end
     s.dead = false
     local p, facing = s.saved, face()
@@ -225,29 +427,90 @@ local function sample(s, dt)
     if not finite(speed) or speed < 0 then speed = 0 end
     local travel = speed * math.min(dt, .25)
     local limit = math.max(1, (math.max(speed, s.speed) + 3) * dt * 1.6)
+    s.speedChanged = s.speed > 0 and math.abs(s.speed-speed) > .1
     s.speed = speed
-    local dx, dy, valid
+    local dx, dy, valid, length
     local pending = s.pending or 0
-    if s.canRead then dx, dy, valid = displacement(s, facing, travel + pending, limit + pending) end
+    if s.canRead then dx, dy, valid, length = displacement(s, facing, travel + pending, limit + pending) end
 
     local live = finite(w) and finite(n)
+    if live and s.oldW then
+        if w == s.oldW and n == s.oldN then
+            live, nativeFloor = false, nil
+        else
+            s.oldW, s.oldN = nil, nil
+        end
+    end
+    if live and (p.floorOnly or s.jump or s.suspect or s.offMap) then
+        nativeFloor = coldPlan(s.id, w, n, nativeFloor)
+        live = nativeFloor ~= nil
+    end
     if s.live and not live then s.zone = nil end
     s.live = live
+    -- A known teleport can be reported before the minimap catches up.
+    -- Consume the source-to-pad offset once, only if it agrees with the
+    -- observed spell. The destination already accounts for this move.
+    local expected = s.expected
+    if expected and (live or s.age > expected.expires) then
+        s.expected = nil
+    elseif expected and length and length > limit+pending
+       and (dx-expected.dx)^2 + (dy-expected.dy)^2 <= 5^2 then
+        s.expected, dx, dy, length, travel = nil, nil, nil, nil, 0
+    end
+    if not live then
+        if s.jump then
+            local j = s.jump
+            j.age = j.age + dt
+            if not dx then
+                -- A change of reference during a spell breaks the link
+                -- between the pre-cast location and later movement.
+                uncertainJump(s, true)
+            else
+                j.dx, j.dy = j.dx+dx, j.dy+dy
+                -- A charge or pull may span several ordinary readings.
+                if length <= limit+pending and j.age < .45 then return end
+                if (j.dx*j.dx+j.dy*j.dy < 4^2 and length <= limit+pending)
+                   or not acceptJump(s, j.dx, j.dy) then uncertainJump(s, true) end
+            end
+            dx, dy, pending = nil, nil, 0
+            travel = 0
+        elseif s.suspect then
+            local old = s.suspect
+            s.suspect = nil
+            -- One corrupt sample followed by a return to the original
+            -- reference is recoverable. A permanent offset is not.
+            if dx and (dx+old.dx)^2+(dy+old.dy)^2 <= (old.limit+limit+pending)^2 then
+                dx, dy = dx+old.dx, dy+old.dy
+            else
+                uncertainJump(s, true)
+                pending = 0
+                if length and length > limit then dx, dy = nil, nil end
+            end
+        elseif length and length > limit+pending and s.estimatedWindow and length <= limit+s.estimatedWindow then
+            -- The reference caught up just after we already counted the
+            -- frozen interval. Keep only this tick's estimate.
+            dx, dy = nil, nil
+        elseif length and length > limit+pending then
+            s.suspect = {dx=dx, dy=dy, limit=limit}
+            return
+        end
+    end
+    s.estimatedWindow = nil
     if s.live then
+        if p.floorOnly or s.jump or s.suspect or s.offMap then resetTrack(s, true) end
         finishPending(s, false)
         p.west, p.north, p.floorOnly = w, n, nil
         s.blocked = nil
         s.reliable, s.drift, s.stale, s.missing = true, 0, 0, 0
-    elseif p.floorOnly then
-        finishPending(s, false)
-        updateFloor(s)
-        return
     elseif dx and (math.abs(dx) + math.abs(dy) > .001) then
         -- A real displacement also covers strafing and backwards motion.
         finishPending(s, false)
-        p.west, p.north = p.west + dx, p.north - dy
+        local matched = s.search and searchStep(s, dx, -dy, true)
+        if not p.floorOnly and not matched then
+            p.west, p.north = p.west + dx, p.north - dy
+        end
         s.blocked = nil
-        s.measured, s.reliable = true, s.drift < 4
+        s.measured, s.reliable = true, not p.floorOnly and s.drift < 4
         s.stale, s.missing = 0, 0
     else
         -- Stillness alone does not indicate failure. Give a passive reference
@@ -266,7 +529,9 @@ local function sample(s, dt)
             else
                 -- Once the window expires, start afresh so a late
                 -- catch-up delta cannot count the same steps twice.
-                if s.pending and dx then s.x = nil end
+                if s.pending and dx then
+                    s.x, s.estimatedWindow = nil, s.pending+travel
+                end
                 finishPending(s, true)
                 estimate(s, travel, facing)
             end
@@ -293,21 +558,31 @@ local function sample(s, dt)
         end
         nativeFloor = match
     end
-    if nativeFloor and floors.Walkable(s.id, nativeFloor, w, n) then
+    if live and nativeFloor and floors.Walkable(s.id, nativeFloor, w, n) then
         if nativeFloor ~= p.floor then transitions.Reset() end
         p.floor = nativeFloor
     else
         updateFloor(s)
     end
-    if p.floorOnly then finishPending(s, false); return end
+    if p.floorOnly then return end
     -- Keep sampling across short gaps and surveyed stairs. Stop routing
     -- from a persistently unmapped estimate or a stuck fallback at a wall.
-    if s.live or (not s.blocked and (transitions.Current(s.id, p.west, p.north)
-            or floors.Walkable(s.id, p.floor, p.west, p.north))) then
+    -- After sustained drift, merely touching another corridor does not
+    -- validate the old origin. Keep its raw offsets for a measured return
+    -- to the last good point while matching subsequent turns independently.
+    local returned = s.goodW and s.goodFloor == p.floor and s.drift < 4
+        and (p.west-s.goodW)^2+(p.north-s.goodN)^2 <= 4^2
+    if s.live or (not s.blocked and (not s.search or returned) and
+        (transitions.Current(s.id, p.west, p.north) or floors.Walkable(s.id, p.floor, p.west, p.north))) then
         s.offMap = nil
+        s.search = nil
+        s.goodW, s.goodN, s.goodFloor = p.west, p.north, p.floor
     else
         s.offMap = (s.offMap or 0) + dt
         if s.offMap >= .5 then
+            if recovery and not s.search then
+                s.search = recovery.New(s.id, floors.Room(s.id, s.zone, s.mini))
+            end
             s.trail, s.reliable = nil, false
             return
         end
@@ -342,11 +617,7 @@ local function onEvent(_, event, who, x, y)
     -- A party ping changes the reference, not the player's location.
     s.x, s.stale, s.missing = nil, 0, 0
     if event == "PLAYER_DEAD" then
-        finishPending(s, false)
-        transitions.Reset()
-        s.trail = nil
-        s.dead, s.reliable = true, false
-        restore(guard)
+        died(s)
     elseif event == "MINIMAP_PING" and s.canRead and ownCenter(who, x, y) then
         -- Preserve the very first step after a confirmed centre ping. This
         -- also works if the UI's sound handler runs before this frame.
@@ -359,6 +630,7 @@ end
 
 function position.Stop()
     if not active then return end
+    if AzerothRouteIndoorMotion then AzerothRouteIndoorMotion.Stop() end
     active = nil
     transitions.Start(nil)
     floors.Clear()
@@ -367,18 +639,19 @@ function position.Stop()
     for _, event in ipairs(events) do driver:UnregisterEvent(event) end
 end
 
-function position.Start(id, run, native)
+function position.Start(id, run, native, reason)
     position.Stop()
     if not floors.Supported(id) then return end
     transitions.Start(id)
     local p = run.indoor
-    if type(p) ~= "table" or not AzerothRouteInteriors[id].floors[p.floor]
+    if reason == "entry" or type(p) ~= "table" or not AzerothRouteInteriors[id].floors[p.floor]
        or (not p.floorOnly and (not finite(p.west) or not finite(p.north))) then
         local origin = run.origin
         local fi = origin and origin.floor or 1
         local f = AzerothRouteInteriors[id].floors[fi]
         local x, y = origin and origin.x or f.entry[1], origin and origin.y or f.entry[2]
-        p = {west = f.west - x*f.size, north = f.north - y*f.size, floor = fi}
+        p = {west = f.west - x*f.size, north = f.north - y*f.size, floor = fi,
+             sent = type(p) == "table" and p.sent or nil}
         -- The Karazhan service door arrives at the Broken Stair.
         if id == 532 and ((GetSubZoneText and GetSubZoneText() == "The Broken Stair")
             or (GetMinimapZoneText and GetMinimapZoneText() == "The Broken Stair")) then
@@ -388,6 +661,8 @@ function position.Start(id, run, native)
     end
     active = {id = id, native = native, saved = p, age = 0, elapsed = 0, stale = 0, missing = 0,
               drift = 0, speed = 0, canRead = Minimap and Minimap.GetPingPosition and Minimap.GetZoom and GetCVar}
+    if reason == "unknown" or reason == "summon" or p.floorOnly then locate(active) end
+    if AzerothRouteIndoorMotion then AzerothRouteIndoorMotion.Start(id) end
     if not driver then
         driver = CreateFrame("Frame")
         driver:SetScript("OnEvent", onEvent)
@@ -402,13 +677,8 @@ end
 function position.Anchor(origin)
     local s = active
     if not s or not origin then return end
-    finishPending(s, false)
-    transitions.Reset()
-    local f, p = AzerothRouteInteriors[s.id].floors[origin.floor], s.saved
-    p.floor, p.floorOnly = origin.floor, nil
-    p.west, p.north = f.west - origin.x*f.size, f.north - origin.y*f.size
-    s.trail, s.offMap, s.blocked, s.lastWest, s.lastNorth = nil, nil, nil, nil, nil
-    s.x, s.reliable, s.drift, s.measured, s.stale = nil, false, 0, false, 0
+    local f = AzerothRouteInteriors[s.id].floors[origin.floor]
+    place(s, origin.floor, f.west-origin.x*f.size, f.north-origin.y*f.size, false)
 end
 
 function position.Get()
@@ -419,11 +689,19 @@ end
 
 -- A raw offset can still be useful to the sampler after the displayed
 -- position has become unsafe to route from.
+function position.Locating()
+    local s = active
+    return s ~= nil and not s.dead and (s.saved.floorOnly == true or s.jump ~= nil
+        or s.suspect ~= nil or (s.offMap or 0) >= .5)
+end
+
 function position.ForRoute()
-    if active and not active.dead and active.offMap and active.offMap >= .5 then
-        return nil, nil, active.saved.floor
-    end
+    if position.Locating() then return nil, nil, active.saved.floor end
     return position.Get()
+end
+
+function position.Trusted()
+    if active and active.reliable and not active.offMap then return position.ForRoute() end
 end
 
 function position.CanCorrect(fi)
@@ -436,7 +714,7 @@ end
 -- Selecting a skull or witnessing a distant party kill must not move the player.
 function position.Encounter(fi, boss)
     local s = active
-    if not s or s.dead or s.reliable or s.saved.floorOnly or s.offMap then return end
+    if not s or s.dead or s.reliable or position.Locating() or s.offMap then return end
     local f, p = AzerothRouteInteriors[s.id].floors[fi], s.saved
     local w, n = f.west - boss[3]*f.size, f.north - boss[4]*f.size
     if (p.west-w)^2 + (p.north-n)^2 > 35^2 then return end

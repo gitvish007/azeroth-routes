@@ -3,7 +3,7 @@ AzerothRoutePointer = {}
 local pointer = AzerothRoutePointer
 local frame, heading, detail, arrow, settings, openTarget
 local routeKey, target, status, lastDetail, activeFilter
-local manualTarget, travelRequired, instance
+local manualTarget, travelRequired, instance, tipLocating
 local outdoorWidth, indoorWidth = 294, 334
 local elapsedSinceUpdate = 0
 local continentNames = {Kalimdor = "Kalimdor", Azeroth = "Eastern Kingdoms", Expansion01 = "Outland", Northrend = "Northrend"}
@@ -299,7 +299,12 @@ local function renderDirection()
     if instance then
         local index, text = instance:Direction()
         showArrow(index)
-        if text ~= lastDetail then detail:SetText(text); lastDetail = text end
+        if text ~= lastDetail then
+            detail:SetText(text)
+            if lastDetail and GameTooltip:IsOwned(frame) and GameTooltip:IsShown()
+               and tipLocating ~= instance:Locating() then frame:ShowRouteTip() end
+            lastDetail = text
+        end
         return
     end
     if not target then arrow:Hide(); return end
@@ -404,6 +409,11 @@ function pointer:Initialize(savedSettings, onClick)
                 GameTooltip:AddLine(instance.boss[1], 1, .84, .44, true)
                 if instance.boss.summon then GameTooltip:AddLine(instance.boss.summon, .88, .65, 1, true) end
                 AzerothRouteBossInfo.Add(GameTooltip, instance, instance.boss)
+            end
+            tipLocating = instance:Locating()
+            if tipLocating then
+                GameTooltip:AddLine("Keep moving normally. Guidance resumes when your position is clear.", 1, .87, .58, true)
+            elseif instance.boss then
                 if instance:Automatic() then
                     local hint = instance.id == 532 and "On the Gatehouse stairs, follow the arrow to the landing."
                         or instance.boss.levels and "At a level change, follow the arrow along the route."

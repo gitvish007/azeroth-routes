@@ -8,6 +8,8 @@ Run commands from the repository root with Lua 5.1 and Python 3.9 or later. For 
 
 ```sh
 lua5.1 tests/addon/test-indoor-floors.lua
+lua5.1 tests/addon/test-indoor-motion.lua
+lua5.1 tests/addon/test-indoor-recovery.lua --report
 lua5.1 tests/addon/test-indoor-routing.lua
 lua5.1 tests/addon/test-route.lua
 ```
@@ -20,6 +22,7 @@ lua5.1 tests/addon/test-route.lua
 | Which bosses need a key, event or summon? | [Encounter access](encounter-access.md) lists sources and explains how to add a short tooltip without duplicating quest text. |
 | Which other stairs could have this problem? | [Crossings](../../tests/addon/test-indoor-transitions.lua) replay approaches, ascents and descents. [Ledges](../../tests/addon/test-indoor-ledges.lua) check every floor for nearby paths that are far apart on foot. See the [calibration report](staircases.md) for results. |
 | Did the position drift or did the floor change? | [The v3.16.0 investigation](indoor-position.md) compares missing samples, teleports and fixed starting points across releases. [Movement](../../tests/addon/test-indoor-position.lua) covers native coordinates, minimap rotation, pings and death. [Floor selection](../../tests/addon/test-indoor-floors.lua) isolates room labels and overlapping floors. |
+| Can the guide locate me after a summon or reload? | [Recovery simulations](indoor-position.md#automatic-recovery) compare measured and estimated movement in all 74 instances. [Motion events](../../tests/addon/test-indoor-motion.lua) cover summon acceptance, movement spells and teleporter targets. |
 | Why do the route dots double back? | [Routing](../../tests/addon/test-indoor-routing.lua) follows the shipped graph to bosses and exits, including [Taragaman’s east bridge](ragefire-bridge.md), Oggleflint’s ledges and Karazhan’s Gatehouse. [Terrain](../../tests/addon/test-indoor-terrain.lua) and [floor art](../../tests/addon/test-floor-art.lua) check walkable areas and marker placement. |
 | Did the map and tracker agree? | [Map events](../../tests/addon/test-route.lua) exercise map controls, previews, floor changes and the player arrow. [Pointer](../../tests/addon/test-pointer.lua) checks bearings, distances and target selection. |
 | How do I check the way out after a clear? | [Exit routes](exits.md) cover alternate doors, portals, one-way drops and transfers back to a raid entrance. |

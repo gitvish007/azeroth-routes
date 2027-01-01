@@ -56,8 +56,9 @@ dofile(root .. "IndoorTerrain.lua")
 dofile(root .. "IndoorFloors.lua")
 dofile(root .. "TransitionData.lua")
 dofile(root .. "IndoorTravel.lua")
-dofile(root .. "IndoorPosition.lua")
 dofile(root .. "IndoorPaths.lua")
+dofile(root .. "IndoorRecovery.lua")
+dofile(root .. "IndoorPosition.lua")
 dofile(root .. "IndoorRouting.lua")
 local pos = AzerothRouteIndoorPosition
 local function reset()
@@ -111,9 +112,184 @@ do
             at(w+3.22*u, n+3.22*v, 1)
             assert(pos.ForRoute() and pings == 0, map.name)
         end
+        -- Same zoom indices. Speed updates one tick before minimap motion
+        -- when switching Aspects, mounting, boosting and returning to run.
+        reset()
+        vars.minimapZoom, facing = "0", angle
+        local run, distance = {}, 0
+        pos.Start(id, run, native, "entry")
+        for _, v in ipairs({7,7,9.1,9.1,9.1,14,14,21,21,7,7}) do
+            distance = distance + (speed > 0 and speed or v)*.1
+            speed = v
+            x,y = .12+distance*math.sin(angle)/300, .08-distance*math.cos(angle)/300
+            tick()
+            at(w+distance*math.sin(angle), n+distance*math.cos(angle))
+        end
+        -- Large discontinuity, followed by ordinary walking. A single
+        -- good delta cannot validate the old translation.
+        pos.Start(id, run, native, "entry")
+        speed, x = 0, x+.2
+        tick()
+        assert(pos.Locating() and not pos.ForRoute() and not pos.Trusted())
+        speed, x = 7, x+.7/300
+        tick()
+        assert(pos.Locating() and not pos.ForRoute() and not pos.Trail())
+        for _, reason in ipairs({"summon","unknown"}) do
+            run.indoor = {floor=1, west=w, north=n}
+            speed = 0
+            pos.Start(id, run, function() return nativeWest,nativeNorth,1 end, reason)
+            tick(5)
+            assert(pos.Locating() and not pos.Get() and not pos.ForRoute(), map.name)
+            nativeWest,nativeNorth = w,n
+            tick()
+            at(w,n,1)
+            assert(pos.Trusted() and not pos.Locating())
+            pos.Jump("summon")
+            tick()
+            assert(pos.Locating(), "cached source after accepting a summon")
+            nativeWest,nativeNorth = w+.7*math.sin(angle),n+.7*math.cos(angle)
+            tick()
+            at(nativeWest,nativeNorth,1)
+            nativeWest,nativeNorth = nil,nil
+        end
         count = count+1
     end
     assert(count == 74)
+    print("Passed speed changes, interruptions, unknown starts and summon recovery in all 74 instances.")
+end
+
+-- Live X/Y without a floor is ambiguous at the entrance to Shadowfang.
+-- A unique floor label can subsequently distinguish the same point.
+do
+    reset()
+    local f = AzerothRouteInteriors[33].floors[1]
+    nativeWest,nativeNorth = f.west-f.entry[1]*f.size, f.north-f.entry[2]*f.size
+    pos.Start(33, {}, native, "unknown")
+    assert(pos.Locating() and not pos.ForRoute())
+    zone = f.name
+    tick()
+    at(nativeWest,nativeNorth,1)
+end
+
+-- Run the sampler and matcher together. The second trial loses the
+-- origin through sustained drift, without a new visit or a room event.
+for _, drifted in ipairs({false, true}) do
+    reset()
+    local f = AzerothRouteInteriors[389].floors[1]
+    local route = AzerothRouteIndoorRouting.Path(389, 1, f.entry[1], f.entry[2], 1, 2)
+    local w, n = f.west-f.entry[1]*f.size, f.north-f.entry[2]*f.size
+    pos.Start(389, {}, native, drifted and "entry" or "unknown")
+    if drifted then
+        speed = 7
+        for i=1,100 do x = x-.7/300; tick() end
+        assert(pos.Locating() and not pos.ForRoute())
+    end
+    for _, leg in ipairs(route) do
+        for i = 3, #leg, 2 do
+            local dw, dn = f.west-leg[i]*f.size-w, f.north-leg[i+1]*f.size-n
+            local length = math.sqrt(dw*dw+dn*dn)
+            local steps = math.ceil(length/.7)
+            for j = 1, steps do
+                facing, speed = math.atan2(dw,dn), length/(steps*.1)
+                w, n = w+dw/steps, n+dn/steps
+                x, y = x+dw/steps/300, y-dn/steps/300
+                tick()
+                local u,v = pos.ForRoute()
+                if u then assert((w-u)^2+(n-v)^2 < 4^2, "wrong corridor in Ragefire") end
+            end
+        end
+    end
+    assert(pos.ForRoute() and pings == 0, "no automatic position on the way to Taragaman")
+end
+
+-- The two teleporter pads are outside the surveyed floor masks. The
+-- first measured walk north should restore guidance without a click.
+for _, dest in ipairs({{41566,5,200.3,702.22,22}, {41570,7,305.982,603.42,12}}) do
+    reset()
+    zone = "Karabor Sewers"
+    pos.Start(564, {}, native, "entry")
+    local sourceW, sourceN = pos.Get()
+    local spell, fi, w, n, distance = unpack(dest)
+    assert(not pos.Teleport(70781) and pos.Teleport(spell))
+    assert(pos.Locating() and not pos.ForRoute() and select(3,pos.Get()) == fi)
+    zone = AzerothRouteInteriors[564].floors[fi].name
+    tick()
+    if fi == 5 then
+        -- Movement reaches the minimap a tick after SPELL_CAST_SUCCESS.
+        x, y = x+(w-sourceW)/300, y-(n-sourceN)/300
+        tick()
+    end
+    speed = 5
+    for i=1,distance*2 do y = y-.5/300; tick() end
+    at(w, n+distance, fi)
+    assert(pos.ForRoute())
+end
+
+for id, spells in pairs({
+    [603] = {[64014]=1,[64024]=3,[64025]=4,[64028]=1,[64029]=5,[64030]=2,[64031]=1,[64032]=1,[65042]=5},
+    [631] = {[70781]=1,[70856]=1,[70857]=2,[70858]=3,[70859]=4,[70860]=8,[70861]=7},
+}) do
+    reset()
+    pos.Start(id, {}, native, "unknown")
+    for spell, plan in pairs(spells) do
+        assert(pos.Teleport(spell))
+        tick()
+        local w,n,fi = pos.Trusted()
+        assert(fi == plan and AzerothRouteIndoorFloors.Walkable(id, fi, w,n), spell)
+    end
+end
+
+-- A shortened Blink is still a real displacement. Accept either order
+-- of spell and movement, reject unobserved or implausible destinations.
+for _, kind in ipairs({"blink","back","target","forced","circle"}) do
+    for _, late in ipairs({true,false}) do
+        reset()
+        pos.Start(389, {}, native, "entry")
+        local w,n = pos.Get()
+        local d = kind == "back" and -8 or 8
+        if not late then pos.Jump(kind, 20) end
+        assert(late or not pos.ForRoute())
+        y = y-d/300
+        tick()
+        if late then pos.Jump(kind,20) end
+        at(w,n+d,1)
+        assert(pos.ForRoute())
+        pos.Jump("circle",40,w,n,1)
+        tick()
+        at(w,n,1)
+        assert(pos.Trusted())
+        pos.Jump(kind,20)
+        tick(6)
+        assert(pos.Locating() and not pos.ForRoute())
+    end
+end
+for _, d in ipairs({-8, 20, 30}) do
+    reset()
+    pos.Start(389, {}, native, "entry")
+    pos.Jump("blink",20)
+    y = y-d/300
+    tick(3)
+    assert(not pos.ForRoute(), "wrong direction, off terrain or beyond range")
+end
+
+-- A charge can arrive in several readings that fit the current speed.
+do
+    reset()
+    pos.Start(389, {}, native, "entry")
+    local w,n = pos.Get()
+    pos.Jump("target",30)
+    speed = 16
+    for i=1,5 do y = y-1.6/300; tick() end
+    at(w,n+8,1)
+    assert(pos.ForRoute())
+    event("PLAYER_DEAD")
+    assert(not pos.Get() and not pos.Trusted())
+    speed = 0
+    tick()
+    assert(pos.Locating())
+    nativeWest,nativeNorth = w,n+8
+    tick()
+    assert(pos.Trusted())
 end
 
 -- One missing reading every two seconds used to accumulate a 30-yard

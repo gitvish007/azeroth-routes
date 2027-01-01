@@ -27,6 +27,13 @@ a supported instance. Left-click a boss skull for directions or right-click
 it to see loot. From outside, middle-click an instance pin to preview the
 map without changing your route.
 
+After a summon, reload or enabling Internal maps inside, you may see
+"Locating your position..." Keep moving normally. Turns help the guide
+find you. Directions resume automatically once your position is clear.
+You can still select bosses and view loot while the guide is looking.
+Short, straight paths and open rooms can leave your location uncertain.
+On a built-in Wrath map, open your current floor for live coordinates.
+
 Useful commands
 /aroute          Open your continent map.
 /aroute next     Show your current destination on the zone map.

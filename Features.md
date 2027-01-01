@@ -121,8 +121,10 @@ Descriptions reflect current behavior. Versions identify the first stable tag wi
 
 | Feature ID | Description | Introduced |
 | --- | --- | --- |
-| navigation.position | Show the player marker using native coordinates or estimated movement from the entrance. | v3.16.0 |
-| navigation.speed | Estimate indoor movement from speed, facing and minimap displacement, including rotating minimaps. | v3.16.0 |
+| navigation.position | Track from a known entrance or live coordinates. Pause the marker and directions when the starting point is uncertain. | v3.16.0 |
+| navigation.speed | Estimate movement from speed, facing and minimap displacement through speed changes, rotation and delayed readings. | v3.16.0 |
+| navigation.recovery | Resume indoor directions automatically when rooms, landmarks and recent turns identify a unique location after a summon, reload or lost signal. | Unreleased |
+| navigation.relocation | Recognize supported instance teleporters and player movement abilities, including a known Demonic Circle. | Unreleased |
 | navigation.ping | Allow one silent fallback minimap ping per solo visit in Ragefire Chasm, Hellfire Ramparts and Karazhan. | v3.16.0 |
 | navigation.checkpoint | Correct an estimated position on an add-on plan. Shift-click in Ragefire Chasm, Hellfire Ramparts and Karazhan. Click elsewhere. | v3.16.0 |
 | navigation.progression | Follow required encounters automatically and resume progression after optional detours. | v3.16.0 |

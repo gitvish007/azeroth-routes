@@ -1064,10 +1064,13 @@ do
         if guide.boss then assert(dotCount > 0, 'no route for '..guide.boss[1])
         else assert(guide:Entrance() and trackerText('Entrance')) end
     end
-    local function newRagefireVisit()
+    local function outside()
         setLocation('Ogrimmar', 'Orgrimmar')
         fire('PLAYER_ENTERING_WORLD')
         assert(not guide:Active() and not AzerothRoutesSettings.instanceRun)
+    end
+    local function newRagefireVisit()
+        outside()
         setLocation('Ragefire', 'Ragefire Chasm', 'party', 'Ragefire Chasm')
         fire('PLAYER_ENTERING_WORLD')
         checkRagefire(0)
@@ -1290,7 +1293,7 @@ do
         tracker.scripts.OnUpdate(tracker, .3)
         assert(not player:IsShown() and not arrow:IsShown() and not firstDot:IsShown())
         assert(not guide:Direction() and not guide:Distance(1,2) and trackerText(guide:CorrectionHint()))
-        assert(guide:CorrectionHint():find("Shift%-click"))
+        assert(guide:CorrectionHint() == 'Locating your position...')
         function plan:GetLeft() return 0 end
         function plan:GetTop() return 580 end
         function plan:GetEffectiveScale() return 1 end
@@ -1332,6 +1335,12 @@ do
     checkRagefire(4)
     newRagefireVisit()
     assert(guide:Origin().index == 0)
+    -- A second area event for this visit must not restart a running fix.
+    local before = AzerothRoutesSettings.instanceRun.indoor
+    fire('ZONE_CHANGED_NEW_AREA')
+    assert(before == AzerothRoutesSettings.instanceRun.indoor and player:IsShown() and arrow:IsShown())
+    kill(11518)
+    guide:Target(1, 1)
     command('hide'); assert(not tracker:IsShown())
     command('show'); assert(tracker:IsShown())
     local previousVisit = setmetatable({guide.boss, guide.map.floors[1].bosses,
@@ -1343,12 +1352,35 @@ do
     assert(not next(previousVisit), 'disabling maps kept the active encounter or terrain in memory')
     controls.setInternalMaps(true)
     assert(panel:IsShown() and tracker:IsShown() and handlers.MINIMAP_PING)
+    assert(guide:Locating() and trackerText('Locating your position...') and not player:IsShown()
+        and not arrow:IsShown() and not firstDot:IsShown() and not guide:Distance(1,1))
+    assert(guide:Done(pin('Jergosh the Invoker').boss) and guide.targetIndex == 1, 're-enable lost visit progress')
+    do
+        -- A summon across a loading screen can start anywhere in the instance.
+        -- The motion module consumes the acceptance exactly once.
+        outside()
+        local consume = AzerothRouteIndoorMotion.ConsumeArrival
+        local accepted = true
+        function AzerothRouteIndoorMotion.ConsumeArrival()
+            local result = accepted
+            accepted = false
+            return result
+        end
+        setLocation('Ragefire', 'Ragefire Chasm', 'party', 'Ragefire Chasm')
+        fire('PLAYER_ENTERING_WORLD')
+        AzerothRouteIndoorMotion.ConsumeArrival = consume
+        assert(not accepted and guide:Locating() and not player:IsShown() and not arrow:IsShown())
+        assert(not guide:Distance(1,2) and trackerText('Locating your position...'))
+        fire('ZONE_CHANGED_NEW_AREA')
+        assert(guide:Locating() and pin('Taragaman the Hungerer'):IsVisible())
+        newRagefireVisit()
+    end
     previousVisit[1] = guide.boss
     previousVisit[2] = AzerothRouteIndoorFloors.Rows(389, 1)
     -- Non-pilot maps retain the existing scaled checkpoint click.
     setLocation('ShadowfangKeep', 'Shadowfang Keep', 'party', 'Shadowfang Keep')
     fire('PLAYER_ENTERING_WORLD')
-    assert(not guide:Automatic() and player:IsShown() and handlers.MINIMAP_PING)
+    assert(not guide:Automatic() and guide:Locating() and not player:IsShown() and handlers.MINIMAP_PING)
     collectgarbage('collect')
     assert(not next(previousVisit), 'a direct instance change must release the old visit')
     function GetCursorPosition()
@@ -1366,6 +1398,7 @@ do
     -- us a new room but no X/Y or continuous walk from Karabor Sewers.
     do
         local oldRoom, oldCursor, oldMap = GetMinimapZoneText, GetCursorPosition, mapFile
+        outside()
         local room = 'Karabor Sewers'
         function GetMinimapZoneText() return room end
         setLocation('Expansion01', 'Black Temple', 'raid', 'Black Temple')
@@ -1391,11 +1424,11 @@ do
             local bearing, detail = guide:Direction()
             assert(not bearing and not arrow:IsShown(), 'stale bearing in '..name)
             assert(trackerText(detail) and not detail:find('%d+yd'), 'stale tracker distance in '..name)
-            assert(detail == guide:CorrectionHint(), 'missing tracker correction hint')
+            assert(detail == 'Locating your position...', 'missing tracker recovery status')
             for _, o in ipairs(objects) do
                 if o.parent == panel and o.textValue == detail and o:IsVisible() then return end
             end
-            error('missing position correction hint on map')
+            error('missing position recovery status on map')
         end
         local function checkpoint(fi, x, y)
             local art = AzerothRouteFloorArt[564][fi]
@@ -1432,6 +1465,7 @@ do
     -- The basement route is easy to miss while standing above Jandice.
     -- Show the same action on the skull and the tracker after selection.
     do
+        outside()
         setLocation('Scholomance', 'Scholomance', 'party', 'Scholomance')
         fire('PLAYER_ENTERING_WORLD')
         local jandice = pin('Jandice Barov')
@@ -1495,6 +1529,7 @@ do
     -- The Sethekk passage extends past the visible plan. Retain the
     -- marker at the edge, then follow the player onto the upper floor.
     do
+        outside()
         setLocation('SethekkHalls', 'Sethekk Halls', 'party', 'Sethekk Halls')
         fire('PLAYER_ENTERING_WORLD')
         guide:Target(2,2)
@@ -1527,6 +1562,7 @@ do
         collectgarbage('collect')
         assert(previousVisit[1] and not previousVisit[2], "finished crossing retained every bend")
     end
+    outside()
     setLocation('Karazhan', 'Karazhan', 'raid', 'Karazhan')
     fire('PLAYER_ENTERING_WORLD')
     collectgarbage('collect')
@@ -1851,6 +1887,7 @@ do
         end
         for id, map in pairs(AzerothRouteInteriors) do
             if map.wrath then
+                if id == 631 then outside() end -- ICC checks the route from an observed entrance.
                 mapFile, floor = map.file, 0
                 setLocation(map.file, map.name, id == 649 and 'raid' or 'party', map.name)
                 fire('PLAYER_ENTERING_WORLD')
@@ -2218,4 +2255,33 @@ do
     assert(button('Reset run'):IsVisible() and plan.scripts.OnUpdate)
     print('Passed zone and continent previews, floor switching, raid loot and live instance handoff.')
     print('Passed indoor map controls, boss targeting, checkpoint scaling, toggles and outdoor route restoration.')
+
+    -- Rebuild the event coordinator like a UI reload. Neither a blank zone
+    -- at login nor an unready world event is proof of entering at a portal.
+    kill(11518)
+    guide:Target(1, 1)
+    local visit = AzerothRoutesSettings.instanceRun
+    assert(visit.indoor.west and visit.done[11518])
+    WorldMapFrame:Hide()
+    controls.setInternalMaps(false)
+    AzerothRoutesSettings.internalMaps = true
+    setLocation(nil, '')
+    dofile(parent..'Map.lua')
+    fire('PLAYER_LOGIN')
+    fire('PLAYER_ENTERING_WORLD')
+    setLocation(nil, '', 'party')
+    fire('ZONE_CHANGED_NEW_AREA')
+    assert(AzerothRoutesSettings.instanceRun == visit)
+    setLocation('Ragefire', 'Ragefire Chasm', 'party', 'Ragefire Chasm')
+    fire('ZONE_CHANGED_NEW_AREA')
+    assert(guide:Locating() and not visit.indoor.west and not guide:Distance(1,1))
+    assert(AzerothRoutesSettings.instanceRun == visit and visit.done[11518] and guide.targetIndex == 1)
+    local stock = IsInInstance
+    function IsInInstance() return nil end
+    outside()
+    IsInInstance = stock
+    setLocation('Ragefire', 'Ragefire Chasm', 'party', 'Ragefire Chasm')
+    fire('PLAYER_ENTERING_WORLD')
+    assert(not guide:Locating() and guide:Distance(1,0) == 0 and guide:CanReset())
+    print('Passed reload, summon, delayed zone data and observed outdoor entry checks.')
 end

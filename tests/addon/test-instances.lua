@@ -8,6 +8,7 @@ dofile(root..'IndoorPaths.lua')
 dofile(root..'IndoorFloors.lua')
 dofile(root..'TransitionData.lua')
 dofile(root..'IndoorTravel.lua')
+dofile(root..'IndoorRecovery.lua')
 dofile(root..'IndoorPosition.lua')
 dofile(root..'IndoorRouting.lua')
 dofile(root..'IndoorExits.lua')
@@ -49,11 +50,11 @@ local function reload()
     dofile(root..'Instances.lua')
     dofile(root..'IndoorLockouts.lua')
     guide = AzerothRouteInstances
-    guide:Location(saved, kind)
+    guide:Location(saved, kind, nil, 'unknown')
 end
 local function enter(instance, mode, stop, instanceType)
     name, difficulty, kind = instance, mode or 1, instanceType or 'party'
-    guide:Location(saved, kind, stop)
+    guide:Location(saved, kind, stop, 'entry')
     assert(guide:Active() and pointer.guide == guide and pointer.enabled, name)
 end
 local function combat(event, npc, flags)
@@ -268,7 +269,8 @@ end
 assert(not guide.boss and not guide:Direction(), 'required Ragefire bosses defeated')
 assert(not guide:Done(ragefire.bosses[5]) and ragefire.bosses[5].optional)
 guide:TargetEntrance(1)
-assert(guide:Entrance() and guide.targetIndex == 0 and not guide.boss and detail() == 'Main Floor    0yd')
+assert(guide:Entrance() and guide.targetIndex == 0 and not guide.boss and detail() == 'Locating your position...')
+assert(guide:Locating() and not guide:Distance(1, 0), 'reload must not claim the player is at the portal')
 guide:Target(1, 1)
 assert(guide:Entrance() and guide:Done(ragefire.bosses[1]), 'returning preserves defeated encounters')
 guide:Target(1, 5)
@@ -491,6 +493,7 @@ guide:Browse(2)
 assert(guide:Entrance() and guide.targetFloor == 4)
 guide:Target(2, 1)
 target(3974)
+assert(guide:Locating(), 'selecting another wing cannot locate a player after a reload')
 
 -- Group-tagged damage followed by death advances a boss once. An unrelated
 -- death, outsider damage, or a tag from before Reset cannot advance it.
@@ -570,11 +573,14 @@ arrow, label = guide:Direction()
 assert(arrow and label == 'Main Floor    '..distanceBack..'yd' and guide:Origin() == checkpoint)
 guide:Target(1, 1)
 mapFile, level = guide.map.file, 1
+local sampler = handlers.MINIMAP_PING
+sampler:OnUpdate(.1)
 assert(guide:Direction() == 4, 'unavailable (0,0) must fall back')
 local bounds = guide.map.bounds[level]
 px = (bounds[1] - floor.west + floor.size * boss[3]) / bounds[3]
 py = (bounds[2] - floor.north + floor.size * boss[4] + 30) / bounds[4]
 inside(px, py)
+sampler:OnUpdate(.1)
 arrow, label = guide:Direction()
 assert(arrow == 0 and label == 'Main Floor    30yd' and guide:Distance(1, 1) == 30)
 function UnitIsDeadOrGhost(unit) assert(unit=='player'); return true end
@@ -584,9 +590,69 @@ facing = math.pi / 2
 assert(guide:Direction() == 4)
 facing = 0
 py = py - 30 / bounds[4]
+sampler:OnUpdate(.1)
 assert(not guide:Direction(), 'stop steering at the target')
 mapFile = 'Durotar'
-assert(guide:Direction() == 4 and detail():match('^Main Floor    %d+yd$'))
+sampler:OnUpdate(.1)
+assert(not guide:Direction() and guide:Distance(1, 1) == 0, 'browsing outdoors must not restore an old checkpoint')
+
+-- Reject invalid or unprojectable samples, then resume automatically
+-- from the first valid native reading after a summon.
+guide:Location(saved, nil)
+guide:Location(saved, kind, nil, 'summon')
+assert(guide:Locating() and not guide:Distance(1,1))
+mapFile = guide.map.file
+local good = px
+for _, sample in ipairs({{0, 0, 1}, {0/0, py, 1}, {'0.5', py, 1}, {1.1, py, 1},
+                         {good, py, 99}, {good, py, 'bad floor'}}) do
+    px, py, level = unpack(sample)
+    sampler:OnUpdate(.1)
+    assert(guide:Locating() and not guide:Distance(1,1), 'invalid sample restored a marker')
+end
+px, level = good, 1
+sampler:OnUpdate(.1)
+assert(not guide:Locating() and guide:Distance(1,1) == 0)
+mapFile = 'Durotar'
+
+-- A cold start inside the raid has no known entrance, even with a
+-- selected boss. Only a living, nearby fixed spawn can bound the search.
+do
+    name, kind, difficulty = 'Black Temple', 'raid', 1
+    guide:Location(saved, kind, nil, 'unknown')
+    guide:Target(8, 1)
+    assert(guide:Locating() and not guide:Distance(8, 1))
+    local npc, near, moving, combat, dead, hints = 22917, false, 0, false, false, 0
+    function UnitGUID() return ('0xF130%06XABCDEF'):format(npc) end
+    function UnitIsDead() return dead end
+    function GetUnitSpeed() return moving end
+    function UnitAffectingCombat() return combat end
+    function CheckInteractDistance(_, index) assert(index == 3); return near end
+    local position = AzerothRouteIndoorPosition
+    local landmark = position.Landmark
+    function position.Landmark(fi, w, n, radius)
+        local f, boss = guide.map.floors[8], guide.boss
+        assert(fi == 8 and w == f.west-boss[3]*f.size and n == f.north-boss[4]*f.size and radius == 25)
+        hints = hints + 1
+        landmark(fi, w, n, radius)
+    end
+    fire('PLAYER_TARGET_CHANGED') -- selected at range
+    near, moving = true, 7
+    fire('PLAYER_FOCUS_CHANGED')
+    moving, combat = 0, true
+    fire('UPDATE_MOUSEOVER_UNIT')
+    combat, npc = false, 22898 -- Supremus can roam
+    fire('PLAYER_TARGET_CHANGED')
+    assert(hints == 0 and guide:Locating())
+    npc = 22917
+    fire('PLAYER_TARGET_CHANGED')
+    assert(hints == 1 and guide:Locating() and not guide:Distance(8, 1), 'proximity cannot pinpoint the player')
+    dead = true
+    fire('UNIT_HEALTH', 'target')
+    assert(hints == 1 and guide:Locating() and saved.instanceRun.done[npc])
+    position.Landmark = landmark
+    UnitGUID, UnitIsDead, GetUnitSpeed, UnitAffectingCombat, CheckInteractDistance = nil, nil, nil, nil, nil
+    guide:Location(saved, nil)
+end
 
 -- Alternate names and backported numeric IDs. Never take over a Wrath map.
 enter('Tempest Keep', 1, nil, 'raid')

@@ -22,7 +22,7 @@ local dots = { used = 0, shown = 0, layer = "ARTWORK" }
 local stems = { used = 0, shown = 0, layer = "BACKGROUND" }
 local layout = {}
 local events = CreateFrame("Frame")
-local suspended, combatListening, repeatListening, textureKey, updateInterior, entrance
+local suspended, combatListening, repeatListening, textureKey, updateInterior, entrance, outdoors
 
 local function updateCombatListener()
     repeatListening = suspended and progress.HasInstanceRepeats(suspended) or false
@@ -920,7 +920,7 @@ local function bindControls()
         getInternalMaps = function() return settings.internalMaps == true end,
         setInternalMaps = function(value)
             settings.internalMaps = value
-            if suspended then updateInterior(); render() end
+            if suspended then updateInterior("unknown"); render() end
             AzerothRouteOptions.Refresh()
         end,
         getFilter = function() return settings.filter end,
@@ -1012,8 +1012,8 @@ local function suspendNavigation()
     end
 end
 
-updateInterior = function()
-    instances:Location(settings, suspended, entrance)
+updateInterior = function(reason)
+    instances:Location(settings, suspended, entrance, reason)
     if instances:Active() then
         initializePointer()
         updatePointer()
@@ -1021,19 +1021,25 @@ updateInterior = function()
     updateCombatListener()
 end
 
-local function changeLocation()
+local function changeLocation(event)
     local inside, kind = IsInInstance()
+    local motion = AzerothRouteIndoorMotion
+    local summoned = event ~= "PLAYER_LOGIN" and motion and motion.ConsumeArrival()
     local previousMode = suspended
     suspended = inside and (kind == 'party' or kind == 'raid') and kind or nil
     AzerothRouteDungeonRuns.ZoneChanged()
     if suspended then
+        -- An outside-to-inside transition is evidence for the entrance.
+        -- A login, reload or a direct transfer between instances isn't.
+        local reason = summoned and "summon" or outdoors and "entry" or "unknown"
+        outdoors = false
         if suspended ~= previousMode then
             local key = currentKey or playerRoute
             local stop = key and routes[key].stops[currentNumber or targets[key]]
             entrance = stop and stop[4] == "portal" and stop[3] or nil
             suspendNavigation()
         end
-        updateInterior()
+        updateInterior(reason)
         events:RegisterEvent("PLAYER_DIFFICULTY_CHANGED")
         events:RegisterEvent("UPDATE_INSTANCE_INFO")
         -- Keep outdoor navigation asleep. Only native instances need to
@@ -1054,10 +1060,15 @@ local function changeLocation()
         nativeName = nil
     end
     entrance = nil
-    updateInterior()
+    local startNavigation = previousMode or not canvas
+    if startNavigation then createNavigation() end
+    -- PLAYER_LOGIN can precede usable zone information. Keep a saved visit
+    -- until we see an outdoor zone, even on clients returning nil for kind.
+    outdoors = event ~= "PLAYER_LOGIN" and not inside and (not kind or kind == "none")
+        and zoneRoute[canonicalName(GetRealZoneText())] ~= nil
+    if outdoors or previousMode then updateInterior() end
 
-    if previousMode or not canvas then
-        createNavigation()
+    if startNavigation then
         for _, event in ipairs(navigationEvents) do events:RegisterEvent(event) end
         updateLocation(not WorldMapFrame:IsShown())
         -- The server retains first-clear and exploration credit during standby.
@@ -1080,14 +1091,14 @@ events:SetScript("OnEvent", function(_, event, ...)
         initializeSettings()
         bindControls()
         WorldMapFrame:HookScript("OnShow", render)
-        changeLocation()
+        changeLocation(event)
         local version = GetAddOnMetadata and GetAddOnMetadata('AzerothRoutes', 'Version')
         local title = version and ('Azeroth Routes v'..version) or 'Azeroth Routes'
         DEFAULT_CHAT_FRAME:AddMessage('|cffffd100'..title..'|r loaded. /aroute options for settings, /aroute help for commands.')
     elseif not settings then
         return
     elseif event == 'PLAYER_ENTERING_WORLD' or event == 'ZONE_CHANGED_NEW_AREA' then
-        changeLocation()
+        changeLocation(event)
     elseif event == 'COMBAT_LOG_EVENT_UNFILTERED' then
         if instances:Active() then instances:CombatLog(...) end
         if repeatListening and AzerothRouteDungeonRuns.CombatLog(...) then

@@ -109,9 +109,15 @@ The guide covers 74 instances across 163 floors and wings. All 16 Wrath dungeons
 - **Go back on the add-on plan.** Right-click empty map space to step back one floor in the dropdown order. From the first floor or **Main Floor**, you’ll return to the underlying world map. This also works in previews and keeps your destination and progress.
 - **Reset run** on the add-on plan restarts guidance before your first boss defeat. A confirmed or restored defeat disables the button. A UI reload preserves your marks.
 
-The arrow follows native coordinates when available. Otherwise the add-on estimates movement from minimap offsets, speed and facing. After a teleport, a room name can identify the floor even when your precise location is unknown. In Black Temple, for example, the map can show **Halls of Anguish** while the tracker names **Mother Shahraz** as your destination.
+### Finding your position inside an instance
 
-If the guide loses your position, it pauses the marker, dots, bearing and yardage. Choose **Follow player** if you were browsing. Click empty walkable terrain where you are standing on the add-on plan to resume. In **Ragefire Chasm**, **Hellfire Ramparts** and **Karazhan**, use **Shift-click** instead. You can also correct a drifting marker this way without resetting the run. On a built-in Wrath map, return to your current floor for live coordinates.
+When you walk in, the guide starts at the entrance. It uses live coordinates when available and estimates movement from minimap offsets, speed and facing. Changing Aspects, mounting or using Nitro Boosts can change your speed. The guide reads that speed directly.
+
+**If you see “Locating your position...”** after a summon, reload, or enabling **Internal maps** inside, keep moving normally. Turns through distinctive corridors help the guide find you. It resumes automatically when it can identify your position. Until then the player marker, route dots, bearing and yardage pause. You can still browse the map, choose a boss and check loot. Standing still, walking straight or circling a small arena may leave several possible locations.
+
+The guide recognizes some teleporters in Black Temple, Ulduar and Icecrown Citadel. In Black Temple, **Halls of Anguish** can be the current floor while **Mother Shahraz** remains the destination. Some teleport pads are just outside the mapped area. Walk onto the floor to resume guidance. After abilities such as Blink or Disengage, the guide checks how far you actually moved. It can also remember a Demonic Circle you placed while it knew your location.
+
+**Optional correction.** Choose **Follow player** if you were browsing. If you know where you are, click empty walkable terrain at your position on the add-on plan. In **Ragefire Chasm**, **Hellfire Ramparts** and **Karazhan**, use **Shift-click** instead. This keeps your run progress. On a built-in Wrath map, return to your current floor for live coordinates.
 
 Only Ragefire Chasm, Hellfire Ramparts and Karazhan can send one fallback minimap ping per solo visit and suppress its sound in the stock UI. The add-on never sends an automatic ping while grouped. Minimap rotation, zoom and ordinary player pings stay unchanged.
 

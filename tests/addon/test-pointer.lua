@@ -79,6 +79,7 @@ do
     function guide:Direction() return 4, 'Main Floor    15yd' end
     function guide:Entrance() return self.returning end
     function guide:Automatic() return true end
+    function guide:Locating() return self.lost end
     AzerothRouteBossInfo = {Add = function(tip) tip:AddLine('Health') end}
     guide.boss = guide.map.floors[1].bosses[1]
     local outdoorWidth, outdoorHeight = panel.width, detail.height
@@ -117,6 +118,16 @@ do
     function guide:Direction() return nil, 'Check level. Walkways overlap here.' end
     panel.scripts.OnUpdate(panel, .25)
     assert(not arrow.visible and detail.text == 'Check level. Walkways overlap here.')
+    assert(hover():find('Shift%-click'))
+    guide.lost = true
+    function guide:Direction() return nil, 'Locating your position...' end
+    panel.scripts.OnUpdate(panel, .25)
+    assert(not arrow.visible and detail.text == 'Locating your position...' and title.text == 'Rattlegore')
+    assert(table.concat(lines):find('Keep moving normally') and not table.concat(lines):find('Shift%-click'))
+    guide.lost = false
+    function guide:Direction() return 4, 'Main Floor    15yd' end
+    panel.scripts.OnUpdate(panel, .25)
+    assert(arrow.visible and table.concat(lines):find('Shift%-click'))
     pointer:Instance(nil, false)
     assert(panel.width == outdoorWidth and detail.width == outdoorWidth - 45 and detail.height == outdoorHeight)
     assert(detail.font == GameFontHighlightSmall and detail.color[1] == 1, 'restore outdoor tracker style')

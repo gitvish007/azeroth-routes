@@ -92,6 +92,7 @@ function guide:Difficulty()
     return run and (self:LiveDifficulty(self.map.name) or run.difficulty)
 end
 function guide:Automatic() return run ~= nil and position.Pilot(run.id) end
+function guide:Locating() return run ~= nil and position.Locating() end
 function guide:Entrance() return self.targetIndex == 0 end
 
 -- The tracker labels its destination even while the player previews
@@ -328,11 +329,14 @@ function guide:Reset()
     refresh(true)
 end
 
-function guide:Location(saved, kind, stop)
+function guide:Location(saved, kind, stop, reason)
     local id, difficulty, capacity
     if kind and saved.internalMaps and GetInstanceInfo then
         local name, _, level, _, size, _, _, mapID = GetInstanceInfo()
         id = liveID(name, mapID)
+        -- Login may report an instance type before its name. A later
+        -- area event will resolve it without discarding saved progress.
+        if not run and not id and (not name or name == "") then return end
         if name and (name:find(" - ", 1, true) or name == "Upper Blackrock Spire") then stop = name end
         difficulty = level or 1
         capacity = size
@@ -389,7 +393,7 @@ function guide:Location(saved, kind, stop)
         end
     end
     self.floor = run.wing
-    position.Start(id, run, livePosition)
+    position.Start(id, run, livePosition, reason or "unknown")
     self:StartLockouts(kind, capacity)
     refresh(true)
     AzerothRouteInstanceMap:Enter()
@@ -403,7 +407,8 @@ local function selectWing(fi)
     else
         -- A different portal is the only supported way into this wing.
         setEntry(wing)
-        position.Anchor(run.origin)
+        -- Browsing a possible wing while lost is not a checkpoint.
+        if not guide:Locating() then position.Anchor(run.origin) end
     end
     return true
 end
@@ -536,17 +541,38 @@ local function encounterID(guid)
     return guide.map.variants[id] or id
 end
 
+-- These encounters have a fixed pre-pull position. A short, confirmed
+-- interaction range can bound the search, never establish exact X/Y.
+local landmarks = {
+    [11502] = true, -- Ragnaros
+    [15727] = true, -- C'Thun
+    [23420] = true, -- Reliquary of Souls
+    [22917] = true, -- Illidan before the encounter
+    [25315] = true, -- Kil'jaeden
+}
+
 function guide:CheckCorpse(unit)
     if not run or not UnitIsDead or not UnitGUID then return end
     local dead = UnitIsDead(unit)
-    if dead ~= true and dead ~= 1 then return end
+    local corpse = dead == true or dead == 1
+    if not corpse and not (CheckInteractDistance and UnitAffectingCombat and GetUnitSpeed and self:Locating()) then return end
     local id = encounterID(UnitGUID(unit))
     local info = encounters[id]
-    if info and not self:Done(info.boss) then recordDeath(id, info, false) end
+    if not info or self:Done(info.boss) then return end
+    if corpse then
+        recordDeath(id, info, false)
+    elseif landmarks[id] and not UnitAffectingCombat(unit) and GetUnitSpeed(unit) == 0 then
+        local near = CheckInteractDistance(unit, 3)
+        if near == true or near == 1 then
+            local f, boss = self.map.floors[info.floor], info.boss
+            position.Landmark(info.floor, f.west - boss[3]*f.size, f.north - boss[4]*f.size, 25)
+        end
+    end
 end
 
 function guide:CombatLog(_, event, source, _, flags, dest, _, _, spell)
     if not run then return end
+    if AzerothRouteIndoorMotion then AzerothRouteIndoorMotion.CombatLog(event, source, dest, spell) end
     if event == "SPELL_CAST_SUCCESS" and self.map.wrath then
         local id = AzerothRouteWrathEvents.Victory(run.id, spell, source, encounterID, engaged)
         local info = encounters[id]
@@ -572,6 +598,7 @@ end
 -- dropdown entry is the outdoor map (bounds[0]), ahead of the indoor floors.
 function guide.NativeLevel()
     local level = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0
+    if type(level) ~= "number" or not (level >= 0 and level % 1 == 0) then return end
     if level > 0 and DungeonUsesTerrainMap and DungeonUsesTerrainMap() then return level - 1 end
     return level
 end
@@ -586,14 +613,16 @@ end
 -- The world axes in the client data are west and north. Only use live
 -- coordinates if the displayed map and floor have a known projection.
 livePosition = function()
-    if not GetPlayerMapPosition or not GetMapInfo or (GetMapInfo() or ""):lower() ~= guide.map.file:lower() then return end
+    local file = GetMapInfo and GetMapInfo()
+    if not GetPlayerMapPosition or type(file) ~= "string" or file:lower() ~= guide.map.file:lower() then return end
     local level = guide.NativeLevel()
     local b = guide.map.bounds[level]
     if not b then return end
     local plans = guide.map.native and guide.NativePlans(guide.id, level)
     if guide.map.native and not plans then return end
     local x, y = GetPlayerMapPosition("player")
-    if not x or not y or (x == 0 and y == 0) or not (x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
+    if type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0)
+       or not (x >= 0 and x <= 1 and y >= 0 and y <= 1) then return end
     return b[1] - x * b[3], b[2] - y * b[4], plans
 end
 
@@ -638,9 +667,9 @@ local function measure(targetFloor, index)
         levels = boss.levels
     end
     local west, north, fi = position.ForRoute()
+    -- Re-reading map fractions here can resurrect a stale pre-teleport
+    -- fix that the sampler has already rejected.
     if not west or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return end
-    local nativeWest, nativeNorth = livePosition()
-    if nativeWest then west, north = nativeWest, nativeNorth end
     local east = west - (floor.west - floor.size * x)
     local south = north - (floor.north - floor.size * y)
     local distance = math.sqrt(east * east + south * south)
@@ -678,8 +707,7 @@ function guide:Distance(fi, bi)
 end
 
 function guide:CorrectionHint()
-    if self.map.wrath then return "Open the map on your current floor." end
-    return self:Automatic() and "Shift-click your position on the map." or "Click your position on the map."
+    return "Locating your position..."
 end
 
 function guide:Direction()

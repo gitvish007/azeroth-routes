@@ -374,7 +374,7 @@ end
 local function drawRoute(fi, x, y, inRange)
     lastFloor, lastX, lastY, lastInRange, lastDraw = fi, x, y, inRange, 0
     local destination = guide.exit
-    local path = guide.targetFloor and (not destination or destination.anchor) and routing.Path(guide.id, fi, x, y,
+    local path = x and y and guide.targetFloor and (not destination or destination.anchor) and routing.Path(guide.id, fi, x, y,
         guide.targetFloor, guide.targetIndex, AzerothRouteIndoorPosition.Trail(), inRange, destination)
     local used, exit, exitKind, localGap = 0
     for _, leg in ipairs(path or {}) do
@@ -404,10 +404,10 @@ local function drawRoute(fi, x, y, inRange)
     for i = used + 1, #dots do dots[i]:Hide() end
     local status = bounds and nativeHint.text or status
     if destination and not destination.anchor then status:SetText(destination.hint)
+    elseif fi and not x then status:SetText(guide:CorrectionHint())
     elseif destination and fi == guide.targetFloor and not visibleFloor(fi) then
         status:SetText(destination.name .. " on " .. guide:FloorLabel(fi))
     elseif fi and not visibleFloor(fi) then status:SetText("Player on " .. guide:FloorLabel(fi))
-    elseif fi and not x then status:SetText(guide:CorrectionHint())
     elseif not guide.targetFloor then status:SetText("No required bosses left on this route.")
     elseif path and path.stairs == 2 then status:SetText("Climb the stairs to the Grand Ballroom")
     elseif path and path.stairs == 1 then status:SetText("Go down the stairs to the Gatehouse")
@@ -566,10 +566,11 @@ local function updatePlayer(_, elapsed)
     local fi, x, y, facing = guide:PlayerPosition()
     if fi and (manualFloor == fi or (not manualFloor and fi ~= guide.floor)) then view:Refresh(); return end
     drawPlayer(fi, x, y, facing)
-    if fi ~= lastFloor or (fi and lastDraw >= .15) then
+    local changed = fi ~= lastFloor or (x == nil) ~= (lastX == nil)
+    if changed or (fi and lastDraw >= .15) then
         -- Targeting a nearby boss can change the cue while standing still.
         local inRange = guide:TargetInRange(fi, x, y)
-        if fi ~= lastFloor or inRange ~= lastInRange or (x == nil) ~= (lastX == nil)
+        if changed or inRange ~= lastInRange
            or (x and ((x-lastX)^2 + (y-lastY)^2)*side^2 >= .45^2) then
             drawRoute(fi, x, y, inRange)
         else lastDraw = 0 end
