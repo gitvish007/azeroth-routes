@@ -8,6 +8,14 @@
 - `Options.lua`, `Browser.lua` and `Commands.lua` expose controls. Tracking filters and the explicitly selected destination are independent. Keep Normal and Heroic credit separate.
 - `Instances.lua`, `InstanceMap.lua` and `Indoor*.lua` manage indoor guidance. Boss progress belongs to a visit. Avoid loading loot or scanning achievements on every frame. See `tools/README.md` before regenerating art or data. Read only the relevant sections of large generated files.
 
+## In-game bugs in stable releases
+
+- Confirm the affected [published release](https://github.com/gitvish007/azeroth-routes/releases) from the installed version, including older tags such as `v3.15`. Ask if the version is unclear. Skip this issue process for snapshot-only and development-only failures.
+- Before coding, search open and closed GitHub issues. Reuse a matching report or [file a stable bug](https://github.com/gitvish007/azeroth-routes/issues/new?template=stable-bug.yml) with the `bug` label and the affected tag in the title, for example `[Stable v3.16.0]`. Record the feature ID, setup, steps, expected and observed results. Mark unknowns explicitly. Summarize private screenshots and logs without posting identifying information. Give the user the issue link.
+- For a matching open issue, add the new evidence and keep its original affected tag for the fix reference. If a fix already shipped, point users on older builds to that fix. If a stable build containing the verified fix fails again, file a linked regression with the newly affected tag.
+- Add a regression test and update affected guides. Open a PR or push the fix with `Stable-Bug: v3.16.0 Refs #123` on its own line in the body before any `## Release changes` section. Use the actual tag and issue number. Avoid auto-closing keywords and closing links in the Development sidebar.
+- Keep the issue open through merge and CI. Comment with the cause, PR or commit, verified test build and retest steps. A failed retest stays on that issue. On explicit in-game confirmation, match the report, confirm that the tested build contains the landed fix, and record the build and result before closing as completed. A numbered snapshot qualifies. Ask if the issue or test result is ambiguous.
+
 ## Make and check changes
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and search [Features.md](Features.md) before implementing a player-facing change. Run `python3 tools/features.py search loot` to look up a topic. Reuse existing IDs. Register new capabilities in the same change with a unique `module.topic` ID and `Unreleased`. The stable documentation job stamps only the features that shipped in the approved snapshot.

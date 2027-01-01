@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import release
-from validate_commits import history, proposed
+from validate_commits import history, proposed, stable_bugs, verify_report
 
 REGISTRY = """| Feature ID | Description | Introduced |
 | --- | --- | --- |
@@ -122,6 +122,64 @@ class HistoryTest(unittest.TestCase):
         self.commit('docs: Write changelog', 'CHANGELOG.md', '# Changelog\n')
         with self.assertRaisesRegex(ValueError, 'CHANGELOG.md'):
             history(self.root, 'v3.16.0', 'HEAD')
+
+    def test_stable_bug_links_stay_out_of_player_notes_and_history_is_offline(self):
+        title = 'fix(loot.order): List equipment first'
+        template = (Path(__file__).resolve().parents[1] / '.github/PULL_REQUEST_TEMPLATE.md').read_text()
+        self.assertEqual(stable_bugs(title + '\n\n' + template), {})
+        marked = title + ' (#43)\n\nStable-Bug: v3.16.0 Refs #123'
+        self.commit(marked)
+        with patch('validate_commits.verify_report') as lookup:
+            proposed(self.root, marked, 'HEAD^', merged=True)
+            lookup.assert_called_once_with('123', 'v3.16.0')
+            lookup.reset_mock()
+            proposed(self.root, title, 'HEAD^', merged=True)
+            self.commit('update: Improve previews (#44)\n\nStable-Bug: v3.15 Refs #124\n\n'
+                        '## Release changes\n- fix(maps.preview): Show the correct floor\n'
+                        '- improve(loot.order): List equipment before tokens')
+            self.git('tag', SNAPSHOT)
+            self.assertEqual(release.compose(SNAPSHOT), '### Enhancements\n\n- List equipment before tokens'
+                             '\n\n### Bug fixes\n\n- Show the correct floor')
+            self.assertNotIn('Refs #', release.preview_notes(SNAPSHOT))
+            lookup.assert_not_called()
+
+    def test_stable_bug_marker_requires_tag_and_nonclosing_references(self):
+        title = 'fix(loot.order): Sort gear\r\n\r\n'
+        ref = 'Stable-Bug: v3.16.0 Refs #123'
+        self.assertEqual(stable_bugs(title + ref + '\r\nStable-Bug: v3.15 Refs #99'),
+                         {'123': 'v3.16.0', '99': 'v3.15'})
+        for bad in ('v3.16.0-snapshot.29', 'v3.16.0-dev', 'v9.99.0'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                proposed(self.root, title + ref.replace('v3.16.0', bad))
+        for extra in ('Fixes #123', 'CLOSED: gitvish007/azeroth-routes#123',
+                      'resolve https://github.com/gitvish007/azeroth-routes/issues/123', ref):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                stable_bugs(title + ref + '\r\n' + extra)
+        for msg in (title + ref.replace('123', '0'), title + ref.replace('Refs', 'Fixes'),
+                    title.strip() + ' ' + ref, title + '## Release changes\n' + ref,
+                    'docs: Update the guide\n\n' + ref):
+            with self.subTest(message=msg), self.assertRaises(ValueError):
+                proposed(self.root, msg)
+
+    def test_pr_requires_an_open_bug_on_the_affected_stable_release(self):
+        release_info = dict(tag_name='v3.16.0', published_at='2026-12-26', draft=False, prerelease=False)
+        issue = dict(title='[Stable v3.16.0] Sorting', state='open', labels=[{'name': 'bug'}])
+        with patch('validate_commits.github_read') as read:
+            for report in (issue, dict(issue, title='[Stable] Sorting',
+                                       body='### Affected stable release\r\n\r\n3.16.0\r\n')):
+                read.side_effect = [release_info, report]
+                verify_report('123', 'v3.16.0')
+            for invalid in (dict(issue, pull_request={}), dict(issue, state='closed'), dict(issue, labels=[]),
+                            dict(issue, title='[Stable v3.15] Sorting'),
+                            dict(issue, body='### Affected stable release\n\nv3.16.0-snapshot.29')):
+                read.side_effect = [release_info, invalid]
+                with self.subTest(report=invalid), self.assertRaises(ValueError):
+                    verify_report('123', 'v3.16.0')
+            for invalid in (dict(release_info, draft=True), dict(release_info, prerelease=True),
+                            dict(release_info, published_at=None)):
+                read.side_effect = [invalid]
+                with self.subTest(release=invalid), self.assertRaises(ValueError):
+                    verify_report('123', 'v3.16.0')
 
     def test_release_and_following_cycle(self):
         self.commit('update: Improve loot and maps (#42)\n\n## Release changes\n'

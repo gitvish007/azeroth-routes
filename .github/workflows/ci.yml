@@ -12,6 +12,9 @@ jobs:
   contribution:
     name: Validate contribution
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      issues: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -21,7 +24,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Validate the proposed squash title, release changes and feature registry
+      - name: Validate the proposed squash, feature registry and stable bug references
+        env:
+          GH_TOKEN: ${{ github.token }}
         # Once installed, evaluate PR data with the base branch's validator.
         run: |
           if git cat-file -e HEAD^1:tools/validate_commits.py 2>/dev/null; then

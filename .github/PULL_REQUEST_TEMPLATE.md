@@ -4,6 +4,12 @@
 
 <!-- What changed and why? Include relevant feature IDs, reproduction steps or screenshots. -->
 
+<!-- For a bug reported in game on stable, file or find the issue before coding.
+Add one line per issue here, replacing the example tag and number.
+Stable-Bug: v3.16.0 Refs #123
+Use a plain reference. Avoid closing keywords and the Development sidebar.
+Omit this for snapshot-only bugs and other changes. -->
+
 <!-- For an "update: Summary" title, add a "## Release changes" section here with at least two "- kind(module.topic): Description" bullets, one per ID. -->
 
 ## Testing
@@ -14,7 +20,8 @@
 
 ## In-game verification
 
-<!-- Include instance, class, difficulty and results when relevant. If untested, say what still needs verification in WoW 3.3.5a. -->
+<!-- Include the build, steps and result or state what is still untested.
+Keep stable issues open until a player confirms the original scenario in game on a build containing the fix. -->
 
 ## Documentation
 

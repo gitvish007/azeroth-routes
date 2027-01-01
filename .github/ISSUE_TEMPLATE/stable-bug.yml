@@ -1,0 +1,61 @@
+name: Stable release bug
+description: Report a problem you encountered in game on a published stable release of Azeroth Routes.
+title: "[Stable] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Search existing reports](https://github.com/gitvish007/azeroth-routes/issues?q=is%3Aissue) first. If a report matches, add your results there, including failed retests.
+        If you saw this only on a snapshot or development build, send the build number and feedback to the tester or the relevant PR.
+  - type: checkboxes
+    id: confirmed
+    attributes:
+      label: In-game confirmation
+      options:
+        - label: I encountered this in game on a published stable release.
+          required: true
+  - type: input
+    id: release
+    attributes:
+      label: Affected stable release
+      description: Check the login message or AzerothRoutes.toc and match it to a [published release](https://github.com/gitvish007/azeroth-routes/releases). Enter the exact tag.
+      placeholder: v3.16.0
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Where and how did you play?
+      description: Include the client build, zone or instance, floor, boss, difficulty, raid size, character class and relevant settings where applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Describe where you started, what you clicked or did, and how often the problem occurs.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Actual result
+      description: Include any workaround or the last version that worked, if known.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots, video or Lua errors
+      description: This issue is public. Remove names, chat, account details and other private information before posting.
+  - type: markdown
+    attributes:
+      value: |
+        After a fix is available, repeat your steps and comment here with the exact build and result. A snapshot containing the fix is fine for this retest.

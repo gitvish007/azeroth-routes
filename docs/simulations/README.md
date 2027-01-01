@@ -44,6 +44,8 @@ Compare matching stages in KiB, especially **Karazhan**, **Outside again** and *
 
 ## Preserve a new case
 
+For an in-game failure on a published stable version, [find or file the issue first](../../CONTRIBUTING.md#track-an-in-game-bug-in-a-stable-release). Link the simulation to the issue and record the in-game retest there. Snapshot-only failures stay in the test or PR discussion.
+
 1. Copy the [report template](template.md) into this directory or extend an existing report. Link the report here. Record the baseline tag, exact inputs, expected outcome and first point of failure.
 2. Keep the smallest reproducible case in `tests/`. Put shared inputs in `tests/fixtures/` and resolve their paths relative to the test script so they work against an extracted ZIP. Leave raw recordings and generated logs out of Git.
 3. Run `python3 tools/build.py` before publishing. It discovers `tests/test_*.py` and `tests/test-*.lua`, runs the Python checks and runs the Lua suites against both source and the installed ZIP. Pass `--lua /path/to/lua` if needed. Run the memory comparison separately.
