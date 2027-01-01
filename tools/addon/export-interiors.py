@@ -1,6 +1,6 @@
 """Rebuild the renderer's .mesh inputs from WotLK navigation tiles and the add-on.
 
-Usage: python3 tools/export-interiors.py PATH_TO_MMAPS OUTPUT_DIR --lua lua5.1
+Usage: python3 tools/addon/export-interiors.py PATH_TO_MMAPS OUTPUT_DIR --lua lua5.1
 
 geometry-selection.json pins the Elwynsiaa/data revision and the original
 floor selections used to build IndoorPaths.lua. Each floor stores a bit set
@@ -20,6 +20,7 @@ import zlib
 
 
 TOOLS = Path(__file__).resolve().parent
+ROOT = TOOLS.parents[1]
 VERTEX = struct.Struct('<3f')
 POLYGON = struct.Struct('<4x6H12xHBx')  # dtPoly: six vertex IDs, flags, count
 FACE = struct.Struct('<19f')  # six (u, v, elevation) triples and material
@@ -40,7 +41,7 @@ def atlas(lua):
             for i = 1, #nodes, 3 do print(id, nodes[i], nodes[i+1], nodes[i+2]) end
         end
     """
-    output = subprocess.check_output([lua, '-'], input=source, cwd=TOOLS.parent, text=True)
+    output = subprocess.check_output([lua, '-'], input=source, cwd=ROOT, text=True)
     floors = {}
     for line in output.splitlines():
         mid, fi, *values = line.split()
@@ -91,7 +92,7 @@ def faces(tiles, mask, projection):
 
 
 def export(args, output):
-    maps = json.loads((TOOLS / 'geometry-selection.json').read_text())['maps']
+    maps = json.loads((TOOLS / 'data' / 'geometry-selection.json').read_text())['maps']
     floors = atlas(args.lua)
     expected = {(int(m), i + 1) for m, s in maps.items() for i in range(len(s['floors']))}
     if expected != floors.keys():

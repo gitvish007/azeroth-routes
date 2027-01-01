@@ -57,18 +57,18 @@ jobs:
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/check_release.py github
+        run: python3 tools/releases/check_release.py github
       - name: Check GitBook access, release page and pending changes
         if: inputs.snapshot == ''
         env:
           STABLE_TAG: ${{ steps.latest.outputs.tag }}
           GITBOOK_API_TOKEN: ${{ secrets.GITBOOK_API_TOKEN }}
-        run: python3 tools/check_release.py gitbook
+        run: python3 tools/releases/check_release.py gitbook
       - name: Preview changes from the selected snapshot without publishing
         if: inputs.snapshot != ''
         env:
           PREVIEW_SNAPSHOT: ${{ inputs.snapshot }}
-        run: python3 tools/check_release.py preview
+        run: python3 tools/releases/check_release.py preview
       - name: Simulate publication, retries and conflicts with mocked services
         run: python3 -m unittest discover -s tests -p 'test_*.py'
 
@@ -100,12 +100,12 @@ jobs:
       - name: Install Lua 5.1
         run: sudo apt-get update -qq && sudo apt-get install -y lua5.1
       - name: Build and test the selected commit
-        run: python3 tools/release.py build
+        run: python3 tools/releases/release.py build
       - name: Publish and verify the GitHub release
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/release.py publish
+        run: python3 tools/releases/release.py publish
 
   changelog:
     name: Update stable changelog, README and feature versions
@@ -135,9 +135,9 @@ jobs:
           STABLE_RELEASE_ID: ${{ needs.stable.outputs.release_id }}
           STABLE_SHA256: ${{ needs.stable.outputs.sha256 }}
         run: |
-          python3 tools/release.py record
-          python3 tools/release.py readme
-          python3 tools/release.py features
+          python3 tools/releases/release.py record
+          python3 tools/releases/release.py readme
+          python3 tools/releases/release.py features
 
   gitbook:
     name: Publish GitBook release notes
@@ -167,7 +167,7 @@ jobs:
           STABLE_RELEASE_ID: ${{ needs.stable.outputs.release_id }}
           STABLE_SHA256: ${{ needs.stable.outputs.sha256 }}
           GITBOOK_API_TOKEN: ${{ secrets.GITBOOK_API_TOKEN }}
-        run: python3 tools/gitbook.py
+        run: python3 tools/releases/gitbook.py
 
   curseforge:
     name: Upload to CurseForge
@@ -199,4 +199,4 @@ jobs:
           STABLE_RELEASE_ID: ${{ needs.stable.outputs.release_id }}
           STABLE_SHA256: ${{ needs.stable.outputs.sha256 }}
           CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
-        run: python3 tools/curseforge.py upload
+        run: python3 tools/releases/curseforge.py upload

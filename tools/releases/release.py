@@ -237,7 +237,7 @@ def build(job, *, output_dir=None):
                             job.commit, NAME, 'tests'], cwd=ROOT, check=True)
             with ZipFile(archive) as tree:
                 tree.extractall(source)
-        args = [sys.executable, ROOT / 'tools/build.py', '--source-dir', source, '--version', job.tag[1:]]
+        args = [sys.executable, Path(__file__).with_name('build.py'), '--source-dir', source, '--version', job.tag[1:]]
         if output_dir is not None:
             args.extend(['--output-dir', output_dir])
         subprocess.run(args, cwd=ROOT, check=True)

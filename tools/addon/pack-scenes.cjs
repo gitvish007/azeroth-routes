@@ -2,6 +2,7 @@
 // Run with Node.js and sharp. The small inset excludes the shared seams.
 const sharp = require("sharp")
 const fs = require("fs")
+const path = require("path")
 async function pack(input) {
   const {width, height} = await sharp(input).metadata()
   const w = Math.floor(width/2), h = Math.floor(height/2)
@@ -65,6 +66,6 @@ const portal=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="64" hei
   <path d="M20 48H44L56 59H8Z" fill="#573419"/>
   <path d="M20 49H44M15 54H49M6 59H58" stroke="#ffeaac" stroke-width="3"/>
 </svg>`)
-const markers = [symbol("Entrance",portal,64), symbol("Jergosh","tools/jergosh.png",128)]
+const markers = [symbol("Entrance",portal,64), symbol("Jergosh",path.join(__dirname, "assets", "jergosh.png"),128)]
 if (process.argv[2]) markers.push(pack(process.argv[2]), symbol("Trail",Buffer.from(bead),16))
 Promise.all(markers).catch(err=>{console.error(err); process.exitCode = 1})

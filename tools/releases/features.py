@@ -29,7 +29,7 @@ def main():
     parser.add_argument('action', choices=['search'])
     parser.add_argument('term', nargs='?', default='', help='Part of the ID, description or version')
     args = parser.parse_args()
-    path = Path(__file__).resolve().parents[1] / 'Features.md'
+    path = Path(__file__).resolve().parents[2] / 'Features.md'
     registry = parse_registry(path.read_text(encoding='utf-8'))
     found = 0
     for topic, (description, version) in registry.items():

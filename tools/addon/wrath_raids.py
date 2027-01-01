@@ -3,7 +3,7 @@
 Entrance targets from areatrigger_teleport. Static creature and object
 positions from AzerothCore world tables. Script references below refer to
 src/server/scripts/Northrend in the same revision pinned in build-loot.py.
-Boss keys and shared kill members come from tools/wrath_loot.py.
+Boss keys and shared kill members come from tools/addon/wrath_loot.py.
 """
 
 ENTRIES = {

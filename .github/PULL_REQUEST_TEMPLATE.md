@@ -14,9 +14,9 @@ Omit this for snapshot-only bugs and other changes. -->
 
 ## Testing
 
-- [ ] Validated the proposed title and body with tools/validate_commits.py
+- [ ] Validated the proposed title and body with tools/releases/validate_commits.py
 - [ ] Added or updated regression tests in `tests/addon/` or `tests/releases/` where applicable (see `tests/README.md`)
-- [ ] Ran python3 tools/build.py with Python 3.9+ and Lua 5.1
+- [ ] Ran python3 tools/releases/build.py with Python 3.9+ and Lua 5.1
 
 ## In-game verification
 

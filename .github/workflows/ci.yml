@@ -27,14 +27,14 @@ jobs:
       - name: Validate the proposed squash, feature registry and stable bug references
         env:
           GH_TOKEN: ${{ github.token }}
-        # Once installed, evaluate PR data with the base branch's validator.
+        # Always use the base revision, including PRs opened before the tools moved.
         run: |
-          if git cat-file -e HEAD^1:tools/validate_commits.py 2>/dev/null; then
-            git archive HEAD^1 tools/validate_commits.py tools/contributions.py | tar -x -C "$RUNNER_TEMP"
-            python3 "$RUNNER_TEMP/tools/validate_commits.py" --pr
-          else
-            python3 tools/validate_commits.py --pr
+          validator_dir=tools/releases
+          if ! git cat-file -e "HEAD^1:$validator_dir/validate_commits.py" 2>/dev/null; then
+            validator_dir=tools
           fi
+          git archive HEAD^1 "$validator_dir/validate_commits.py" "$validator_dir/contributions.py" | tar -x -C "$RUNNER_TEMP"
+          python3 "$RUNNER_TEMP/$validator_dir/validate_commits.py" --pr
 
   test:
     runs-on: ubuntu-24.04
@@ -48,4 +48,4 @@ jobs:
       - name: Install Lua 5.1
         run: sudo apt-get update -qq && sudo apt-get install -y lua5.1
       - name: Test, package and verify the installed addon
-        run: python3 tools/build.py
+        run: python3 tools/releases/build.py

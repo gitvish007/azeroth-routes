@@ -1,10 +1,10 @@
-"""Build an installable archive. Use tools/build.py to also run the Lua suites."""
+"""Build an installable archive. Use tools/releases/build.py to also run the Lua suites."""
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 NAME = 'AzerothRoutes'
 VERSION = re.compile(r'[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-dev|-snapshot(?:\.[0-9]+)?)?')
 

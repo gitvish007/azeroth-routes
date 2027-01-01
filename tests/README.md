@@ -1,6 +1,6 @@
 # Azeroth Routes tests
 
-Choose the folder by what could break. Both folders contain Python tests.
+Choose the folder by what could break. Both folders contain Python tests. Keep checks for [addon generators](../tools/addon/README.md) in `tests/addon/` and checks for [release tools](../tools/releases/README.md) in `tests/releases/`.
 
 | What you are checking | Where to put it | Example |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 ## Run the full build
 
 ```sh
-python3 tools/build.py
+python3 tools/releases/build.py
 ```
 
 Pass `--lua /path/to/lua` or set `LUA` if needed. The build runs Python tests from both folders, runs the Lua suites against the source, packages the addon and repeats the Lua suites against the extracted ZIP. Tests and fixtures stay outside the ZIP.

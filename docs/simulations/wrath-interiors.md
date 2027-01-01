@@ -4,7 +4,7 @@ The guide adds 50 plans across 16 dungeons and eight raids. Onyxia’s Lair alre
 
 ## Repeat the checks
 
-From the repository root, use Lua 5.1. The shipped data is sufficient for these checks. The [offline build instructions](../../tools/README.md#wrath-terrain) cover changes to the geometry.
+From the repository root, use Lua 5.1. The shipped data is sufficient for these checks. The [offline build instructions](../../tools/addon/README.md#wrath-terrain) cover changes to the geometry.
 
 ```sh
 lua5.1 tests/addon/test-wrath-paths.lua
@@ -13,7 +13,7 @@ lua5.1 tests/addon/test-route.lua
 lua5.1 tests/addon/test-boss-info.lua
 lua5.1 tests/addon/test-loot-ui.lua
 lua5.1 tests/addon/test-options.lua
-python3 tools/build.py
+python3 tools/releases/build.py
 ```
 
 | Scenario | What the simulator checks |
@@ -49,7 +49,7 @@ The local build passed 45 Python tests and 24 Lua suites. The suites ran on the 
 | Lua memory after load in KiB | 2,684.3 | 3,040.2 |
 | Lua memory after ten more visit cycles in KiB | 3,680.3 | 4,035.9 |
 
-The [Lua benchmark](../../tools/measure-memory.lua) repeats Ragefire Chasm and Karazhan for comparison with earlier snapshots. Both builds ended with 1,702 simulated UI objects. These numbers exclude native frames and graphics memory.
+The [Lua benchmark](../../tools/addon/measure-memory.lua) repeats Ragefire Chasm and Karazhan for comparison with earlier snapshots. Both builds ended with 1,702 simulated UI objects. These numbers exclude native frames and graphics memory.
 
 ## Snapshot.26 measurements
 

@@ -1,6 +1,6 @@
 # Staircases and floor transitions
 
-[Simulation handbook](README.md) · [Baseline snapshot.21](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.21) · [Map data](../../tools/README.md#terrain)
+[Simulation handbook](README.md) · [Baseline snapshot.21](https://github.com/gitvish007/azeroth-routes/releases/tag/v3.16.0-snapshot.21) · [Map data](../../tools/addon/README.md#terrain)
 
 ## What failed
 
@@ -18,7 +18,7 @@ lua5.1 tests/addon/test-indoor-position.lua
 lua5.1 tests/addon/test-indoor-ledges.lua
 lua5.1 tests/addon/test-indoor-routing.lua
 lua5.1 tests/addon/test-route.lua
-python3 tools/build.py --lua lua5.1
+python3 tools/releases/build.py --lua lua5.1
 ```
 
 The build automatically checks the generated data and replays the routes on source and again against the extracted ZIP. The optional `--report` switch adds a comparison with motion matching disabled. The report prints a row for each route that failed in either mode. A failure with matching enabled includes the step length, offset and expected and observed floor numbers.
@@ -68,21 +68,21 @@ A walking link can represent stairs, a ramp or a passage between two drawn plans
 
 ## Rebuild the calibration
 
-1. When navigation geometry, floor masks or graph endpoints change, use the [pinned tiles](../../tools/README.md#terrain) outside the repository. [The exporter](../../tools/trace-transitions.py) verifies tile checksums, matches each landing to a polygon on its floor, then searches connected polygons with a vertical weight of 1.3. The [reference file](../../tests/addon/fixtures/transitions.tsv) contains 5,564 west, north and elevation triples in yards. Use `--check` alone to compare a local tile set with the committed fixture without replacing it.
+1. When navigation geometry, floor masks or graph endpoints change, use the [pinned tiles](../../tools/addon/README.md#terrain) outside the repository. [The exporter](../../tools/addon/trace-transitions.py) verifies tile checksums, matches each landing to a polygon on its floor, then searches connected polygons with a vertical weight of 1.3. The [reference file](../../tests/addon/fixtures/transitions.tsv) contains 5,564 west, north and elevation triples in yards. Use `--check` alone to compare a local tile set with the committed fixture without replacing it.
 2. Run [the calibration generator](../../tests/addon/support/calibrate.lua) from the root. If only the simplification or encoding changed, skip the Python exporter. The generator checks both endpoints, simplifies horizontal bends to a two-yard tolerance before rounding, and packs signed deltas in tenths of a yard. Do not edit [TransitionData.lua](../../AzerothRoutes/TransitionData.lua) by hand.
 3. Review changed routes and counts. Investigate any missing landing or newly skipped leg before updating coverage assertions. Rerun the checks above and commit the fixture, generated data, test and report together.
 
 ```sh
-python3 tools/trace-transitions.py /path/to/mmaps --lua lua5.1
-python3 tools/trace-transitions.py /path/to/mmaps --lua lua5.1 --check
+python3 tools/addon/trace-transitions.py /path/to/mmaps --lua lua5.1
+python3 tools/addon/trace-transitions.py /path/to/mmaps --lua lua5.1 --check
 lua5.1 tests/addon/support/calibrate.lua --write
 lua5.1 tests/addon/test-indoor-transitions.lua --report
-python3 tools/build.py --lua lua5.1
+python3 tools/releases/build.py --lua lua5.1
 ```
 
 ## Size and retained memory
 
-The two locally built ZIPs were extracted separately and measured with the same [Lua 5.1 benchmark](../../tools/measure-memory.lua). See the [comparison commands](README.md#compare-memory-and-package-size). The game receives compact paths and the [motion matcher](../../AzerothRoutes/IndoorTravel.lua). Only the current visit indexes its landings. The guide expands nearby paths and releases bends after moving away. It records no movement history in saved variables.
+The two locally built ZIPs were extracted separately and measured with the same [Lua 5.1 benchmark](../../tools/addon/measure-memory.lua). See the [comparison commands](README.md#compare-memory-and-package-size). The game receives compact paths and the [motion matcher](../../AzerothRoutes/IndoorTravel.lua). Only the current visit indexes its landings. The guide expands nearby paths and releases bends after moving away. It records no movement history in saved variables.
 
 | Measurement | Snapshot.21 | Snapshot.22 | Change |
 | --- | ---: | ---: | ---: |

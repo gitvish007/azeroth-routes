@@ -43,4 +43,4 @@ jobs:
           UPLOAD_CURSEFORGE: ${{ inputs.publish }}
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
           CURSEFORGE_API_TOKEN: ${{ inputs.publish && secrets.CURSEFORGE_API_TOKEN || '' }}
-        run: python3 tools/curseforge.py recover
+        run: python3 tools/releases/curseforge.py recover

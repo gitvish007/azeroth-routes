@@ -33,11 +33,11 @@ The Lua suites exercise add-on code with simulated client inputs. They cannot ve
 
 ## Compare memory and package size
 
-Use the same [memory benchmark](../../tools/measure-memory.lua) and Lua executable for both builds. Pass the earlier build’s extracted add-on directory to the first command.
+Use the same [memory benchmark](../../tools/addon/measure-memory.lua) and Lua executable for both builds. Pass the earlier build’s extracted add-on directory to the first command.
 
 ```sh
-lua5.1 tools/measure-memory.lua /path/to/previous/AzerothRoutes
-lua5.1 tools/measure-memory.lua
+lua5.1 tools/addon/measure-memory.lua /path/to/previous/AzerothRoutes
+lua5.1 tools/addon/measure-memory.lua
 ```
 
 Compare matching stages in KiB, especially **Karazhan**, **Outside again** and **After 10 more cycles**. The script reports retained Lua memory after collection and simulated UI object counts. Peak usage, native frames and graphics memory require client measurements. Compare ZIP bytes separately with `wc -c` on the two archives.
@@ -48,5 +48,5 @@ For an in-game failure on a published stable version, [find or file the issue fi
 
 1. Copy the [report template](template.md) into this directory or extend an existing report. Link the report here. Record the baseline tag, exact inputs, expected outcome and first point of failure.
 2. Keep the smallest reproducible case in [tests/addon/](../../tests/addon/). Follow the [test placement guide](../../tests/README.md) for filenames and release checks. Put shared inputs in `tests/addon/fixtures/` and resolve their paths relative to the test script so they work against an extracted ZIP. Leave raw recordings and generated logs out of Git.
-3. Run `python3 tools/build.py` before publishing. It runs the Python checks in both test folders, then runs `tests/addon/test-*.lua` against both source and the installed ZIP. Pass `--lua /path/to/lua` if needed. Run the memory comparison separately.
+3. Run `python3 tools/releases/build.py` before publishing. It runs the Python checks in both test folders, then runs `tests/addon/test-*.lua` against both source and the installed ZIP. Pass `--lua /path/to/lua` if needed. Run the memory comparison separately.
 4. Commit the report, tests and related changes together. To revisit a decision, run `git log --oneline -- docs/simulations/ tests/` and inspect the relevant commit with `git show`.

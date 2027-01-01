@@ -190,6 +190,8 @@ Names work across all four continents. Shift-right-click a zone-map pin to resto
 
 ## Build and test
 
+[Developer tools](tools/README.md) · [Addon data and artwork](tools/addon/README.md) · [Release automation](tools/releases/README.md)
+
 See the [test guide](tests/README.md) for focused commands and where to add new tests. Addon behavior and data checks live in `tests/addon/`. Packaging and release automation checks live in `tests/releases/`.
 
 Use the [simulation handbook](docs/simulations/README.md) to reproduce a route, compare memory use or record a new test case. The [staircase report](docs/simulations/staircases.md) explains how to rebuild the calibration and check every instance offline.
@@ -197,7 +199,7 @@ Use the [simulation handbook](docs/simulations/README.md) to reproduce a route, 
 Install Python 3.9+ and Lua 5.1. From the repository root run the same build used by GitHub Actions.
 
 ```sh
-python3 tools/build.py
+python3 tools/releases/build.py
 ```
 
 The command runs Python tests, runs all Lua suites on the source, packages the add-on and repeats the Lua suites on the extracted ZIP. It writes the verified ZIP under `dist/`. If needed, use `--lua /path/to/lua` or set `LUA`. To test a specific package version locally, add `--version 3.16.0-snapshot.29`. This only changes the files inside the ZIP.
@@ -218,7 +220,7 @@ Write the player-facing change once in your PR title or direct commit subject. F
 
 The workflow reads mainline commits after the previous stable tag through the selected snapshot. The latest description per ID wins, new features retain their category, and reverts cancel unpublished changes. Maintenance commits do not appear in player notes. To reproduce v3.16.0, the tool reads the original notes from the snapshot tags and uses the [archived baseline](https://github.com/gitvish007/azeroth-routes/tree/v3.16.0/changes) for snapshots 1–11.
 
-With the full history and tags, run `python3 tools/release.py preview <snapshot-tag>` to review selected, superseded and cancelled revisions. Use `python3 tools/release.py notes <snapshot-tag>` for the exact player text. A maintenance-only snapshot can be tested but cannot become a stable release with empty notes.
+With the full history and tags, run `python3 tools/releases/release.py preview <snapshot-tag>` to review selected, superseded and cancelled revisions. Use `python3 tools/releases/release.py notes <snapshot-tag>` for the exact player text. A maintenance-only snapshot can be tested but cannot become a stable release with empty notes.
 
 ### Verify or preview without publishing
 
@@ -253,7 +255,7 @@ After GitHub verifies the stable release, two jobs use the approved snapshot’s
 ### CurseForge setup and recovery
 
 - **One-time setup.** Generate an [author upload token](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api) with access to [Azeroth Routes](https://www.curseforge.com/wow/addons/azeroth-routes). In [GitHub Actions secrets](https://github.com/gitvish007/azeroth-routes/settings/secrets/actions), add a repository secret named `CURSEFORGE_API_TOKEN`. Keep the token out of code, chat and logs. GitHub-only releases and snapshots need no CurseForge credentials.
-- **Preview.** With the snapshot tag fetched locally, run `python3 tools/curseforge.py dry-run v3.16.0-snapshot.29`. Set `LUA` if needed. This downloads the public GitHub snapshot, tests a temporary stable build, compares its contents and prepares the upload in memory. It never creates a tag or sends a file. It cannot verify CurseForge credentials or moderation.
+- **Preview.** With the snapshot tag fetched locally, run `python3 tools/releases/curseforge.py dry-run v3.16.0-snapshot.29`. Set `LUA` if needed. This downloads the public GitHub snapshot, tests a temporary stable build, compares its contents and prepares the upload in memory. It never creates a tag or sends a file. It cannot verify CurseForge credentials or moderation.
 - **Submission.** The optional upload checks that the approved release is still GitHub's latest stable release and verifies its ZIP checksum. It targets project `1878796`, game version `3.3.5`, release type **Release**. The Actions job summary records the returned file ID. CurseForge reviews the file before making it available.
 - **Retry.** If the upload fails, the GitHub release stays published. There are no automatic submission retries. Use the standalone action below to check for a public copy before retrying.
 
@@ -277,12 +279,12 @@ The routes track 960 objectives across 879 exploration stops, 58 dungeon entranc
 
 The add-on keeps a compact directory and packed data in the same folder. A preview reads the encounters on the floors you open. Live guidance builds walking routes and reads terrain as needed for the current visit. Leaving the instance or turning off **Internal maps** releases that navigation data. The outdoor map reuses labels, dots and connectors, so the client can keep some UI objects after you close it.
 
-`InteriorData.lua` and `WrathData.lua` group encounters by instance ID and floor. The transparent plans in `Interiors/<id>-<floor>.tga` use 1024 × 512 textures for the original atlas and 512 × 256 for Wrath additions. The renderer uses [navigation polygons](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/mmaps). The [artwork build guide](tools/README.md) describes how to regenerate the maps and their placement data. The plans group nearby walkways by encounter and elevation, so stairs, overlapping rooms and some boundaries are approximate. Pins for patrols, random encounters and summons mark a representative location or trigger.
+`InteriorData.lua` and `WrathData.lua` group encounters by instance ID and floor. The transparent plans in `Interiors/<id>-<floor>.tga` use 1024 × 512 textures for the original atlas and 512 × 256 for Wrath additions. The renderer uses [navigation polygons](https://github.com/Elwynsiaa/data/tree/cefe45546e001f7745022479912dd140861a3647/mmaps). The [artwork build guide](tools/addon/README.md) describes how to regenerate the maps and their placement data. The plans group nearby walkways by encounter and elevation, so stairs, overlapping rooms and some boundaries are approximate. Pins for patrols, random encounters and summons mark a representative location or trigger.
 
 Encounter IDs, entrance locations and boss positions use [AzerothCore world data](https://github.com/azerothcore/azerothcore-wotlk/tree/master/data/sql/base/db_world) and [encounter scripts](https://github.com/azerothcore/azerothcore-wotlk/tree/master/src/server/scripts). Optional coordinate transforms use [WDM map bounds](https://github.com/Trimitor/WDM-patch). Azeroth Routes works without a client patch or external add-on.
 
-[`tools/build-loot.py`](tools/build-loot.py) builds the bundled loot catalog and a per-boss availability index from [AzerothCore loot tables](https://www.azerothcore.org/wiki/loot_template) and client icon references. The catalog covers 6,825 items across 486 of the 489 atlas markers. All 125 encounters on the Wrath maps share their loot lists with the built-in map browser. The generator checks token and quest metadata as well as rare, epic and legendary quality. It calculates [drop estimates](tools/README.md#loot-catalog-and-drop-rates) and sorts each difficulty by item type before packaging. Oggleflint, Bazzalan and Hamhock have no matching entries. The catalog omits random world drops.
+[`tools/addon/build-loot.py`](tools/addon/build-loot.py) builds the bundled loot catalog and a per-boss availability index from [AzerothCore loot tables](https://www.azerothcore.org/wiki/loot_template) and client icon references. The catalog covers 6,825 items across 486 of the 489 atlas markers. All 125 encounters on the Wrath maps share their loot lists with the built-in map browser. The generator checks token and quest metadata as well as rare, epic and legendary quality. It calculates [drop estimates](tools/addon/README.md#loot-catalog-and-drop-rates) and sorts each difficulty by item type before packaging. Oggleflint, Bazzalan and Hamhock have no matching entries. The catalog omits random world drops.
 
-[`tools/build-boss-stats.py`](tools/build-boss-stats.py) generates `BossStats.lua` from [AzerothCore creature templates and level data](https://github.com/azerothcore/azerothcore-wotlk/tree/7c830e60a03ba65eb13b4cf6542f3de476f7d049/data/sql/base/db_world). The estimates use each creature’s highest spawn level and a 1× health multiplier. Encounter scripts and server settings can change these values.
+[`tools/addon/build-boss-stats.py`](tools/addon/build-boss-stats.py) generates `BossStats.lua` from [AzerothCore creature templates and level data](https://github.com/azerothcore/azerothcore-wotlk/tree/7c830e60a03ba65eb13b4cf6542f3de476f7d049/data/sql/base/db_world). The estimates use each creature’s highest spawn level and a 1× health multiplier. Encounter scripts and server settings can change these values.
 
 `IndoorPaths.lua` links walkable corridors to boss positions and floor transitions. `IndoorFloors.lua` reads walkable areas from `IndoorTerrain.lua`. Karazhan room labels come from [WMOAreaTable](https://github.com/Elwynsiaa/data/blob/cefe45546e001f7745022479912dd140861a3647/dbc/WMOAreaTable.dbc). The minimap displacement approach was inspired by [Zugbonk’s Advanced Maps](https://www.curseforge.com/wow/addons/frosty-zugbonk-advanced-maps).

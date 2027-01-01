@@ -2,7 +2,7 @@
 
 See [recovering missed victories](encounter-progress.md) for the Trial of the Crusader replay. Each row below starts with a confirmed encounter in the same instance save. Read the middle column from left to right. For example, a confirmed Sjonnir win establishes that the Tribunal finished. It says nothing about Krystallus or the Maiden of Grief.
 
-The links point to the [AzerothCore revision used for the add-on data](../../tools/README.md#wrath-terrain). Each arrow points to an earlier requirement. A chain also establishes all prerequisites farther to the right. These rules update the visit map only. They grant no achievement or repeat credit.
+The links point to the [AzerothCore revision used for the add-on data](../../tools/addon/README.md#wrath-terrain). Each arrow points to an earlier requirement. A chain also establishes all prerequisites farther to the right. These rules update the visit map only. They grant no achievement or repeat credit.
 
 ## Dungeons
 

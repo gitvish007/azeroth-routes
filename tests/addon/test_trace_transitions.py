@@ -5,7 +5,7 @@ import struct
 import unittest
 
 
-generator = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'tools' / 'trace-transitions.py'))
+generator = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'tools' / 'addon' / 'trace-transitions.py'))
 landing = generator['landing']
 mesh = generator['mesh']
 walk = generator['walk']
@@ -29,7 +29,16 @@ class TransitionTest(unittest.TestCase):
     def test_exporter_writes_the_fixture_used_by_the_lua_replay(self):
         fixture = Path(__file__).resolve().parent / 'fixtures' / 'transitions.tsv'
         self.assertEqual(generator['FIXTURE'], fixture)
-        self.assertTrue(fixture.is_file())
+        with fixture.open() as rows:
+            self.assertEqual(rows.readline(), generator['HEADER'])
+
+    def test_boss_level_generator_can_find_its_section(self):
+        path = generator['TOOLS'] / 'trace-boss-levels.py'
+        levels = runpy.run_path(str(path))
+        self.assertEqual(levels['ATLAS'], Path(__file__).resolve().parents[2] / 'AzerothRoutes/InteriorData.lua')
+        before, after = levels['ATLAS'].read_text().split(levels['BEGIN'])
+        self.assertNotIn(levels['END'], before)
+        self.assertEqual(after.count(levels['END']), 1)
 
     def test_floor_mask_disambiguates_stacked_landings(self):
         centers = [(11, 22, 5), (11, 22, 15)]

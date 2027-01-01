@@ -11,7 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'releases'))
 import check_release
 import gitbook
 import release
@@ -54,10 +54,10 @@ class ReleaseDocsTest(DocsTestCase):
             if path.name != 'release.yml':
                 self.assertNotIn('secrets.GITBOOK_API_TOKEN', workflow)
                 continue
-            self.assertIn('python3 tools/release.py readme', workflow)
+            self.assertIn('python3 tools/releases/release.py readme', workflow)
             self.assertEqual(workflow.count('secrets.GITBOOK_API_TOKEN'), 2)
             self.assertEqual(re.findall(r'secrets.GITBOOK_API_TOKEN \}\}\n        run: (.*)', workflow),
-                             ['python3 tools/check_release.py gitbook', 'python3 tools/gitbook.py'])
+                             ['python3 tools/releases/check_release.py gitbook', 'python3 tools/releases/gitbook.py'])
 
     def test_workflow_defaults_to_an_isolated_read_only_job(self):
         workflow = (release.ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8')
@@ -67,9 +67,9 @@ class ReleaseDocsTest(DocsTestCase):
         dry, live = jobs.split('\n  stable:\n')
         for expected in ('inputs.dry_run &&', 'contents: read', 'persist-credentials: false',
                          'github.actor_id == github.repository_owner_id', "github.ref == 'refs/heads/main'",
-                         'python3 tools/check_release.py github', 'python3 tools/check_release.py gitbook'):
+                         'python3 tools/releases/check_release.py github', 'python3 tools/releases/check_release.py gitbook'):
             self.assertIn(expected, dry)
-        for forbidden in (': write', 'CURSEFORGE_API_TOKEN', 'tools/release.py ', 'tools/gitbook.py'):
+        for forbidden in (': write', 'CURSEFORGE_API_TOKEN', 'tools/releases/release.py ', 'tools/releases/gitbook.py'):
             self.assertNotIn(forbidden, dry)
         self.assertIn("github.event.inputs.dry_run == 'false' &&", live.split('    env:')[0])
         for name in ('changelog', 'gitbook', 'curseforge'):

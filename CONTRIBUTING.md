@@ -19,11 +19,11 @@ fix(navigation.position): Keep the player marker on the route when movement spee
 Stable-Bug: v3.16.0 Refs #123
 ```
 
-Validate the full message with `python3 tools/validate_commits.py --file message.txt`. Local validation checks the format and tag. For marked PRs, CI also checks that the release is published and the issue is open, labelled `bug` and names the same version. For direct commits, verify those details on GitHub before pushing. Only the player-facing description enters stable release notes.
+Validate the full message with `python3 tools/releases/validate_commits.py --file message.txt`. Local validation checks the format and tag. For marked PRs, CI also checks that the release is published and the issue is open, labelled `bug` and names the same version. For direct commits, verify those details on GitHub before pushing. Only the player-facing description enters stable release notes.
 
 ## Find the right feature
 
-Search [Features.md](Features.md) before you start. From the repository root you can also run `python3 tools/features.py search loot`.
+Search [Features.md](Features.md) before you start. From the repository root you can also run `python3 tools/releases/features.py search loot`.
 
 - Reuse an ID when you change the same behavior. For example, `loot.order` covers sorting and `loot.droprates` covers drop estimates. Independent changes need separate IDs so one release entry cannot overwrite another.
 - For a new capability, add one row under the relevant heading in the **same PR** as the implementation. Use `module.topic`. Each part starts with a lowercase letter and can contain lowercase letters, digits and internal hyphens. Keep IDs stable across releases.
@@ -69,21 +69,23 @@ The release tool reads through the approved snapshot, starting after the previou
 
 ## Check your contribution
 
-Target English WoW 3.3.5a, build 12340. Use Python 3.9+ and Lua 5.1. Add regressions for changed behavior and update player instructions when controls or behavior change. See the [simulation handbook](docs/simulations/README.md) and [data generation guide](tools/README.md).
+Target English WoW 3.3.5a, build 12340. Use Python 3.9+ and Lua 5.1. Add regressions for changed behavior and update player instructions when controls or behavior change. See the [simulation handbook](docs/simulations/README.md) and [data generation guide](tools/addon/README.md).
+
+Put addon generators and diagnostics in `tools/addon/` and build or publication scripts in `tools/releases/`. Document new commands in the matching [developer guide](tools/README.md). Update callers and workflows when moving a script.
 
 Choose the folder by the behavior under test. Add gameplay simulations (`test-*.lua`) and addon data checks (`test_*.py`) directly to `tests/addon/`. Add packaging, contribution, publishing and documentation automation checks (`test_*.py`) directly to `tests/releases/`. If a change spans both areas, test each part in its own folder. See the [test guide](tests/README.md) for examples and focused commands.
 
 Before committing, validate your proposed message against the working tree and `HEAD`. Choose the single-line command or save a complete subject and body in a temporary file for the second command.
 
 ```sh
-python3 tools/validate_commits.py 'fix(loot.order): Display equipment first'
-python3 tools/validate_commits.py --file message.txt
+python3 tools/releases/validate_commits.py 'fix(loot.order): Display equipment first'
+python3 tools/releases/validate_commits.py --file message.txt
 ```
 
 Run the build and review the diff before pushing.
 
 ```sh
-python3 tools/build.py
+python3 tools/releases/build.py
 git diff --check
 ```
 
@@ -95,7 +97,7 @@ If Lua is outside your path, pass `--lua /path/to/lua` to the build. The build r
 2. Reviewers should check that the description is accurate, each ID matches the behavior and the tests cover the change. Review the generated release wording even when automated checks pass.
 3. Maintainers should **squash and merge** using the approved PR title and description. Preserve the `## Release changes` section for a grouped update. The snapshot workflow checks the resulting commits on `main`. For direct pushes, format each commit individually.
 
-Keep `CHANGELOG.md` for the stable publication workflow. Use commit messages for new changes. The [v3.16.0 archive](https://github.com/gitvish007/azeroth-routes/tree/v3.16.0/changes) preserves the historical Markdown notes in Git. To preview notes for a fetched snapshot tag, run `python3 tools/release.py notes <snapshot-tag>`. See [release instructions](README.md#automatic-snapshots) for the publication process.
+Keep `CHANGELOG.md` for the stable publication workflow. Use commit messages for new changes. The [v3.16.0 archive](https://github.com/gitvish007/azeroth-routes/tree/v3.16.0/changes) preserves the historical Markdown notes in Git. To preview notes for a fetched snapshot tag, run `python3 tools/releases/release.py notes <snapshot-tag>`. See [release instructions](README.md#automatic-snapshots) for the publication process.
 
 ## Maintainer setup
 

@@ -1,6 +1,6 @@
 # Boss loot and difficulty controls
 
-Run these checks from the repository root with Lua 5.1. The shipped catalog is sufficient. Only [regeneration](../../tools/README.md#loot-catalog-and-drop-rates) requires SQL and DBC inputs.
+Run these checks from the repository root with Lua 5.1. The shipped catalog is sufficient. Only [regeneration](../../tools/addon/README.md#loot-catalog-and-drop-rates) requires SQL and DBC inputs.
 
 ```sh
 lua5.1 tests/addon/test-loot-data.lua
@@ -54,7 +54,7 @@ Switch bosses with both boxes checked. The selected mode should stay visible. Cl
 
 ## Loot order and currency labels
 
-The [generator](../../tools/build-loot.py) checks `CurrencyTypes.dbc` before vendor costs. That keeps emblems and badges separate from exchange tokens even when a vendor accepts both. It packs items and their drop rates in the same order so an empty client cache cannot change the pages.
+The [generator](../../tools/addon/build-loot.py) checks `CurrencyTypes.dbc` before vendor costs. That keeps emblems and badges separate from exchange tokens even when a vendor accepts both. It packs items and their drop rates in the same order so an empty client cache cannot change the pages.
 
 Open Deathbringer Saurfang in Icecrown Citadel on 25-player Normal. The first page should show five pieces of gear and all three Marks of Sanctification labeled **Token**. The second page should show Shadowfrost Shard, Emblem of Frost labeled **Currency** and Primordial Saronite labeled **Trade Goods**, in that order.
 
@@ -71,4 +71,4 @@ All 45 Python tests passed. The 22 Lua suites passed against source and the extr
 | Lua memory after load in KiB | 2,330.2 | 2,684.3 |
 | Lua memory after ten more visit cycles in KiB | 3,260.6 | 3,680.3 |
 
-The [benchmark](../../tools/measure-memory.lua) cycles through Ragefire Chasm and Karazhan. A longer local replay with a collection and report every five cycles held at 3,680.8 KiB and 1,702 simulated UI objects from cycles 5 through 40. The measurements exclude native frames and graphics memory.
+The [benchmark](../../tools/addon/measure-memory.lua) cycles through Ragefire Chasm and Karazhan. A longer local replay with a collection and report every five cycles held at 3,680.8 KiB and 1,702 simulated UI objects from cycles 5 through 40. The measurements exclude native frames and graphics memory.

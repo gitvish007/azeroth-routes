@@ -1,16 +1,27 @@
 """Exercise snapshot stamping and packaging with a tiny add-on fixture."""
+import re
 import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'releases'))
 from build import lua_suites
-from package import package
+from package import ROOT, package
 
 
 class DiscoveryTest(unittest.TestCase):
+    def test_tools_and_workflows_use_the_repository_layout(self):
+        self.assertEqual(ROOT, Path(__file__).resolve().parents[2])
+        tools = ROOT / 'tools'
+        for path in tools.rglob('*'):
+            if path.suffix in {'.py', '.lua', '.cjs', '.cpp', '.sh'}:
+                self.assertIn(path.parent, (tools / 'addon', tools / 'releases'), path)
+        for workflow in (ROOT / '.github/workflows').glob('*.yml'):
+            for command in re.findall(r'\bpython3 (tools/[\w./-]+\.py)\b', workflow.read_text()):
+                self.assertTrue((ROOT / command).is_file(), (workflow.name, command))
+
     def test_suites_use_discoverable_names_and_locations(self):
         tests = Path(__file__).resolve().parents[1]
         addon, release = tests / 'addon', tests / 'releases'

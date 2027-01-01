@@ -44,4 +44,4 @@ The visit stores recovered encounters in `done`. Only observed member deaths bel
 
 Pass an extracted add-on directory with a trailing slash to `tests/addon/test-route.lua` to compare builds. Against snapshot.27 the arena replay failed to advance to Anub’arak after the second Twin died. Against the snapshot.28 source and extracted ZIP it advanced to floor two and all four arena pins showed defeated. The replay also opened loot from the recovered marker.
 
-The local ZIP grew by 2,072 bytes. Running `lua5.1 tools/measure-memory.lua <extracted-directory>/AzerothRoutes` on both builds measured 3,060.7 → 3,074.1 KiB at load and 4,055.7 → 4,069.2 KiB after ten additional cycles. Both runs ended with 1,702 simulated UI objects. These figures measure the Lua harness, which runs outside the client.
+The local ZIP grew by 2,072 bytes. Running `lua5.1 tools/addon/measure-memory.lua <extracted-directory>/AzerothRoutes` on both builds measured 3,060.7 → 3,074.1 KiB at load and 4,055.7 → 4,069.2 KiB after ten additional cycles. Both runs ended with 1,702 simulated UI objects. These figures measure the Lua harness, which runs outside the client.

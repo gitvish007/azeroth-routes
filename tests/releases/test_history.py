@@ -3,12 +3,13 @@ import json
 import os
 import subprocess
 import sys
+import textwrap
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'releases'))
 import release
 from validate_commits import history, proposed, stable_bugs, verify_report
 
@@ -87,6 +88,23 @@ class HistoryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'historical notes'):
             proposed(self.root, 'chore: Remove notes')
 
+    def test_ci_uses_the_base_validator_before_and_after_the_move(self):
+        workflow = Path(__file__).resolve().parents[2] / '.github/workflows/ci.yml'
+        job = workflow.read_text().split('  contribution:\n')[1].split('\n  test:\n')[0]
+        script = textwrap.dedent(job.split('        run: |\n')[1].split('\n\n')[0])
+        for layout in ('tools', 'tools/releases'):
+            with self.subTest(layout=layout), TemporaryDirectory() as runner:
+                self.commit('ci: Add helper', f'{layout}/contributions.py', f"source = '{layout}'")
+                self.commit('ci: Install validator', f'{layout}/validate_commits.py',
+                            'from contributions import source\nprint(source)')
+                self.commit('ci: Change validator in PR', f'{layout}/validate_commits.py',
+                            'raise SystemExit("Used PR code")')
+                result = subprocess.run(['bash', '-eo', 'pipefail', '-c', script], cwd=self.root,
+                                        env={'PATH': os.environ['PATH'], 'RUNNER_TEMP': runner},
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), layout)
+
     def test_pr_checks_the_proposed_squash_and_ignores_wip_commits(self):
         base = self.git('rev-parse', 'HEAD').strip()
         self.git('checkout', '-q', '-b', 'contributor')
@@ -101,7 +119,7 @@ class HistoryTest(unittest.TestCase):
         def check(title):
             path.write_text(json.dumps({'pull_request': dict(pr, title=title)}), encoding='utf-8')
             return subprocess.run([sys.executable, Path(__file__).resolve().parents[2] /
-                                   'tools/validate_commits.py', '--pr'], cwd=self.root,
+                                   'tools/releases/validate_commits.py', '--pr'], cwd=self.root,
                                   env=dict(os.environ, GITHUB_EVENT_PATH=str(path)), text=True,
                                   capture_output=True)
 

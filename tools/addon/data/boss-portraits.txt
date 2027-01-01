@@ -1,4 +1,4 @@
-# 3.3.5a model basename, fallback icon, base NPC IDs. See tools/README.md.
+# 3.3.5a model basename, fallback icon, base NPC IDs. See tools/addon/README.md.
 abyssal_illidan Spell_Shadow_SummonInfernal 22898
 akama Achievement_Reputation_AshtongueDeathsworn 22841
 ancientofarcane Achievement_Boss_WarpSplinter 17977

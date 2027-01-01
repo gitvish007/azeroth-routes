@@ -3,7 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'releases'))
 from contributions import group_changes, parse_message, parse_registry, validate_changes
 
 TABLE = """| Feature ID | Description | Introduced |
