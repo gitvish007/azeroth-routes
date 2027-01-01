@@ -13,11 +13,11 @@ The guide now recognizes an approach near a mapped landing, follows consecutive 
 From the repository root, use Lua 5.1 and Python 3.9 or later. No client, downloaded tiles or network access are needed for these commands.
 
 ```sh
-lua5.1 tests/test-indoor-transitions.lua --report
-lua5.1 tests/test-indoor-position.lua
-lua5.1 tests/test-indoor-ledges.lua
-lua5.1 tests/test-indoor-routing.lua
-lua5.1 tests/test-route.lua
+lua5.1 tests/addon/test-indoor-transitions.lua --report
+lua5.1 tests/addon/test-indoor-position.lua
+lua5.1 tests/addon/test-indoor-ledges.lua
+lua5.1 tests/addon/test-indoor-routing.lua
+lua5.1 tests/addon/test-route.lua
 python3 tools/build.py --lua lua5.1
 ```
 
@@ -25,7 +25,7 @@ The build automatically checks the generated data and replays the routes on sour
 
 ## Snapshot.22 results
 
-[Route replay](../../tests/test-indoor-transitions.lua) takes the shipped planner’s routes and inserts full-resolution reference walks between floor endpoints. The selector receives horizontal movement and the starting floor. It receives no elevation, room name or boss hint. Both comparison columns use the same planner, route lengths and movement samples. This isolates motion matching. It does not compare two different ZIPs.
+[Route replay](../../tests/addon/test-indoor-transitions.lua) takes the shipped planner’s routes and inserts full-resolution reference walks between floor endpoints. The selector receives horizontal movement and the starting floor. It receives no elevation, room name or boss hint. Both comparison columns use the same planner, route lengths and movement samples. This isolates motion matching. It does not compare two different ZIPs.
 
 | Progression leg | Wrong arrival floor without matching | With matching |
 | --- | ---: | ---: |
@@ -38,9 +38,9 @@ The build automatically checks the generated data and replays the routes on sour
 | **All route trials** | **80 / 1,205** | **0 / 1,205** |
 
 - The 65 cross-floor progression legs each get 15 trials. Sample spacing is capped at 0.5, 1 or 2 yards. Each spacing is tested on center and with a constant one-yard offset in each cardinal direction. The remaining 230 trials cover cross-floor trips from entrances to bosses and back. Same-floor trips, nearby bearings, lifts and gaps are excluded from that count.
-- All 124 generated walks passed in both directions. Each of the 248 direct crossings ended on the intended floor with exactly one change. The [position sampler](../../tests/test-indoor-position.lua) also completed all 248 using only simulated facing and speed at 100 ms intervals and finished within 0.1 yard of each reference endpoint.
-- The [ledge test](../../tests/test-indoor-ledges.lua) exercised approach, sideways displacement and reversal on each of 113 plans. On 34 plans, including seven single-plan instances, it found nearby corridors separated by a long walk. A wall can also cause that pattern.
-- [Sethekk Halls](../../tests/test-indoor-position.lua) checks both directions, hovering a different boss, opening the map midway, turning back and teleporting. The longer of two valid flights must still guide forward. The [map test](../../tests/test-route.lua) checks the marker at the cropped edge, floor handoff and release of decoded bends. [Gatehouse tests](../../tests/test-indoor-routing.lua) include ascent, descent and the path underneath.
+- All 124 generated walks passed in both directions. Each of the 248 direct crossings ended on the intended floor with exactly one change. The [position sampler](../../tests/addon/test-indoor-position.lua) also completed all 248 using only simulated facing and speed at 100 ms intervals and finished within 0.1 yard of each reference endpoint.
+- The [ledge test](../../tests/addon/test-indoor-ledges.lua) exercised approach, sideways displacement and reversal on each of 113 plans. On 34 plans, including seven single-plan instances, it found nearby corridors separated by a long walk. A wall can also cause that pattern.
+- [Sethekk Halls](../../tests/addon/test-indoor-position.lua) checks both directions, hovering a different boss, opening the map midway, turning back and teleporting. The longer of two valid flights must still guide forward. The [map test](../../tests/addon/test-route.lua) checks the marker at the cropped edge, floor handoff and release of decoded bends. [Gatehouse tests](../../tests/addon/test-indoor-routing.lua) include ascent, descent and the path underneath.
 - The full build passed 45 Python tests and 21 Lua suites on each of source and extracted ZIP.
 
 ## Coverage of all 50 instances
@@ -68,15 +68,15 @@ A walking link can represent stairs, a ramp or a passage between two drawn plans
 
 ## Rebuild the calibration
 
-1. When navigation geometry, floor masks or graph endpoints change, use the [pinned tiles](../../tools/README.md#terrain) outside the repository. [The exporter](../../tools/trace-transitions.py) verifies tile checksums, matches each landing to a polygon on its floor, then searches connected polygons with a vertical weight of 1.3. The [reference file](../../tests/fixtures/transitions.tsv) contains 5,564 west, north and elevation triples in yards. Use `--check` alone to compare a local tile set with the committed fixture without replacing it.
-2. Run [the calibration generator](../../tests/support/calibrate.lua) from the root. If only the simplification or encoding changed, skip the Python exporter. The generator checks both endpoints, simplifies horizontal bends to a two-yard tolerance before rounding, and packs signed deltas in tenths of a yard. Do not edit [TransitionData.lua](../../AzerothRoutes/TransitionData.lua) by hand.
+1. When navigation geometry, floor masks or graph endpoints change, use the [pinned tiles](../../tools/README.md#terrain) outside the repository. [The exporter](../../tools/trace-transitions.py) verifies tile checksums, matches each landing to a polygon on its floor, then searches connected polygons with a vertical weight of 1.3. The [reference file](../../tests/addon/fixtures/transitions.tsv) contains 5,564 west, north and elevation triples in yards. Use `--check` alone to compare a local tile set with the committed fixture without replacing it.
+2. Run [the calibration generator](../../tests/addon/support/calibrate.lua) from the root. If only the simplification or encoding changed, skip the Python exporter. The generator checks both endpoints, simplifies horizontal bends to a two-yard tolerance before rounding, and packs signed deltas in tenths of a yard. Do not edit [TransitionData.lua](../../AzerothRoutes/TransitionData.lua) by hand.
 3. Review changed routes and counts. Investigate any missing landing or newly skipped leg before updating coverage assertions. Rerun the checks above and commit the fixture, generated data, test and report together.
 
 ```sh
 python3 tools/trace-transitions.py /path/to/mmaps --lua lua5.1
 python3 tools/trace-transitions.py /path/to/mmaps --lua lua5.1 --check
-lua5.1 tests/support/calibrate.lua --write
-lua5.1 tests/test-indoor-transitions.lua --report
+lua5.1 tests/addon/support/calibrate.lua --write
+lua5.1 tests/addon/test-indoor-transitions.lua --report
 python3 tools/build.py --lua lua5.1
 ```
 

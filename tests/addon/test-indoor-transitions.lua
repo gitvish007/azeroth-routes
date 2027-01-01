@@ -10,7 +10,7 @@ local read, generate = dofile(dir.."support/calibrate.lua")
 local traces = read(dir)
 local output, maps, links, lanes = generate(traces)
 local file = assert(io.open(root.."TransitionData.lua","r"))
-assert(file:read("*a")==output, "Rebuild with lua5.1 tests/support/calibrate.lua --write")
+assert(file:read("*a")==output, "Rebuild with lua5.1 tests/addon/support/calibrate.lua --write")
 file:close()
 assert(maps==50 and links==124 and lanes==4)
 local floors, travel, routing = AzerothRouteIndoorFloors, AzerothRouteIndoorTravel, AzerothRouteIndoorRouting

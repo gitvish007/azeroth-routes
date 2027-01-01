@@ -9,6 +9,13 @@ from pathlib import Path
 from package import ROOT, package
 
 
+def lua_suites(source):
+    """Older approved snapshots stored their Lua suites directly under tests/."""
+    tests = source / 'tests'
+    addon = tests / 'addon'
+    return sorted((addon if addon.is_dir() else tests).glob('test-*.lua'))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', help='Stamp the ZIP only, e.g. 3.16.0-snapshot.10 or 3.16.0')
@@ -26,7 +33,7 @@ def main():
     subprocess.run([lua, '-e', 'assert(_VERSION == "Lua 5.1", "Lua 5.1 is required")'], check=True)
     subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_*.py'],
                    cwd=ROOT, check=True)
-    suites = sorted((source / 'tests').glob('test-*.lua'))
+    suites = lua_suites(source)
     if not suites:
         parser.error('No Lua suites found')
 

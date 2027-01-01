@@ -14,21 +14,21 @@ The baseline is [snapshot.22](https://github.com/gitvish007/azeroth-routes/tree/
 | Closed-door recording | The plan changes near the green rug. At 1:56 the door tooltip identifies the Viewing Room Door and its key. |
 | Successful approach | The player takes the side passage near the green rug, descends around 0:10 and reaches the basement. Jandice is visible around 0:31. The target switches after the fight. |
 
-Both recordings begin after the first X appears. They do not establish which event recorded it. The [visit tests](../../tests/test-instances.lua) start both with and without a separate Blood Steward kill. NPC 10503 adds Jandice once, including after duplicate combat events, a named lockout update or a reload. Her illusion 11439 is ignored. NPC 14861 has its own state. The test also checks corpse targeting. Keep this distinction when adding encounter aliases.
+Both recordings begin after the first X appears. They do not establish which event recorded it. The [visit tests](../../tests/addon/test-instances.lua) start both with and without a separate Blood Steward kill. NPC 10503 adds Jandice once, including after duplicate combat events, a named lockout update or a reload. Her illusion 11439 is ignored. NPC 14861 has its own state. The test also checks corpse targeting. Keep this distinction when adding encounter aliases.
 
 ## Reproduce and extend
 
 Run from the repository root with Lua 5.1.
 
 ```sh
-lua5.1 tests/test-boss-levels.lua
-lua5.1 tests/test-instances.lua
-lua5.1 tests/test-route.lua
-lua5.1 tests/test-indoor-routing.lua
+lua5.1 tests/addon/test-boss-levels.lua
+lua5.1 tests/addon/test-instances.lua
+lua5.1 tests/addon/test-route.lua
+lua5.1 tests/addon/test-indoor-routing.lua
 python3 tools/build.py --lua lua5.1
 ```
 
-The [level replay](../../tests/test-boss-levels.lua) starts 28 yards east of Jandice, then walks west at four offsets. The [map replay](../../tests/test-route.lua) opens over the boss with recent positions 27, 17 and 9 yards east. These are synthetic approaches based on the screenshots. They are not measured player coordinates. Check the following outcomes.
+The [level replay](../../tests/addon/test-boss-levels.lua) starts 28 yards east of Jandice, then walks west at four offsets. The [map replay](../../tests/addon/test-route.lua) opens over the boss with recent positions 27, 17 and 9 yards east. These are synthetic approaches based on the screenshots. They are not measured player coordinates. Check the following outcomes.
 
 - Upstairs, the cyan walking route stays visible. The tracker shows **Boss below** and aims along the corridor, including directly over the skull. The distance is the length of the mapped path, which can be longer than a player’s preferred shortcut.
 - In the basement, approaching the same skull from the west allows a normal arrival. A single unconfirmed sample on the upper path shows **Check level**. Leaving the overlap restores ordinary guidance.
@@ -65,6 +65,6 @@ Live testing remains useful for the exact rug approach, server-specific door con
 
 In snapshot.24 the player marker covered Rattlegore’s skull and the tracker showed one yard from the upper hatchling room. The two walkways share horizontal coordinates on The Reliquary plan. The old height lookup discarded ambiguous polygon centers.
 
-The [height generator](../../tools/trace-boss-levels.py) now checks adjoining corridors before accepting a height. The [visit replay](../../tests/test-instances.lua) projects a living target one yard from the marker. With no trail, both surfaces show **Check level. Walkways overlap here.** and omit yardage. An approach from the upper room shows **Boss below** and more than 150 yards along the stairs. A short-range target on the lower level allows the ordinary one-yard arrival. The [level tests](../../tests/test-boss-levels.lua) also check a lower approach without a target.
+The [height generator](../../tools/trace-boss-levels.py) now checks adjoining corridors before accepting a height. The [visit replay](../../tests/addon/test-instances.lua) projects a living target one yard from the marker. With no trail, both surfaces show **Check level. Walkways overlap here.** and omit yardage. An approach from the upper room shows **Boss below** and more than 150 yards along the stairs. A short-range target on the lower level allows the ordinary one-yard arrival. The [level tests](../../tests/addon/test-boss-levels.lua) also check a lower approach without a target.
 
 To verify in game, open the map over the skull before and after descending. Target Rattlegore on both levels. The client has no direct altitude reading, and a realm’s interaction range can differ from the simulated return values.

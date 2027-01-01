@@ -190,6 +190,8 @@ Names work across all four continents. Shift-right-click a zone-map pin to resto
 
 ## Build and test
 
+See the [test guide](tests/README.md) for focused commands and where to add new tests. Addon behavior and data checks live in `tests/addon/`. Packaging and release automation checks live in `tests/releases/`.
+
 Use the [simulation handbook](docs/simulations/README.md) to reproduce a route, compare memory use or record a new test case. The [staircase report](docs/simulations/staircases.md) explains how to rebuild the calibration and check every instance offline.
 
 Install Python 3.9+ and Lua 5.1. From the repository root run the same build used by GitHub Actions.

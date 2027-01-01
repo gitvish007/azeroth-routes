@@ -5,7 +5,7 @@ import struct
 import unittest
 
 
-generator = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'tools' / 'trace-transitions.py'))
+generator = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'tools' / 'trace-transitions.py'))
 landing = generator['landing']
 mesh = generator['mesh']
 walk = generator['walk']
@@ -26,6 +26,11 @@ def tile(*squares):
 
 
 class TransitionTest(unittest.TestCase):
+    def test_exporter_writes_the_fixture_used_by_the_lua_replay(self):
+        fixture = Path(__file__).resolve().parent / 'fixtures' / 'transitions.tsv'
+        self.assertEqual(generator['FIXTURE'], fixture)
+        self.assertTrue(fixture.is_file())
+
     def test_floor_mask_disambiguates_stacked_landings(self):
         centers = [(11, 22, 5), (11, 22, 15)]
         self.assertEqual(landing(centers, b'\x02', 11, 22), 1)

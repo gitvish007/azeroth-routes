@@ -32,7 +32,7 @@ Use the [pinned navigation tiles](https://github.com/Elwynsiaa/data/tree/cefe455
 python3 tools/export-interiors.py /path/to/mmaps dist/mesh --lua lua5.1
 c++ -O3 -std=c++17 tools/render-interiors.cpp -o dist/render-interiors
 dist/render-interiors dist/mesh AzerothRoutes
-lua5.1 tests/test-floor-art.lua
+lua5.1 tests/addon/test-floor-art.lua
 ```
 
 The exporter verifies each map's source tiles against [geometry-selection.json](geometry-selection.json) and extracts the polygons assigned to each floor. A mask stores one bit per polygon in tile order. The exporter includes boss locations, entrances and corridor nodes from the Lua files so that a new projection fits every point.
@@ -51,8 +51,8 @@ c++ -O3 -std=c++17 -DCOMPACT_ATLAS tools/render-interiors.cpp -o dist/wrath/rend
 python3 tools/build-wrath.py /path/to/mmaps /path/to/dbc /path/to/creature_template.sql dist/wrath dist/wrath/render
 cp dist/wrath/WrathData.lua AzerothRoutes/
 cp dist/wrath/art/Interiors/*.tga AzerothRoutes/Interiors/
-lua5.1 tests/test-wrath-paths.lua
-lua5.1 tests/test-wrath-events.lua
+lua5.1 tests/addon/test-wrath-paths.lua
+lua5.1 tests/addon/test-wrath-events.lua
 ```
 
 Keep the output directory separate from the addon. The generator embeds the Wrath art projections in `WrathData.lua`. Only the two copy commands above install the results. The renderer samples the same grid at 512 × 256 for these textures.
@@ -65,20 +65,20 @@ After changes to the walking graph, encounter anchors or floor selections, use [
 
 ```sh
 python3 tools/trace-boss-levels.py /path/to/mmaps --lua lua5.1 --check
-lua5.1 tests/test-boss-levels.lua
+lua5.1 tests/addon/test-boss-levels.lua
 ```
 
 See the [Scholomance replay](../docs/simulations/scholomance.md) for the elevation confidence rules.
 
 ### Floor transitions
 
-After changes to Classic or Burning Crusade navigation geometry, floor masks or graph endpoints, [trace the landings](trace-transitions.py) and rebuild `AzerothRoutes/TransitionData.lua`. The first command replaces `tests/fixtures/transitions.tsv`. To check the existing fixture without writing, run only the second command.
+After changes to Classic or Burning Crusade navigation geometry, floor masks or graph endpoints, [trace the landings](trace-transitions.py) and rebuild `AzerothRoutes/TransitionData.lua`. The first command replaces `tests/addon/fixtures/transitions.tsv`. To check the existing fixture without writing, run only the second command.
 
 ```sh
 python3 tools/trace-transitions.py /path/to/mmaps --lua lua5.1
 python3 tools/trace-transitions.py /path/to/mmaps --lua lua5.1 --check
-lua5.1 tests/support/calibrate.lua --write
-lua5.1 tests/test-indoor-transitions.lua --report
+lua5.1 tests/addon/support/calibrate.lua --write
+lua5.1 tests/addon/test-indoor-transitions.lua --report
 ```
 
 If only the simplification or encoding changed, start with the Lua commands. Use the [staircase calibration report](../docs/simulations/staircases.md#rebuild-the-calibration) to check for missing landings and changed routes.
@@ -89,7 +89,7 @@ Use Node.js with `sharp` to repack [atlas-scenes.png](atlas-scenes.png) and the 
 
 ```sh
 node tools/pack-scenes.cjs tools/atlas-scenes.png
-lua5.1 tests/test-floor-art.lua
+lua5.1 tests/addon/test-floor-art.lua
 ```
 
 The full command writes `SceneEmber.tga`, `SceneKeep.tga`, `SceneGrove.tga`, `SceneArcane.tga`, `Trail.tga`, `Entrance.tga` and `Jergosh.tga` in `AzerothRoutes/`. The map displays one scene per floor with the regular player and boss markers.
@@ -108,8 +108,8 @@ Use the `DIGESTS` list in [build-loot.py](build-loot.py) to identify the seven [
 
 ```sh
 python3 tools/build-loot.py /path/to/inputs --lua lua5.1
-lua5.1 tests/test-loot-data.lua
-lua5.1 tests/test-loot-ui.lua
+lua5.1 tests/addon/test-loot-data.lua
+lua5.1 tests/addon/test-loot-ui.lua
 ```
 
 Each item ID and its percentage share the same index in the difficulty list. The addon reads only the selected list.
@@ -136,8 +136,8 @@ Use `creature_template.sql` and `creature_classlevelstats.sql` from the [pinned 
 
 ```sh
 python3 tools/build-boss-stats.py /path/to/data/sql/base/db_world --lua lua5.1
-lua5.1 tests/test-boss-stats.lua
-lua5.1 tests/test-boss-info.lua
+lua5.1 tests/addon/test-boss-stats.lua
+lua5.1 tests/addon/test-boss-info.lua
 ```
 
 The addon reads stats on hover for the current instance difficulty and raid size. Live health and mana take priority over generated estimates. Changing loot filters leaves the tooltip on the active difficulty.

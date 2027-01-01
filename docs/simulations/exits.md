@@ -46,11 +46,11 @@ The audit excluded fall volumes in Shadowfang Keep, a jump in Blackrock Spire an
 Run these with Lua 5.1 from the repository root.
 
 ```sh
-lua5.1 tests/test-indoor-exits.lua
-lua5.1 tests/test-encounter-progress.lua
-lua5.1 tests/test-wrath-paths.lua
-lua5.1 tests/test-instances.lua
-lua5.1 tests/test-route.lua
+lua5.1 tests/addon/test-indoor-exits.lua
+lua5.1 tests/addon/test-encounter-progress.lua
+lua5.1 tests/addon/test-wrath-paths.lua
+lua5.1 tests/addon/test-instances.lua
+lua5.1 tests/addon/test-route.lua
 ```
 
 After regenerating paths, check each graph anchor in the exit table. Replay the approach, the last turn and arrival. Try a reload, a fresh lockout and an outdoor preview. In the client, check both raid sizes and difficulties in Trial of the Crusader, the portal spawn timing, and the separate five-player Trial of the Champion.

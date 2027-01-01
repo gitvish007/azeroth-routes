@@ -1,4 +1,4 @@
--- Run from the repository root with Lua 5.1: lua5.1 tests/test-override-controls.lua
+-- Run from the repository root with Lua 5.1: lua5.1 tests/addon/test-override-controls.lua
 -- Exercise the actual add-on's login, command parser, map pins and pointer.
 local widgets, events = {}, {}
 local methods = {}

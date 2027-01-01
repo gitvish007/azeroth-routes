@@ -1,4 +1,4 @@
--- From the repository root: lua5.1 tests/test-overrides.lua
+-- From the repository root: lua5.1 tests/addon/test-overrides.lua
 -- Only the Wrath character APIs are mocked. The rule tables and tracker are real.
 local addon = 'AzerothRoutes/'
 dofile(addon .. 'Data.lua')

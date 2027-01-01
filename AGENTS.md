@@ -20,7 +20,7 @@
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and search [Features.md](Features.md) before implementing a player-facing change. Run `python3 tools/features.py search loot` to look up a topic. Reuse existing IDs. Register new capabilities in the same change with a unique `module.topic` ID and `Unreleased`. The stable documentation job stamps only the features that shipped in the approved snapshot.
 
-1. Check the worktree and preserve unrelated changes. Use focused tests during iteration and add regressions for changed behavior. Update the player instructions when behavior changes.
+1. Check the worktree and preserve unrelated changes. Use focused tests during iteration and add regressions for changed behavior. Follow the [test guide](tests/README.md). Place Lua simulations (`test-*.lua`) and addon data checks (`test_*.py`) directly in `tests/addon/`. Place build and release automation checks (`test_*.py`) directly in `tests/releases/`. Update the player instructions when behavior changes.
 2. Run `python3 tools/build.py` at the repository root before pushing. Use Python 3.9+ and Lua 5.1. Pass `--lua /path/to/lua` or set `LUA` if the interpreter is outside PATH. The command runs Python tests, Lua tests on source, packaging checks and Lua tests on the extracted ZIP.
 3. Run `git diff --check` and review the files being committed. The Lua suite uses simulated client APIs. Clearly identify anything still needing in-game verification.
 

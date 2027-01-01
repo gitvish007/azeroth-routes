@@ -3,7 +3,7 @@ from pathlib import Path
 import runpy
 import unittest
 
-generator = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'tools' / 'build-loot.py'))
+generator = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'tools' / 'build-loot.py'))
 drop_rates = generator['drop_rates']
 rate_token = generator['rate_token']
 

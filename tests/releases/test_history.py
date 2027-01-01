@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import release
 from validate_commits import history, proposed, stable_bugs, verify_report
 
@@ -100,7 +100,7 @@ class HistoryTest(unittest.TestCase):
 
         def check(title):
             path.write_text(json.dumps({'pull_request': dict(pr, title=title)}), encoding='utf-8')
-            return subprocess.run([sys.executable, Path(__file__).resolve().parents[1] /
+            return subprocess.run([sys.executable, Path(__file__).resolve().parents[2] /
                                    'tools/validate_commits.py', '--pr'], cwd=self.root,
                                   env=dict(os.environ, GITHUB_EVENT_PATH=str(path)), text=True,
                                   capture_output=True)
@@ -125,7 +125,7 @@ class HistoryTest(unittest.TestCase):
 
     def test_stable_bug_links_stay_out_of_player_notes_and_history_is_offline(self):
         title = 'fix(loot.order): List equipment first'
-        template = (Path(__file__).resolve().parents[1] / '.github/PULL_REQUEST_TEMPLATE.md').read_text()
+        template = (Path(__file__).resolve().parents[2] / '.github/PULL_REQUEST_TEMPLATE.md').read_text()
         self.assertEqual(stable_bugs(title + '\n\n' + template), {})
         marked = title + ' (#43)\n\nStable-Bug: v3.16.0 Refs #123'
         self.commit(marked)

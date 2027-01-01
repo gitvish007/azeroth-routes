@@ -5,8 +5,39 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+from build import lua_suites
 from package import package
+
+
+class DiscoveryTest(unittest.TestCase):
+    def test_suites_use_discoverable_names_and_locations(self):
+        tests = Path(__file__).resolve().parents[1]
+        addon, release = tests / 'addon', tests / 'releases'
+        for folder in (tests, addon, release):
+            self.assertTrue((folder / '__init__.py').is_file(), folder)
+        for path in tests.rglob('test*'):
+            if path.suffix == '.py':
+                self.assertIn(path.parent, (addon, release), path)
+                self.assertTrue(path.match('test_*.py'), path)
+            elif path.suffix == '.lua':
+                self.assertEqual(path.parent, addon, path)
+                self.assertTrue(path.match('test-*.lua'), path)
+
+    def test_lua_discovery_for_current_and_archived_snapshots(self):
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp)
+            tests = source / 'tests'
+            tests.mkdir()
+            legacy = tests / 'test-route.lua'
+            legacy.touch()
+            self.assertEqual(lua_suites(source), [legacy])
+            addon = tests / 'addon'
+            addon.mkdir()
+            (addon / 'helper.lua').touch()
+            current = addon / 'test-route.lua'
+            current.touch()
+            self.assertEqual(lua_suites(source), [current])
 
 
 class PackageTest(unittest.TestCase):

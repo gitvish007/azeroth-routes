@@ -6,7 +6,7 @@ Describe the symptom, the expected behavior and how to recognize a failure. Name
 
 ## Reproduce
 
-Link the test and its inputs. List prerequisites, exact commands from the repository root, and any seed, route, offsets, event order or settings that affect the result.
+Link the [addon test](../../tests/README.md) under `tests/addon/` and its inputs. List prerequisites, exact commands from the repository root, and any seed, route, offsets, event order or settings that affect the result.
 
 ## Results
 

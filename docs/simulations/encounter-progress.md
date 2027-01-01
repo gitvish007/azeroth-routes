@@ -8,12 +8,12 @@ The screenshot shows three defeated bosses on the arena floor, including the Twi
 
 ## Repeat the checks
 
-Run from the repository root with Lua 5.1. The [encounter replay](../../tests/test-encounter-progress.lua), [scripted victories](../../tests/test-wrath-events.lua) and [map controls](../../tests/test-route.lua) use simulated client events.
+Run from the repository root with Lua 5.1. The [encounter replay](../../tests/addon/test-encounter-progress.lua), [scripted victories](../../tests/addon/test-wrath-events.lua) and [map controls](../../tests/addon/test-route.lua) use simulated client events.
 
 ```sh
-lua5.1 tests/test-encounter-progress.lua
-lua5.1 tests/test-wrath-events.lua
-lua5.1 tests/test-route.lua
+lua5.1 tests/addon/test-encounter-progress.lua
+lua5.1 tests/addon/test-wrath-events.lua
+lua5.1 tests/addon/test-route.lua
 ```
 
 Start each case in the raid (map 649) after Northrend Beasts and Lord Jaraxxus. Leave Faction Champions selected.
@@ -42,6 +42,6 @@ The visit stores recovered encounters in `done`. Only observed member deaths bel
 
 ## Snapshot.28 regression check
 
-Pass an extracted add-on directory with a trailing slash to `tests/test-route.lua` to compare builds. Against snapshot.27 the arena replay failed to advance to Anub’arak after the second Twin died. Against the snapshot.28 source and extracted ZIP it advanced to floor two and all four arena pins showed defeated. The replay also opened loot from the recovered marker.
+Pass an extracted add-on directory with a trailing slash to `tests/addon/test-route.lua` to compare builds. Against snapshot.27 the arena replay failed to advance to Anub’arak after the second Twin died. Against the snapshot.28 source and extracted ZIP it advanced to floor two and all four arena pins showed defeated. The replay also opened loot from the recovered marker.
 
 The local ZIP grew by 2,072 bytes. Running `lua5.1 tools/measure-memory.lua <extracted-directory>/AzerothRoutes` on both builds measured 3,060.7 → 3,074.1 KiB at load and 4,055.7 → 4,069.2 KiB after ten additional cycles. Both runs ended with 1,702 simulated UI objects. These figures measure the Lua harness, which runs outside the client.

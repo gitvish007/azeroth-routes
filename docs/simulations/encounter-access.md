@@ -2,7 +2,7 @@
 
 The [atlas](../../AzerothRoutes/InteriorData.lua) covers 364 encounters across 50 Classic and Burning Crusade instances. The first review added 141 short gold hints on 39 maps. Ten violet quest or event lines already described summons. Together they cover 151 encounters on 43 maps, including the Blood Filled Orb in Ragefire Chasm.
 
-Use the `access` flag only for an action that helps a player reach, reveal or start the encounter. Put that action in the existing hint field. Unflagged tactics stay out of tooltips. If a violet summon line already explains the action, keep a single line. Test the skull, tracker and preview with the [map suite](../../tests/test-route.lua). The [level suite](../../tests/test-boss-levels.lua) checks lengths, flags and coverage.
+Use the `access` flag only for an action that helps a player reach, reveal or start the encounter. Put that action in the existing hint field. Unflagged tactics stay out of tooltips. If a violet summon line already explains the action, keep a single line. Test the skull, tracker and preview with the [map suite](../../tests/addon/test-route.lua). The [level suite](../../tests/addon/test-boss-levels.lua) checks lengths, flags and coverage.
 
 ## Sources and scope
 

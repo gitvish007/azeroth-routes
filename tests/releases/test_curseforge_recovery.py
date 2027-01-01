@@ -4,7 +4,10 @@ import json
 import unittest
 from unittest.mock import patch
 
-from test_curseforge import NOTES, SNAPSHOT, TAG, archive, publication
+if __package__:
+    from .test_curseforge import NOTES, SNAPSHOT, TAG, archive, publication
+else:  # Direct execution and discovery within this directory.
+    from test_curseforge import NOTES, SNAPSHOT, TAG, archive, publication
 import curseforge as cf
 import release
 

@@ -7,28 +7,28 @@ The guide adds 50 plans across 16 dungeons and eight raids. Onyxia’s Lair alre
 From the repository root, use Lua 5.1. The shipped data is sufficient for these checks. The [offline build instructions](../../tools/README.md#wrath-terrain) cover changes to the geometry.
 
 ```sh
-lua5.1 tests/test-wrath-paths.lua
-lua5.1 tests/test-wrath-events.lua
-lua5.1 tests/test-route.lua
-lua5.1 tests/test-boss-info.lua
-lua5.1 tests/test-loot-ui.lua
-lua5.1 tests/test-options.lua
+lua5.1 tests/addon/test-wrath-paths.lua
+lua5.1 tests/addon/test-wrath-events.lua
+lua5.1 tests/addon/test-route.lua
+lua5.1 tests/addon/test-boss-info.lua
+lua5.1 tests/addon/test-loot-ui.lua
+lua5.1 tests/addon/test-options.lua
 python3 tools/build.py
 ```
 
 | Scenario | What the simulator checks |
 | --- | --- |
-| Player stands at each encounter | [Paths](../../tests/test-wrath-paths.lua) projects native coordinates into each plan, including the reversed levels of Azjol-Nerub and the two Icecrown wings that share level 5. |
+| Player stands at each encounter | [Paths](../../tests/addon/test-wrath-paths.lua) projects native coordinates into each plan, including the reversed levels of Azjol-Nerub and the two Icecrown wings that share level 5. |
 | Walk from entrance to skull and return | Every approach ends within ten yards of its marker. Walkable edges stay on the terrain. A separate graph traversal checks which destinations require a transfer or an uncertain crossing. Both directions are tested for graph connectivity. One-way drops still need an alternate exit in game. |
 | Player stands under the Trial arena | The lower arrival overlaps Lord Jaraxxus in the arena above. Both map and tracker report **Boss above** and omit a walking distance through the collapsed floor. See also [Rattlegore and Jandice](scholomance.md) for levels on a single plan. |
-| A boss surrenders, a rescue ends or a vehicle dies | [Scripted victories](../../tests/test-wrath-events.lua) replays combat-log arguments, duplicate notifications, alternate casters, faction and difficulty variants and unrelated casts. The test checks visit credit separately from permanent achievements. |
-| Loot changes while browsing | [Map events](../../tests/test-route.lua) tests previews, live skulls and the built-in map. [Loot modes](loot-modes.md) checks size, difficulty, menu changes and the dressing room. |
+| A boss surrenders, a rescue ends or a vehicle dies | [Scripted victories](../../tests/addon/test-wrath-events.lua) replays combat-log arguments, duplicate notifications, alternate casters, faction and difficulty variants and unrelated casts. The test checks visit credit separately from permanent achievements. |
+| Loot changes while browsing | [Map events](../../tests/addon/test-route.lua) tests previews, live skulls and the built-in map. [Loot modes](loot-modes.md) checks size, difficulty, menu changes and the dressing room. |
 
 ## Built-in map overlays
 
-[Map events](../../tests/test-route.lua) replays 51 native views for the 24 Wrath maps. The test checks the projected centers of all 125 boss pins, both Icecrown wings on level 5, the Naxxramas overview and the approach to Stratholme. It also changes floor while inspecting loot, selects a boss on a different floor and zooms out. A separate pass checks the original gold title on all 163 add-on plans with the client's map selection disabled.
+[Map events](../../tests/addon/test-route.lua) replays 51 native views for the 24 Wrath maps. The test checks the projected centers of all 125 boss pins, both Icecrown wings on level 5, the Naxxramas overview and the approach to Stratholme. It also changes floor while inspecting loot, selects a boss on a different floor and zooms out. A separate pass checks the original gold title on all 163 add-on plans with the client's map selection disabled.
 
-Use the same terrain adjustment as the [3.3.5 world map](https://github.com/tekkub/wow-ui-source/blob/3.3.5/FrameXML/WorldMapFrame.lua#L235-L244). Where the terrain occupies the first dropdown row, subtract one before indexing the bounds. The [position replay](../../tests/test-wrath-paths.lua) runs the inverse transform with this offset. The entrance locations for Utgarde Pinnacle, the Stratholme city map and the Violet Hold fall outside their native plans. The overlay omits off-map entrances.
+Use the same terrain adjustment as the [3.3.5 world map](https://github.com/tekkub/wow-ui-source/blob/3.3.5/FrameXML/WorldMapFrame.lua#L235-L244). Where the terrain occupies the first dropdown row, subtract one before indexing the bounds. The [position replay](../../tests/addon/test-wrath-paths.lua) runs the inverse transform with this offset. The entrance locations for Utgarde Pinnacle, the Stratholme city map and the Violet Hold fall outside their native plans. The overlay omits off-map entrances.
 
 ### Frostmourne
 

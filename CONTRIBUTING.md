@@ -71,6 +71,8 @@ The release tool reads through the approved snapshot, starting after the previou
 
 Target English WoW 3.3.5a, build 12340. Use Python 3.9+ and Lua 5.1. Add regressions for changed behavior and update player instructions when controls or behavior change. See the [simulation handbook](docs/simulations/README.md) and [data generation guide](tools/README.md).
 
+Choose the folder by the behavior under test. Add gameplay simulations (`test-*.lua`) and addon data checks (`test_*.py`) directly to `tests/addon/`. Add packaging, contribution, publishing and documentation automation checks (`test_*.py`) directly to `tests/releases/`. If a change spans both areas, test each part in its own folder. See the [test guide](tests/README.md) for examples and focused commands.
+
 Before committing, validate your proposed message against the working tree and `HEAD`. Choose the single-line command or save a complete subject and body in a temporary file for the second command.
 
 ```sh
