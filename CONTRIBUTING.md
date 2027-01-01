@@ -2,6 +2,25 @@
 
 Use the same review process for hand-written and AI-assisted changes. As the author, review the diff, run the checks and explain what you verified. Coding agents should also read [AGENTS.md](AGENTS.md).
 
+## Track an in-game bug in a stable release
+
+1. **Verify the affected version.** Check the login message or the installed `AzerothRoutes.toc` against [published releases](https://github.com/gitvish007/azeroth-routes/releases). Ask the reporter if unsure. Preserve the actual tag, including older versions such as `v3.15`. For failures seen only on snapshots or development builds, keep feedback with the test or PR and skip the stable issue.
+2. **Find or file the issue before coding.** Search [open and closed issues](https://github.com/gitvish007/azeroth-routes/issues?q=is%3Aissue) for the same behavior. Add evidence to the existing issue or [open a stable bug](https://github.com/gitvish007/azeroth-routes/issues/new?template=stable-bug.yml) with the `bug` label and a title such as `[Stable v3.16.0] Route jumps after switching Aspects`. Include steps, relevant settings, expected and actual results. Remove player names, chat and account details from screenshots and logs.
+   Keep the original affected tag when adding evidence to an open issue. For a closed report, check which build shipped the fix. Point players on older versions to that build. If the problem returns on a stable version containing the verified fix, open a regression report with the new version and link the earlier issue.
+3. **Link the fix.** Add a regression test and update affected guides. Put `Stable-Bug: v3.16.0 Refs #123` on its own line in the PR description or direct commit body. Substitute the affected stable tag and issue number. Place the line before any `## Release changes` heading to keep it out of player notes and preserve it on squash merge. Avoid closing keywords so the issue stays open for testing.
+4. **Record the fix.** Comment on the issue with the cause, the PR or commit, the build containing the fix and the steps to retest. Keep the issue open through merge. Avoid the Development sidebar link, which can close the issue at merge.
+5. **Retest in game.** Repeat the original steps on a build containing the fix. A numbered snapshot is enough. Record the exact build and outcome on the issue. If it still fails, continue on the same issue. Close as completed only after the fix lands and a player explicitly confirms success in game.
+
+For each stable issue, include a separate reference in the body. For example, a complete commit message could look like this.
+
+```text
+fix(navigation.position): Keep the player marker on the route when movement speed changes
+
+Stable-Bug: v3.16.0 Refs #123
+```
+
+Validate the full message with `python3 tools/validate_commits.py --file message.txt`. Local validation checks the format and tag. For marked PRs, CI also checks that the release is published and the issue is open, labelled `bug` and names the same version. For direct commits, verify those details on GitHub before pushing. Only the player-facing description enters stable release notes.
+
 ## Find the right feature
 
 Search [Features.md](Features.md) before you start. From the repository root you can also run `python3 tools/features.py search loot`.

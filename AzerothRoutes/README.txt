@@ -11,6 +11,13 @@ In game, type /aroute to open your continent map. Click the tracker or type
 /aroute next to open your next stop’s zone map. Type /aroute help for the
 full command list.
 
+Reporting an in-game bug
+For a stable release, search https://github.com/gitvish007/azeroth-routes/issues
+and add details to an existing report or choose Stable release bug. Include
+the installed version, steps, expected and actual results. Remove private
+information from screenshots. Send snapshot-only feedback to the tester.
+If you retest a stable bug, reply on the same issue with the build and result.
+
 Choose what to track
 Click the Azeroth Routes minimap icon or type /aroute options. Left-drag the
 icon around the minimap rim to move it. Its position is saved per character.

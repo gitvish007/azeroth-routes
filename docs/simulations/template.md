@@ -2,7 +2,7 @@
 
 ## Question
 
-Describe the symptom, the expected behavior and how to recognize a failure. Name the baseline tag or commit and the client or server assumptions.
+Describe the symptom, the expected behavior and how to recognize a failure. Name the baseline tag or commit and the client or server assumptions. Link the existing GitHub issue if this reproduces an in-game bug on a stable release.
 
 ## Reproduce
 

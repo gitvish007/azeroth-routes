@@ -389,7 +389,8 @@ def publish(job):
             summary = f'Stable build approved from {job.snapshot}.'
             changes = compose(job.snapshot)
         else:
-            summary = 'Test build for WoW 3.3.5a. Please report issues with the snapshot number.'
+            summary = ('Test build for WoW 3.3.5a. Send snapshot-only feedback to the tester or PR '
+                       'with the build number. For a stable bug retest, reply on the original issue.')
             base = git('describe', '--tags', '--abbrev=0', '--always', job.commit + '^')
             changes = git('log', '--no-merges', '--pretty=format:- %s', f'{base}..{job.commit}')
         notes = (f'{summary}\n\nDownload `{job.asset}` and extract it into `Interface/AddOns/`.\n\n'

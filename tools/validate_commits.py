@@ -6,7 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from contributions import VERSION, group_changes, parse_message, parse_registry, validate_changes
+from contributions import SECTION, VERSION, group_changes, parse_message, parse_registry, validate_changes
 
 # These three maintenance commits between v3.16.0 and the registry rollout have
 # no player changes. Keep the exception bounded to the original Git objects.
@@ -43,10 +43,67 @@ def changed_paths(root, base, target=None):
     return paths
 
 
-def check(message, before, after, paths):
+def stable_bugs(message):
+    """Read non-closing references outside player text and template comments."""
+    text = re.sub(r'<!--.*?-->', '', message, flags=re.S)
+    reports = {}
+    in_notes = False
+    for index, line in enumerate(text.splitlines()):
+        if line.strip() == SECTION:
+            in_notes = True
+        if not re.search(r'\bstable-bug\s*:', line, re.I):
+            continue
+        match = re.fullmatch(rf'Stable-Bug: ({VERSION}) Refs #([1-9][0-9]*)', line.strip())
+        if not match or index == 0 or in_notes:
+            raise ValueError('Put "Stable-Bug: v3.16.0 Refs #123" in the body before release changes')
+        tag, number = match.groups()
+        if number in reports:
+            raise ValueError(f'List stable bug #{number} only once')
+        reports[number] = tag
+    if reports and re.search(r'\b(?:fix(?:es|ed)?|clos(?:e|es|ed)|resolv(?:e|es|ed)):?\s+'
+                             r'(?:(?:[\w.-]+/[\w.-]+)?#|https?://github\.com/[\w.-]+/[\w.-]+/issues/)\d+',
+                             text, re.I):
+        raise ValueError('Use Refs for stable bugs. Keep the issue open until in-game verification.')
+    return reports
+
+
+def github_read(path):
+    try:
+        return json.loads(subprocess.check_output(
+            ['gh', 'api', '--method', 'GET', 'repos/gitvish007/azeroth-routes/' + path], text=True))
+    except (subprocess.CalledProcessError, FileNotFoundError) as error:
+        raise ValueError(f'Unable to verify {path} on GitHub') from error
+
+
+def verify_report(number, tag):
+    """PR-time check only. Historical builds must work after the issue is closed."""
+    release = github_read('releases/tags/' + tag)
+    if (release.get('tag_name') != tag or release.get('draft') or release.get('prerelease')
+            or not release.get('published_at')):
+        raise ValueError(f'{tag} must be a published stable release')
+    issue = github_read('issues/' + number)
+    if ('pull_request' in issue or issue.get('state') != 'open'
+            or 'bug' not in {label['name'] for label in issue.get('labels', [])}):
+        raise ValueError(f'#{number} must be an open issue labelled bug')
+    # The web form records the tag in the body. Maintainers can use a versioned title.
+    field = re.search(r'(?m)^### Affected stable release\s+([^\r\n]+)', issue.get('body') or '')
+    matches = (field[1].strip() in (tag, tag[1:]) if field
+               else issue['title'].startswith(f'[Stable {tag}]'))
+    if not matches:
+        raise ValueError(f'Check the affected stable version on issue #{number} against {tag}')
+
+
+def check(message, before, after, paths, *, root, base, live=False):
     if 'CHANGELOG.md' in paths:
         raise ValueError('Only the verified stable release workflow updates CHANGELOG.md')
     entries = parse_message(message)
+    for number, tag in stable_bugs(message).items():
+        if not any(kind == 'fix' for kind, _, _ in entries):
+            raise ValueError('Stable-Bug references require a fix entry')
+        if not git(root, 'tag', '--merged', base, '--list', tag):
+            raise ValueError(f'Unknown stable tag {tag}. Fetch the release tags and check the version.')
+        if live:
+            verify_report(number, tag)
     if not before:
         # The first registry imports shipped features. New features still need feat.
         before = {k: row for k, row in after.items() if row[1] != 'Unreleased'}
@@ -87,7 +144,7 @@ def history(root, previous, tested, pending=None):
             before = after
             continue
         try:
-            entries = check(message, before, after, paths)
+            entries = check(message, before, after, paths, root=root, base=parents[1])
             for kind, topic, description in entries:
                 if kind == 'remove':
                     retired[topic] = before[topic][1]
@@ -113,7 +170,7 @@ def proposed(root, message, base='HEAD', merged=False):
     else:
         after = parse_registry((root / 'Features.md').read_text(encoding='utf-8'))
     paths = changed_paths(root, base, 'HEAD' if merged else None)
-    entries = check(message, before, after, paths)
+    entries = check(message, before, after, paths, root=root, base=base, live=merged)
     if merged or any(kind == 'revert' for kind, _, _ in entries):
         history(root, latest_tag(root, base), base, pending=(entries, after))
     return entries

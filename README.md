@@ -28,6 +28,12 @@ If an older test build left an `AzerothRoutes_Loot` folder, remove it. Everythin
 
 At login and after `/reload`, a chat message shows the installed version and the settings and help commands. Type `/aroute` to open your continent map. Click the tracker or type `/aroute next` to open your next stop’s zone map. Type `/aroute help` for the full command list.
 
+## Report an in-game bug
+
+Check your installed version against [published releases](https://github.com/gitvish007/azeroth-routes/releases). For a stable release, [search existing reports](https://github.com/gitvish007/azeroth-routes/issues?q=is%3Aissue) and add details to a match or [report a stable bug](https://github.com/gitvish007/azeroth-routes/issues/new?template=stable-bug.yml). Include the exact version, even for older releases like `v3.15`. Describe the steps you took, what you expected and what happened. Hide names, chat and account details in screenshots or logs.
+
+If a problem only occurs on a snapshot or development build, share it with the person running the test. When retesting a reported stable bug, reply on the same issue with the build and result, even if it still fails. A successful in-game retest on a snapshot containing the fix is enough to close the issue.
+
 ## Pick what to track
 
 Click the **Azeroth Routes minimap icon** or type `/aroute options` to open the route window. Left-drag the icon around the rim to move it. Its position is saved for this character. Each tab shows up to 14 entries per list, with the activity’s **Track** checkbox on the first row and the continent or expansion choices below it. You can track several activities at once and switch tabs without changing what the arrow follows.
