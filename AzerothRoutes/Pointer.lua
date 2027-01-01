@@ -222,24 +222,37 @@ function pointer:Nearest(key, filter, expansions, continents)
     if not route then return nil, "order" end
     local map = AzerothRoutePointerMaps[key]
     local located = positionKey == key and positionX ~= nil
+    local physical = positionKey == key and physicalZoneBounds(key, positionZone)
+    local zoneBest, zoneDistance, pendingDiscovery
     local best, bestTransfer, bestDistance
     for n = 1, route.numbered do
         local stop = route.stops[n]
         if stop[4] ~= "start" and self:Matches(key, stop, filter, expansions, continents) and AzerothRouteProgress.Status(key, n) ~= "done" then
-            if not located then return n, "order" end
+            if not located and not physical then return n, "order" end
+            local bounds = map.zones[stop[2]]
+            local distance = n -- numbered order if only the zone is known
+            if located then
+                local east = (stop[7] - positionX) * map.width
+                local south = (stop[8] - positionY) * map.height
+                distance = east * east + south * south
+            end
+            -- Keep the nearest local stop (including entrances) while the
+            -- character has tracked discoveries in the physical zone.
+            if physical and physical == bounds then
+                if stop[4] == "explore" then pendingDiscovery = true end
+                if not zoneBest or distance < zoneDistance then
+                    zoneBest, zoneDistance = n, distance
+                end
+            end
             -- Islands and phased map regions can be close on the continent art
             -- but require a boat or portal. Exhaust reachable terrain first.
-            local region = map.zones[stop[2]][5]
-            local transfer = positionRegion and positionRegion ~= region and 1 or 0
-            local east = (stop[7] - positionX) * map.width
-            local south = (stop[8] - positionY) * map.height
-            local distance = east * east + south * south
+            local transfer = positionRegion and positionRegion ~= bounds[5] and 1 or 0
             if not best or transfer < bestTransfer or (transfer == bestTransfer and distance < bestDistance) then
                 best, bestTransfer, bestDistance = n, transfer, distance
             end
         end
     end
-    return best, located and positionSource or "order"
+    return pendingDiscovery and zoneBest or best, located and positionSource or "order"
 end
 
 local function directionToStop()

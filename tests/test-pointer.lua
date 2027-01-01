@@ -158,6 +158,51 @@ pointer:SamplePosition("Kalimdor", true)
 assert(repairs == 1 and mapFile == "ThunderBluff")
 nearest("Kalimdor", "dungeons", 18, "live")
 
+-- Wildmane Water Well. Malaka'jin in Stonetalon is 737 yd away, closer
+-- than any of the seven remaining Mulgore discoveries in the report.
+do
+    local saved = finished.Kalimdor
+    finished.Kalimdor = {[226]=true, [228]=true, [232]=true, [233]=true, [235]=true, [236]=true, [237]=true}
+    actualZone, mapFile, px, py = "Mulgore", "Mulgore", .42, .163
+    pointer:SamplePosition("Kalimdor", false)
+    pointer:Update("Kalimdor", 167, "open", true)
+    assert(detail.text:find("737 yd", 1, true))
+    nearest("Kalimdor", "exploration", 234, "live") -- Red Rocks
+    nearest("Kalimdor", "all", 234, "live")
+    mapFile, px, py = "StonetalonMountains", 0, 0
+    pointer:SamplePosition("Kalimdor", false)
+    nearest("Kalimdor", "exploration", 234, "last")
+    pointer:SamplePosition(nil, false)
+    pointer:SamplePosition("Kalimdor", false)
+    local n, source = pointer:Nearest("Kalimdor", "exploration")
+    assert(source == "zone" and AzerothRouteData.Kalimdor.stops[n][2] == "Mulgore")
+    assert(mapFile == "StonetalonMountains", "browsing must preserve the viewed map")
+    local readPosition = GetPlayerMapPosition
+    GetPlayerMapPosition = nil
+    pointer:SamplePosition("Kalimdor", false)
+    nearest("Kalimdor", "exploration", 224, "order") -- first unfinished local number
+    GetPlayerMapPosition = readPosition
+
+    -- With a single distant discovery left, Wailing Caverns across the
+    -- border is closer. Keep the zone preference scoped to active exploration.
+    for i, stop in ipairs(AzerothRouteData.Kalimdor.stops) do
+        if stop[4] == "explore" then finished.Kalimdor[i] = i ~= 232 end
+    end
+    mapFile, px, py = "Mulgore", .42, .163
+    pointer:SamplePosition("Kalimdor", false)
+    nearest("Kalimdor", "all", 232, "live")
+    nearest("Kalimdor", "dungeons", 18, "live")
+    assert(pointer:Nearest("Kalimdor", "all", nil, {Kalimdor=false}) == 18)
+    finished.Kalimdor[167] = nil
+    finished.Kalimdor[232] = true
+    nearest("Kalimdor", "exploration", 167, "live")
+    finished.Kalimdor = saved
+
+    actualZone, mapFile, px, py = "The Barrens", "Barrens", .477, .35
+    pointer:SamplePosition("Kalimdor", false)
+    nearest("Kalimdor", "all", 18, "live") -- local entrances still compete
+end
+
 -- Revisited discoveries require a fresh fix within seven yards of the waypoint.
 actualZone, mapFile = "Durotar", "Durotar"
 px, py = (p[7] - area[1]) / area[3], (p[8] - area[2]) / area[4]

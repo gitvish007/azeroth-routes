@@ -496,6 +496,36 @@ command('continent kalimdor')
 assert(not arrow:IsShown(), 'the EK arrow disappears when only Kalimdor exploration is selected')
 print('Passed Eversong navigation to Stratholme and Zul\'Mashar, scoped filters, and TBC starter-zone exploration.')
 
+-- Reopening a local discovery changes automatic guidance. A manual target
+-- still wins and only physical crossings change which zone gets priority.
+do
+    local previousPosition = GetPlayerMapPosition
+    function GetPlayerMapPosition()
+        if mapFile == 'Mulgore' then return .42, .163 end
+        return 0, 0
+    end
+    setLocation('Mulgore', 'Mulgore')
+    fire('ZONE_CHANGED_NEW_AREA')
+    command([[redo "Malaka'jin"]])
+    waypointIs('Kalimdor', 167)
+    command('redo "Red Rocks"')
+    waypointIs('Kalimdor', 234)
+    assert(controls.setCurrent('Kalimdor', 167))
+    waypointIs('Kalimdor', 167)
+    controls.resetCurrent()
+    waypointIs('Kalimdor', 234)
+    setLocation('StonetalonMountains', 'Stonetalon Mountains')
+    fire('ZONE_CHANGED_NEW_AREA')
+    waypointIs('Kalimdor', 167)
+    setLocation('Mulgore', 'Mulgore')
+    fire('ZONE_CHANGED_NEW_AREA')
+    waypointIs('Kalimdor', 234)
+    command('auto "Red Rocks"')
+    waypointIs('Kalimdor', 167)
+    command([[auto "Malaka'jin"]])
+    GetPlayerMapPosition = previousPosition
+end
+
 -- Only Outland exploration is active, so all three expansion checkboxes may be off.
 command('continent outland'); command('expansion none')
 setLocation('Hellfire', 'Hellfire Peninsula'); fire('ZONE_CHANGED_NEW_AREA')

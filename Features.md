@@ -70,7 +70,7 @@ Descriptions reflect current behavior. Versions identify the first stable tag wi
 | tracker.bearing | Show the direction relative to player facing and straight-line yardage when coordinates allow. | v3.1 |
 | tracker.open | Click the tracker to open the current destination’s zone map. | v3.1 |
 | tracker.drag | Drag the unlocked navigation window to a preferred location. | v3.1 |
-| tracker.nearest | Prefer the nearest unfinished objective on the same landmass and fall back to numbered order. | v3.3 |
+| tracker.nearest | Prefer local stops while tracked discoveries remain in the current zone, then the nearest stop on the same landmass. Fall back to numbered order without coordinates. | v3.3 |
 | tracker.standby | Pause outdoor guidance and full achievement scans inside instances and resume them on exit. | v3.4 |
 | tracker.crossing | Give a bearing across separate map regions on the same continent and omit unreliable distance. | v3.6 |
 | tracker.lock | Lock or unlock the tracker in settings or chat while retaining click-to-open navigation. | v3.6 |

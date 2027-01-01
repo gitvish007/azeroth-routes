@@ -47,7 +47,9 @@ Burning Crusade and Wrath dungeons show **Complete** when your character has ear
 
 ## Follow the navigation window
 
-The tracker shows the destination name without a prefix. By default, it checks unfinished stops as you move and gives priority to those on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Zone and continent maps show the remaining tracked stops, including queued repeats. Pins keep their original numbers when nearby stops disappear. Alternate entrances follow their dungeon’s status.
+The tracker shows the destination name without a prefix. While you have tracked discoveries left in your zone, automatic navigation stays in that zone, even if a waypoint across the border is closer. In Mulgore, for example, finish the remaining discoveries or cross into Stonetalon Mountains before the tracker suggests Malaka’jin. Browsing another map leaves your zone unchanged. You can still choose a destination by hand.
+
+With no tracked local discoveries left, the tracker favors unfinished stops on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Zone and continent maps show the remaining tracked stops, including queued repeats. Pins keep their original numbers when nearby stops disappear. Alternate entrances follow their dungeon’s status.
 
 | Click a pin | Left-click | Right-click |
 | --- | --- | --- |
@@ -132,7 +134,7 @@ Onyxia’s Lair in Dustwallow Marsh shares one pin and completion record between
 
 ### Explore Outland
 
-In `/aroute options`, select **Exploration** and **Continent → Outland**. To track only Outland exploration from chat, enter `/aroute filter exploration` followed by `/aroute continent outland`. While outdoors in Outland, the arrow points to the nearest area your character still needs. When WoW grants exploration credit, the tracker advances. A completed zone achievement clears all its stops.
+In `/aroute options`, select **Exploration** and **Continent → Outland**. To track only Outland exploration from chat, enter `/aroute filter exploration` followed by `/aroute continent outland`. While outdoors in Outland, the arrow points to the nearest unfinished area in your zone first. When WoW grants exploration credit, the tracker advances. A completed zone achievement clears all its stops.
 
 Outland includes 137 exploration areas across Hellfire Peninsula, Zangarmarsh, Terokkar Forest, Nagrand, Blade’s Edge Mountains, Netherstorm and Shadowmoon Valley. Shattrath City counts toward Explore Terokkar Forest. Pins **1–18** identify the original dungeon and raid entrances. Pins **19–155** identify exploration stops. Type `/aroute outland` for the continent overview or `/aroute next` for your target’s zone map.
 
