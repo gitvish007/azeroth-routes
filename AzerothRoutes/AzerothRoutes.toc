@@ -8,6 +8,7 @@ CreditData.lua
 Progress.lua
 DungeonRuns.lua
 PointerData.lua
+ZoneRoute.lua
 Pointer.lua
 Commands.lua
 Browser.lua

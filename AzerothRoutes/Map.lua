@@ -106,6 +106,9 @@ local function indexLocations()
     registerName(zoneRoute, "The Scarlet Enclave", "Azeroth")
     registerName(zoneRoute, "Blackrock Mountain", "Azeroth")
     registerName(zoneRoute, "Deeprun Tram", "Azeroth")
+    -- The gaps between Outland zones have an area name but no zone map of their own.
+    registerName(zoneRoute, "Twisting Nether", "Expansion01")
+    registerName(zoneRoute, "The Twisting Nether", "Expansion01")
 end
 
 local function detectPlayer(mayChangeMap)
@@ -306,7 +309,7 @@ end
 
 -- Movement can change the target without changing any achievement.
 local function updateTargets()
-    pointer:SamplePosition(playerRoute, not WorldMapFrame:IsShown())
+    pointer:SamplePosition(playerRoute, not WorldMapFrame:IsShown(), currentKey or not settings.enabled)
     local changed = false
     for key, route in pairs(routes) do
         local target = key == currentKey and currentNumber or pointer:Nearest(key, settings.filter, settings.expansions, settings.continents)
@@ -976,13 +979,14 @@ local function queueRefresh()
 end
 
 local function onUpdate(_, elapsed)
+    local newRoute = settings.enabled and not currentKey and pointer:AdvanceZoneRoute()
     sinceRefresh = sinceRefresh + elapsed
     sincePosition = sincePosition + elapsed
     if refreshIn then refreshIn = refreshIn - elapsed end
     if (refreshIn and refreshIn <= 0) or (settings.enabled and sinceRefresh >= 20) then
         refreshIn, sinceRefresh, sincePosition = nil, 0, 0
         syncProgress()
-    elseif settings.enabled and trackingSelected() and sincePosition >= 1 then
+    elseif settings.enabled and trackingSelected() and (newRoute or sincePosition >= 1) then
         sincePosition = 0
         if updateTargets() then render() end
         if currentKey == playerRoute and isExplorationRepeat() and progress.HasEarnedCredit(currentKey, currentNumber)

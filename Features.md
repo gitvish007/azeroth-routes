@@ -71,13 +71,14 @@ Descriptions reflect current behavior. Versions identify the first stable tag wi
 | tracker.open | Click the tracker to open the current destination’s zone map. | v3.1 |
 | tracker.drag | Drag the unlocked navigation window to a preferred location. | v3.1 |
 | tracker.nearest | Prefer local stops while tracked discoveries remain in the current zone, then the nearest stop on the same landmass. Fall back to numbered order without coordinates. | v3.3 |
+| tracker.zone-route | Plan the shortest straight-line route through pending discoveries in the current zone. Break ties by distance to the next zone’s nearest pending discovery on the same landmass. | Unreleased |
 | tracker.standby | Pause outdoor guidance and full achievement scans inside instances and resume them on exit. | v3.4 |
 | tracker.crossing | Give a bearing across separate map regions on the same continent and omit unreliable distance. | v3.6 |
 | tracker.lock | Lock or unlock the tracker in settings or chat while retaining click-to-open navigation. | v3.6 |
 | tracker.reset | Restore the tracker to its default location and enable it without clearing progress or filters. | v3.6 |
 | tracker.current | Make a destination current across filters and logins, including stops on another continent. | v3.10 |
-| tracker.resume | Resume nearest-stop guidance on completion or when Reset Navigation clears the current choice. | v3.10 |
-| tracker.browsing | Use the last known zone position or its center to maintain a bearing while browsing other maps. | v3.11 |
+| tracker.resume | Resume automatic routing on completion or when Reset Navigation clears the current choice. | v3.10 |
+| tracker.browsing | Use the last known zone position or its center when browsing other maps. Recognize Outland between zones in the Twisting Nether. | v3.11 |
 
 ## Achievement credit and repeats
 

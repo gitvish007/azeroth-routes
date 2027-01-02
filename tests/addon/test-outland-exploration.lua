@@ -14,7 +14,7 @@ local zones = {
     Nagrand = 866, TerokkarForest = 867, Netherstorm = 843,
 }
 local addon = 'AzerothRoutes/'
-for _, file in ipairs({'Data', 'CreditData', 'Progress', 'PointerData', 'Pointer'}) do dofile(addon..file..'.lua') end
+for _, file in ipairs({'Data', 'CreditData', 'Progress', 'PointerData', 'ZoneRoute', 'Pointer'}) do dofile(addon..file..'.lua') end
 local key = 'Expansion01'
 local route, rules = AzerothRouteData[key], AzerothRouteCredit[key]
 local pointer, progress = AzerothRoutePointer, AzerothRouteProgress

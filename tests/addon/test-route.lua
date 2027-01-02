@@ -536,6 +536,55 @@ assert(tracker:IsShown() and arrow.visible, 'Outland-only exploration activates 
 command('done "Thrallmar"')
 assert(tracker:IsShown() and not arrow.visible, 'all selected discoveries complete')
 
+-- Enter Netherstorm from the south. Area 52 is closest, but visiting it
+-- between Coruu and Ara saves a return trip across the zone.
+do
+    local previousPosition = GetPlayerMapPosition
+    local x, y = .28, .93
+    function GetPlayerMapPosition()
+        if mapFile == 'Netherstorm' then return x, y end
+        return 0, 0
+    end
+    local names = {'Area 52', 'Manaforge Ara', 'Manaforge Coruu', 'Forge Camp: Anger'}
+    for _, name in ipairs(names) do command('redo "'..name..'"') end
+    setLocation('Netherstorm', 'Netherstorm')
+    fire('ZONE_CHANGED_NEW_AREA')
+    for i = 1, 10 do tick(.02) end
+    waypointIs('Expansion01', 65)
+    command('next')
+    assert(mapFile == 'Netherstorm' and AzerothRoutesSettings.indices.Expansion01 == 65)
+    mapFile = 'BladesEdgeMountains'
+    fire('WORLD_MAP_UPDATE')
+    tick(1.1)
+    waypointIs('Expansion01', 65)
+    assert(mapFile == 'BladesEdgeMountains', 'browsing must not switch the active route')
+    setLocation('Expansion01', 'Twisting Nether')
+    fire('ZONE_CHANGED_NEW_AREA')
+    waypointIs('Expansion01', 65)
+    setLocation('BladesEdgeMountains', "Blade's Edge Mountains")
+    fire('ZONE_CHANGED_NEW_AREA')
+    waypointIs('Expansion01', 40)
+    setLocation('Netherstorm', 'Netherstorm')
+    mapFile = 'Netherstorm'
+    fire('ZONE_CHANGED_NEW_AREA')
+    assert(controls.setCurrent('Expansion01', 40))
+    tick(1.1)
+    waypointIs('Expansion01', 40)
+    controls.resetCurrent()
+    waypointIs('Expansion01', 65)
+    x, y = .478, .836
+    command('auto "Manaforge Coruu"')
+    waypointIs('Expansion01', 49)
+    command('auto "Area 52"')
+    waypointIs('Expansion01', 47)
+    command('auto "Manaforge Ara"')
+    waypointIs('Expansion01', 40)
+    command('auto "Forge Camp: Anger"')
+    assert(not arrow.visible, 'the last zone has no forced exit')
+    WorldMapFrame:Hide()
+    GetPlayerMapPosition = previousPosition
+end
+
 -- Localized continent detection while the player is browsing an unrelated map.
 command('outland')
 setLocation('Dragonblight','Drachenöde')
@@ -635,6 +684,52 @@ for _, case in ipairs({
     onlyCurrentPin(key, number)
     controls.resetCurrent()
     assert(not pinShown(key, number), 'reset must remove a current pin from an untracked activity')
+end
+
+-- Flying between Outland zones with Kirin'Var Village explicitly selected.
+do
+    local oldPosition, oldHere, oldZone, oldMap = GetPlayerMapPosition, here, currentZone, mapFile
+    function GetPlayerMapPosition()
+        if mapFile == 'Netherstorm' then return .27, .93 end
+        if mapFile == 'Expansion01' then return .65, .36 end -- Outside every zone rectangle.
+        return 0, 0
+    end
+    setLocation('Netherstorm', 'Netherstorm')
+    fire('ZONE_CHANGED_NEW_AREA')
+    assert(controls.setCurrent('Expansion01', 66))
+    command('next')
+    assert(WorldMapFrame:IsShown() and mapFile == 'Netherstorm')
+    setLocation('Netherstorm', 'Twisting Nether')
+    fire('ZONE_CHANGED_NEW_AREA')
+    tracker.scripts.OnUpdate(tracker, .3)
+    waypointIs('Expansion01', 66)
+    assert(mapFile == 'Netherstorm' and arrow:IsShown() and trackerText('Netherstorm  56.8, 87.2   1675 yd'),
+        'the Netherstorm map should keep live guidance in the Twisting Nether')
+
+    mapFile = 'Kalimdor'
+    setLocation('Expansion01', 'The Twisting Nether')
+    fire('ZONE_CHANGED_NEW_AREA')
+    tracker.scripts.OnUpdate(tracker, .3)
+    assert(mapFile == 'Kalimdor' and trackerText('Netherstorm  56.8, 87.2'),
+        'browsing without coordinates should show the destination without a travel prompt or stale distance')
+    mapFile = 'Expansion01'
+    fire('WORLD_MAP_UPDATE')
+    tracker.scripts.OnUpdate(tracker, .3)
+    assert(arrow:IsShown() and trackerText('Netherstorm  56.8, 87.2   891 yd'),
+        'live continent coordinates should restore guidance between zones')
+
+    setLocation('Orgrimmar', 'Orgrimmar')
+    fire('ZONE_CHANGED_NEW_AREA')
+    mapFile = 'Netherstorm'
+    fire('WORLD_MAP_UPDATE')
+    tracker.scripts.OnUpdate(tracker, .3)
+    waypointIs('Expansion01', 66)
+    assert(not arrow:IsShown() and trackerText('Travel to Outland'), 'browsing Outland cannot imply physical arrival')
+    controls.resetCurrent()
+    GetPlayerMapPosition = oldPosition
+    setLocation(oldHere, oldZone)
+    fire('ZONE_CHANGED_NEW_AREA')
+    mapFile = oldMap
 end
 command('filter none'); command('continent none'); command('expansion none'); command('hide')
 assert(controls.setCurrent('Azeroth', 359))

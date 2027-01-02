@@ -41,7 +41,7 @@ local entrances = {
     [153] = {'The Oculus', 'portal', 3869.84, 6984.16},
     [154] = {'The Eye of Eternity', 'raid', 3870.29, 6984.2},
 }
-for _, file in ipairs({'Data', 'CreditData', 'Progress', 'PointerData', 'Pointer'}) do
+for _, file in ipairs({'Data', 'CreditData', 'Progress', 'PointerData', 'ZoneRoute', 'Pointer'}) do
     dofile('AzerothRoutes/'..file..'.lua')
 end
 local key = 'Northrend'

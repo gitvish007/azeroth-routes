@@ -1,6 +1,6 @@
 # Azeroth Routes
 
-A World of Warcraft 3.3.5a add-on that points to the nearest unfinished exploration area, dungeon or raid in Kalimdor, the Eastern Kingdoms, Outland and Northrend. It reads your character’s achievement credit, guides you to the entrance and can lead you from boss to boss inside.
+A World of Warcraft 3.3.5a add-on that plans exploration routes and guides you to unfinished dungeons and raids in Kalimdor, the Eastern Kingdoms, Outland and Northrend. It reads your character’s achievement credit and can lead you from boss to boss inside.
 
 [Player guide](https://self-47.gitbook.io/azeroth-routes/) · [Instance maps and boss loot](https://self-47.gitbook.io/azeroth-routes/instance-maps-and-boss-loot) · [Changelog](CHANGELOG.md)
 
@@ -47,7 +47,11 @@ Burning Crusade and Wrath dungeons show **Complete** when your character has ear
 
 ## Follow the navigation window
 
-The tracker shows the destination name without a prefix. While you have tracked discoveries left in your zone, automatic navigation stays in that zone, even if a waypoint across the border is closer. In Mulgore, for example, finish the remaining discoveries or cross into Stonetalon Mountains before the tracker suggests Malaka’jin. Browsing another map leaves your zone unchanged. You can still choose a destination by hand.
+**Follow the shortest exploration route.** When you enter a zone with a live position, the tracker plans the shortest route from there through all your unchecked discoveries in that zone. The first stop can be farther away if it saves backtracking. Follow the arrow one stop at a time. The first suggestion may change briefly while the calculation finishes. The tracker replans when your discovery credit changes.
+
+Distances are straight lines between map pins. Roads, mountains and other obstacles can change your actual travel distance. If two routes are equally short, the tracker favors the finish nearest an unchecked discovery in another zone on the same landmass. That discovery serves as the next zone’s entry point. With no such discovery left, the route can finish anywhere.
+
+**Stay in your zone.** Automatic navigation stays local while you have tracked discoveries left, even if a waypoint across the border is closer. If you also track dungeons or raids, a nearby local entrance can still come first. Crossing into a new zone starts a new plan. Browsing another map leaves your zone unchanged. You can still choose a destination by hand.
 
 With no tracked local discoveries left, the tracker favors unfinished stops on your current landmass. In Thunder Bluff, for example, it picks Wailing Caverns before Ragefire Chasm when both are unfinished. Zone and continent maps show the remaining tracked stops, including queued repeats. Pins keep their original numbers when nearby stops disappear. Alternate entrances follow their dungeon’s status.
 
@@ -64,7 +68,7 @@ For Wrath, middle-click opens the built-in map with clickable skulls where avail
 
 You can also select an area, dungeon, or raid in the route window and click **Make current**. Its pin stays on both map views even if you turn off tracking for that activity or uncheck its continent or expansion. The tracker follows it across map changes and logins. Click the tracker or type `/aroute next` to see its pin. For a destination on another continent, the tracker names the continent and starts giving a bearing once you arrive.
 
-When your character earns the discovery or instance credit, the tracker returns to the nearest unfinished stop under your filters. **Reset Navigation** releases your current destination immediately. **Global Reset** clears this character’s manual completions, repeat attempts, and current destination across all continents, then rebuilds the route from achievement credit. To revisit a finished area, choose **Reset / redo**, then **Make current**. Reaching its waypoint within 7 yards completes an already credited exploration repeat.
+When your character earns the discovery or instance credit, the tracker resumes automatic routing under your filters. **Reset Navigation** releases your current destination immediately. **Global Reset** clears this character’s manual completions, repeat attempts, and current destination across all continents, then rebuilds the route from achievement credit. To revisit a finished area, choose **Reset / redo**, then **Make current**. Reaching its waypoint within 7 yards completes an already credited exploration repeat.
 
 You can keep another continent or zone open on the world map. If the client stops reporting live coordinates, the arrow can use your last position in your current zone or an estimated bearing from its center. From Eversong Woods it can point toward Stratholme or Zul’Mashar in Eastern Plaguelands. Straight-line yardage appears with a live position on the same terrain as the target. Across separate travel regions, follow the bearing and consult the pin’s travel notes for the crossing.
 
@@ -140,7 +144,9 @@ Onyxia’s Lair in Dustwallow Marsh shares one pin and completion record between
 
 ### Explore Outland
 
-In `/aroute options`, select **Exploration** and **Continent → Outland**. To track only Outland exploration from chat, enter `/aroute filter exploration` followed by `/aroute continent outland`. While outdoors in Outland, the arrow points to the nearest unfinished area in your zone first. When WoW grants exploration credit, the tracker advances. A completed zone achievement clears all its stops.
+In `/aroute options`, select **Exploration** and **Continent → Outland**. To track only Outland exploration from chat, enter `/aroute filter exploration` followed by `/aroute continent outland`. The arrow follows your zone’s discovery route. When WoW grants exploration credit, the tracker advances. A completed zone achievement clears all its stops.
+
+Flying through the **Twisting Nether** between zones keeps you in Outland. The tracker keeps your previous zone’s route until you enter another zone or finish its discoveries. If WoW stops reporting your position, the destination stays visible and the live distance returns with your coordinates.
 
 Outland includes 137 exploration areas across Hellfire Peninsula, Zangarmarsh, Terokkar Forest, Nagrand, Blade’s Edge Mountains, Netherstorm and Shadowmoon Valley. Shattrath City counts toward Explore Terokkar Forest. Pins **1–18** identify the original dungeon and raid entrances. Pins **19–155** identify exploration stops. Type `/aroute outland` for the continent overview or `/aroute next` for your target’s zone map.
 
@@ -169,7 +175,7 @@ The Northrend pins use outdoor portal coordinates from build 12340 and their cor
 
 ## Explore Northrend
 
-In `/aroute options`, select **Exploration** and **Continent → Northrend**. To track Northrend exploration alone, enter `/aroute filter exploration`, then `/aroute continent northrend`. Open the numbered overview with `/aroute northrend`, or click the tracker to see your nearest unfinished area on its zone map.
+In `/aroute options`, select **Exploration** and **Continent → Northrend**. To track Northrend exploration alone, enter `/aroute filter exploration`, then `/aroute continent northrend`. Open the numbered overview with `/aroute northrend`, or click the tracker to see your next discovery on its zone map.
 
 Pins **1–131** cover the nine zone achievements for **Explore Northrend**. The arrow skips areas your character has discovered and advances when WoW awards the next criterion. Landmarks such as Utgarde Keep, Ulduar and Icecrown Citadel have separate outdoor discovery and instance-clear objectives. [Explore Northrend](https://www.wowhead.com/wotlk/achievement=45/explore-northrend)
 

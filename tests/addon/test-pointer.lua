@@ -32,7 +32,7 @@ function GetPlayerMapPosition()return px,py end
 function IsInInstance()return inside end
 function GetPlayerFacing()return facing end
 local root='AzerothRoutes/'
-dofile(root..'Data.lua');dofile(root..'PointerData.lua');dofile(root..'Pointer.lua')
+for _, file in ipairs({'Data', 'PointerData', 'ZoneRoute', 'Pointer'}) do dofile(root..file..'.lua') end
 local pointer=AzerothRoutePointer;local clicked=0;pointer:Initialize({},function()clicked=clicked+1 end)
 local arrow=objects[5];local title=objects[6];local detail=objects[7];assert(arrow.kind=='texture' and title.kind=='text');local area=AzerothRoutePointerMaps.Kalimdor.zones.Durotar;local p=AzerothRouteData.Kalimdor.stops[3];assert(p[2]=='Durotar')
 assert(arrow.texturePath == [[Interface\AddOns\AzerothRoutes\Pointer]], 'renamed pointer texture')
@@ -212,6 +212,42 @@ do
     actualZone, mapFile, px, py = "The Barrens", "Barrens", .477, .35
     pointer:SamplePosition("Kalimdor", false)
     nearest("Kalimdor", "all", 18, "live") -- local entrances still compete
+end
+
+-- With 22 pending discoveries the final route may have a different first
+-- stop from the initial suggestion. Do not restart the calculation on every
+-- position sample or treat another map view as a new zone entry.
+do
+    local key = "Expansion01"
+    local previous = AzerothRouteZoneRoute.New
+    local builds = 0
+    function AzerothRouteZoneRoute.New(...)
+        builds = builds + 1
+        return previous(...)
+    end
+    actualZone, mapFile, px, py = "Netherstorm", "Netherstorm", .28, .93
+    pointer:SamplePosition(key, false)
+    pointer:Nearest(key, "exploration")
+    for i = 1, 120 do pointer:AdvanceZoneRoute() end
+    nearest(key, "exploration", 50, "live")
+    px, py = .28, .15
+    pointer:SamplePosition(key, false)
+    nearest(key, "exploration", 50, "live")
+    mapFile, px, py = "BladesEdgeMountains", 0, 0
+    pointer:SamplePosition(key, false)
+    nearest(key, "exploration", 50, "last")
+    assert(builds == 1, "movement and browsing must reuse the zone plan")
+    mapFile, px, py = "Netherstorm", .28, .15
+    pointer:SamplePosition(key, false, true) -- manually selected destination
+    pointer:SamplePosition(key, false)
+    pointer:Nearest(key, "exploration")
+    for i = 1, 120 do pointer:AdvanceZoneRoute() end
+    nearest(key, "exploration", 55, "live")
+    assert(builds == 2, "resetting manual guidance should plan from the new position")
+    finished[key][55] = true
+    assert(pointer:Nearest(key, "exploration") ~= 55 and builds == 3)
+    finished[key][55] = nil
+    AzerothRouteZoneRoute.New = previous
 end
 
 -- Revisited discoveries require a fresh fix within seven yards of the waypoint.

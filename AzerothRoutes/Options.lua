@@ -88,7 +88,7 @@ local function setSelection(item)
         currentLabel:SetText('Current destination: '..point[3]..' • '..AzerothRoutePointer.ContinentNames[key])
         resetCurrent:Enable()
     else
-        currentLabel:SetText('Current destination: Nearest unfinished stop')
+        currentLabel:SetText('Current destination: Automatic routing')
         resetCurrent:Disable()
     end
     local canSelect = false
@@ -296,7 +296,7 @@ local function buildWidgets()
         options.Refresh()
     end)
     resetCurrent:SetScript('OnEnter', function(self)
-        tip(self, 'Reset Navigation', 'Resume following the nearest unfinished stop in your tracking filters.')
+        tip(self, 'Reset Navigation', 'Resume automatic routing for the activities you track.')
     end)
     resetCurrent:SetScript('OnLeave', hideTip)
     label(panel, 'Navigation window', 'GameFontNormal', 22, 620)

@@ -18,6 +18,12 @@ Find your first stop
    continents or expansions you want to visit.
 3. Follow the arrow. Click the tracker to see your destination on the map.
 
+Exploration plans the shortest straight-line route through your remaining
+discoveries in the zone. A farther stop can come first to save backtracking.
+Equal routes favor a finish near the next zone's first discovery. The tracker
+replans as you earn credit or enter a new zone. Flights through the Twisting
+Nether keep your Outland route active while you cross between zones.
+
 To pick a specific stop, select it in the route window and click Make current.
 Click Reset Navigation to resume automatic routing.
 

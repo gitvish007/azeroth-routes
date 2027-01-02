@@ -81,7 +81,10 @@ local function mapPosition(key)
            or x < physical[1] or x > physical[1] + physical[3]
            or y < physical[2] or y > physical[2] + physical[4] then return end
     end
-    return x, y, (physical and physical[5]) or (bounds and bounds[5]) or regionAt(map, x, y)
+    -- All of Outland shares one travel region, including the air between
+    -- its zone rectangles. Other continents have separate travel regions.
+    return x, y, (physical and physical[5]) or (bounds and bounds[5])
+        or (key == "Expansion01" and 1) or regionAt(map, x, y)
 end
 
 -- Keep the older per-character exclusive filter when upgrading to checkboxes.
@@ -169,14 +172,22 @@ end
 -- it is hidden. Keep the last fix if the player browses a different map.
 local positionKey, positionZone, positionSource, positionX, positionY, positionRegion
 local probeKey, probeZone, probeFile
+local routeArea, zonePlan, planningPaused
 
-function pointer:SamplePosition(key, mayChangeMap)
+function pointer:SamplePosition(key, mayChangeMap, pausePlanning)
+    planningPaused = pausePlanning
     if not key or not AzerothRoutePointerMaps[key] or IsInInstance() then
         positionKey, positionZone, positionSource, positionX = nil, nil, nil, nil
-        probeKey = nil
+        probeKey, routeArea, zonePlan = nil, nil, nil
         return
     end
     local zone = GetRealZoneText and GetRealZoneText() or ""
+    -- A flight through the Nether can leave and re-enter the same zone.
+    -- Keep the previous plan there without projecting old coordinates.
+    local gap = key == "Expansion01" and (zone == "Twisting Nether" or zone == "The Twisting Nether")
+    local area = gap and positionKey == key and routeArea or physicalZoneBounds(key, zone)
+    if pausePlanning or key ~= positionKey or area ~= routeArea then zonePlan = nil end
+    routeArea = area
     local x, y, region, source
     x, y, region = mapPosition(key)
     if not x and mayChangeMap and GetPlayerMapPosition and SetMapToCurrentZone then
@@ -204,6 +215,31 @@ function pointer:SamplePosition(key, mayChangeMap)
     positionX, positionY, positionRegion = x, y, region
 end
 
+-- A plan starts at the first measured position. Keep its first stop steady
+-- while moving or browsing, and replan from the new fix when credit changes.
+local function plannedDiscovery(map, stops, pending, exits, fallback)
+    local signature = table.concat(pending, ",") .. "/" .. table.concat(exits, ",")
+    if not zonePlan or zonePlan.signature ~= signature then
+        zonePlan = nil
+        if positionSource ~= "live" and positionSource ~= "last" then return fallback end
+        local search = AzerothRouteZoneRoute.New(map, stops, pending, exits, positionX, positionY)
+        zonePlan = {signature = signature, search = search, first = search.order[1]}
+    end
+    return zonePlan.first
+end
+
+-- Only the initial route and the final result can change the tracker. Never
+-- scan achievement or map data for an intermediate search step.
+function pointer:AdvanceZoneRoute()
+    local search = zonePlan and zonePlan.search
+    if search and not search.complete and AzerothRouteZoneRoute.Step(search, 16) then
+        if zonePlan.first ~= search.order[1] then
+            zonePlan.first = search.order[1]
+            return true
+        end
+    end
+end
+
 -- An already credited discovery can be revisited without a second achievement
 -- event. Use only a live fix on the waypoint's terrain to confirm arrival.
 function pointer:AtExplorationWaypoint(key, number)
@@ -222,8 +258,10 @@ function pointer:Nearest(key, filter, expansions, continents)
     if not route then return nil, "order" end
     local map = AzerothRoutePointerMaps[key]
     local located = positionKey == key and positionX ~= nil
-    local physical = positionKey == key and physicalZoneBounds(key, positionZone)
-    local zoneBest, zoneDistance, pendingDiscovery
+    local physical = positionKey == key and routeArea
+    local zoneBest, zoneDistance
+    local pending, exits
+    if physical then pending, exits = {}, {} end
     local best, bestTransfer, bestDistance
     for n = 1, route.numbered do
         local stop = route.stops[n]
@@ -236,10 +274,14 @@ function pointer:Nearest(key, filter, expansions, continents)
                 local south = (stop[8] - positionY) * map.height
                 distance = east * east + south * south
             end
-            -- Keep the nearest local stop (including entrances) while the
-            -- character has tracked discoveries in the physical zone.
+            if physical and stop[4] == "explore" then
+                if bounds == physical then
+                    pending[#pending + 1] = n
+                elseif bounds[5] == physical[5] then
+                    exits[#exits + 1] = n
+                end
+            end
             if physical and physical == bounds then
-                if stop[4] == "explore" then pendingDiscovery = true end
                 if not zoneBest or distance < zoneDistance then
                     zoneBest, zoneDistance = n, distance
                 end
@@ -252,7 +294,18 @@ function pointer:Nearest(key, filter, expansions, continents)
             end
         end
     end
-    return pendingDiscovery and zoneBest or best, located and positionSource or "order"
+    if physical then
+        if #pending > 0 then best = zoneBest end
+        -- Local entrances still compete under mixed filters. At a discovery
+        -- itself, let the client register credit before sending players away.
+        if #pending > 1 and not planningPaused and route.stops[zoneBest][4] == "explore"
+           and not (positionSource == "live" and zoneDistance <= (arrivalRadius * 100)^2) then
+            best = plannedDiscovery(map, route.stops, pending, exits, zoneBest)
+        else
+            zonePlan = nil
+        end
+    end
+    return best, located and positionSource or "order"
 end
 
 local function directionToStop()
